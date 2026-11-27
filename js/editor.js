@@ -22,33 +22,72 @@ function raster() {
   return c;
 }
 
-export class NailState {
-  constructor() {
-    this.canvas = raster();
+/** One paint layer on a nail. `ops` records how it was made, for the application plan. */
+export class PaintLayer {
+  constructor(name = 'Base', canvas = null) {
+    this.canvas = canvas || raster();
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });
-    this.items = [];
-    this.finish = 'glossy';
-    this.shape = null; // overrides the set's shape for a feature nail
-    this.blob = null; // cached PNG of the paint layer
-    this.key = uid(); // identifies this exact paint layer; changes with every edit (used for sync)
-    this._content = false;
+    this.name = name;
+    this.visible = true;
+    this.opacity = 1;
+    this.ops = [];
+    this.blob = null; // cached PNG
+    this.key = uid(); // identifies this exact pixel content; changes with every edit (used for sync)
   }
   changed() {
     this.blob = null;
     this.key = uid();
+  }
+  record(op) {
+    const sig = JSON.stringify(op);
+    if (!this.ops.some((o) => JSON.stringify(o) === sig)) this.ops.push(op);
+    if (this.ops.length > 40) this.ops.shift();
+  }
+  copy() {
+    const c = raster();
+    c.getContext('2d').drawImage(this.canvas, 0, 0);
+    const l = new PaintLayer(this.name, c);
+    Object.assign(l, { visible: this.visible, opacity: this.opacity, ops: this.ops.map((o) => ({ ...o })) });
+    return l;
+  }
+}
+
+/**
+ * A nail: paint layers (bottom to top) with design pieces (items) above them.
+ * `canvas`/`ctx` always mean the active paint layer, so tools paint into whichever layer is chosen.
+ */
+export class NailState {
+  constructor() {
+    this.layers = [new PaintLayer('Base')];
+    this.active = 0;
+    this.items = [];
+    this.finish = 'glossy';
+    this.shape = null; // overrides the set's shape for a feature nail
+    this._content = false;
+  }
+  get layer() { return this.layers[Math.min(this.active, this.layers.length - 1)]; }
+  get canvas() { return this.layer.canvas; }
+  get ctx() { return this.layer.ctx; }
+  changed() {
+    this.layer.changed();
     this._content = undefined;
   }
   clear() {
-    this.ctx.clearRect(0, 0, W, H);
+    this.layers = [new PaintLayer('Base')];
+    this.active = 0;
     this.items = [];
-    this.changed();
+    this._content = undefined;
   }
   hasContent() {
-    if (this.items.length) return true;
+    if (this.items.some((i) => !i.hidden)) return true;
     if (this._content === undefined) {
-      const d = this.ctx.getImageData(0, 0, W, H).data;
       this._content = false;
-      for (let i = 3; i < d.length; i += 16) if (d[i]) { this._content = true; break; }
+      for (const l of this.layers) {
+        if (!l.visible) continue;
+        const d = l.ctx.getImageData(0, 0, W, H).data;
+        for (let i = 3; i < d.length; i += 16) if (d[i]) { this._content = true; break; }
+        if (this._content) break;
+      }
     }
     return this._content;
   }
@@ -645,6 +684,7 @@ export class Editor extends EventTarget {
       case 'fill':
         this._push([act.nail]);
         this._floodFill(act.nail, act.local, act.entry.finger);
+        act.nail.layer.record({ op: 'fill', colour: this.colour });
         this.emit('used', this.colour);
         this._changed(act.nail);
         break;
@@ -655,8 +695,10 @@ export class Editor extends EventTarget {
           act.nail.ctx.globalAlpha = this.strength;
           act.nail.ctx.drawImage(act.texture, 0, 0);
           act.nail.ctx.globalAlpha = 1;
+          act.nail.layer.record({ op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour, whole: true });
           this.emit('used', this.colour);
         } else {
+          if (!act.erase) act.nail.layer.record(act.texture ? { op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour } : { op: 'brush', colour: this.colour });
           if (!act.erase) this.emit('used', this.colour);
           this._push([act.nail]);
           const g = act.nail.ctx;
@@ -673,6 +715,7 @@ export class Editor extends EventTarget {
       case 'shape':
         this._push([act.nail]);
         act.nail.ctx.drawImage(this.stroke, 0, 0);
+        act.nail.layer.record({ op: 'shape', kind: this.shapeKind, colour: this.colour });
         this.emit('used', this.colour);
         this.strokeCtx.clearRect(0, 0, W, H);
         this._changed(act.nail);
@@ -922,10 +965,105 @@ export class Editor extends EventTarget {
     if (item.clip) g.clip(nailPath(this.shapeOf(nail), this.length, widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
     drawItem(g, item);
     g.restore();
+    nail.layer.record(item.type === 'art' ? { op: 'art', art: item.art, colour: item.colour || null } : { op: 'photo' });
     nail.items = nail.items.filter((i) => i !== item);
     this.selected = null;
     this._changed(nail);
     this.emit('itemselect');
+  }
+
+  // ---------------------------------------------------------------- layers
+  addLayer() {
+    const n = this.currentNail;
+    this._push([n]);
+    const l = new PaintLayer(`Paint ${n.layers.length + 1}`);
+    n.layers.splice(n.active + 1, 0, l);
+    n.active += 1;
+    this._layersChanged(n);
+  }
+  setActiveLayer(i) {
+    const n = this.currentNail;
+    n.active = Math.max(0, Math.min(n.layers.length - 1, i));
+    this.emit('layers');
+  }
+  updateLayer(i, patch, record = true) {
+    const n = this.currentNail;
+    if (record) this._push([n]);
+    Object.assign(n.layers[i], patch);
+    n.layers[i].blob = null; // re-save with new settings
+    n._content = undefined;
+    this._layersChanged(n);
+  }
+  moveLayer(i, dir) {
+    const n = this.currentNail;
+    const j = i + dir;
+    if (j < 0 || j >= n.layers.length) return;
+    this._push([n]);
+    [n.layers[i], n.layers[j]] = [n.layers[j], n.layers[i]];
+    if (n.active === i) n.active = j;
+    else if (n.active === j) n.active = i;
+    this._layersChanged(n);
+  }
+  deleteLayer(i) {
+    const n = this.currentNail;
+    this._push([n]);
+    if (n.layers.length === 1) n.layers = [new PaintLayer('Base')];
+    else n.layers.splice(i, 1);
+    n.active = Math.min(n.active, n.layers.length - 1);
+    n._content = undefined;
+    this._layersChanged(n);
+  }
+  mergeLayerDown(i) {
+    const n = this.currentNail;
+    if (i <= 0) return;
+    this._push([n]);
+    const top = n.layers[i], below = n.layers[i - 1];
+    if (top.visible) {
+      below.ctx.globalAlpha = top.opacity;
+      below.ctx.drawImage(top.canvas, 0, 0);
+      below.ctx.globalAlpha = 1;
+    }
+    top.ops.forEach((o) => below.record(o));
+    below.changed();
+    n.layers.splice(i, 1);
+    n.active = i - 1;
+    this._layersChanged(n);
+  }
+  updateItem(it, patch) {
+    const n = this.currentNail;
+    this._push([n]);
+    Object.assign(it, patch);
+    n._content = undefined;
+    this._layersChanged(n);
+  }
+  moveItem(it, dir) {
+    const n = this.currentNail;
+    const i = n.items.indexOf(it), j = i + dir;
+    if (i < 0 || j < 0 || j >= n.items.length) return;
+    this._push([n]);
+    [n.items[i], n.items[j]] = [n.items[j], n.items[i]];
+    this._layersChanged(n);
+  }
+  removeItem(it) {
+    const n = this.currentNail;
+    this._push([n]);
+    n.items = n.items.filter((x) => x !== it);
+    if (this.selected && this.selected.item === it) this.selected = null;
+    n._content = undefined;
+    this._layersChanged(n);
+    this.emit('itemselect');
+  }
+  selectItem(it) {
+    this.selected = { nail: this.currentNail, item: it };
+    this.tool = it.type === 'art' ? 'shape' : 'photo';
+    this.emit('state');
+    this.emit('itemselect');
+    this.requestRender();
+  }
+  _layersChanged(n) {
+    this.emit('change');
+    this.emit('layers');
+    this.requestRender();
   }
 
   // ---------------------------------------------------------------- nail-level actions
@@ -940,11 +1078,20 @@ export class Editor extends EventTarget {
   }
 
   _copyNail(src, dst, flip) {
-    dst.ctx.clearRect(0, 0, W, H);
-    dst.ctx.save();
-    if (flip) { dst.ctx.translate(W, 0); dst.ctx.scale(-1, 1); }
-    dst.ctx.drawImage(src.canvas, 0, 0);
-    dst.ctx.restore();
+    dst.layers = src.layers.map((l) => {
+      const c = l.copy();
+      if (flip) {
+        const f = raster();
+        const g = f.getContext('2d');
+        g.translate(W, 0);
+        g.scale(-1, 1);
+        g.drawImage(l.canvas, 0, 0);
+        c.ctx.clearRect(0, 0, W, H);
+        c.ctx.drawImage(f, 0, 0);
+      }
+      return c;
+    });
+    dst.active = src.active;
     dst.items = src.items.map((it) => {
       const c = cloneItem(it);
       if (flip) { c.x = NW - c.x; c.rot = -c.rot; c.flip = !c.flip; }
@@ -952,7 +1099,7 @@ export class Editor extends EventTarget {
     });
     dst.finish = src.finish;
     dst.shape = src.shape;
-    dst.changed();
+    dst._content = undefined;
   }
 
   copyToAll(bothHands) {
@@ -985,17 +1132,15 @@ export class Editor extends EventTarget {
 
   // ---------------------------------------------------------------- history
   _snapshot(nail) {
-    const c = raster();
-    c.getContext('2d').drawImage(nail.canvas, 0, 0);
-    return { nail, canvas: c, items: nail.items.map(cloneItem), finish: nail.finish, shape: nail.shape };
+    return { nail, layers: nail.layers.map((l) => l.copy()), active: nail.active, items: nail.items.map(cloneItem), finish: nail.finish, shape: nail.shape };
   }
   _restore(s) {
-    s.nail.ctx.clearRect(0, 0, W, H);
-    s.nail.ctx.drawImage(s.canvas, 0, 0);
+    s.nail.layers = s.layers.map((l) => l.copy());
+    s.nail.active = Math.min(s.active, s.nail.layers.length - 1);
     s.nail.items = s.items.map(cloneItem);
     s.nail.finish = s.finish;
     s.nail.shape = s.shape || null;
-    s.nail.changed();
+    s.nail._content = undefined;
   }
   _push(nails) {
     this._pushSnap(nails.map((n) => this._snapshot(n)));
@@ -1024,6 +1169,7 @@ export class Editor extends EventTarget {
     this.emit('history');
     this.emit('change');
     this.emit('state');
+    this.emit('layers');
     this.requestRender();
   }
   clearHistory() {
@@ -1086,10 +1232,14 @@ export class Editor extends EventTarget {
     for (const h of ['R', 'L']) {
       out[h] = [];
       for (const n of this.hands[h]) {
-        if (!n.blob) n.blob = await canvasToBlob(n.canvas, 'image/png');
+        const layers = [];
+        for (const l of n.layers) {
+          if (!l.blob) l.blob = await canvasToBlob(l.canvas, 'image/png');
+          layers.push({ paint: l.blob, paintKey: l.key, name: l.name, visible: l.visible, opacity: l.opacity, ops: l.ops });
+        }
         out[h].push({
-          paint: n.blob,
-          paintKey: n.key,
+          layers,
+          active: n.active,
           finish: n.finish,
           shape: n.shape,
           items: n.items.map(({ img, ...rest }) => rest),
@@ -1110,15 +1260,27 @@ export class Editor extends EventTarget {
           if (!src) continue;
           n.finish = src.finish || 'glossy';
           n.shape = src.shape || null;
-          if (src.paint) {
-            try {
-              const bmp = await createImageBitmap(src.paint);
-              n.ctx.drawImage(bmp, 0, 0, W, H);
-              n._content = undefined;
-              n.blob = src.paint;
-              if (src.paintKey) n.key = src.paintKey;
-            } catch (_) {}
+          // older saves had a single paint image per nail
+          const srcLayers = src.layers || (src.paint ? [{ paint: src.paint, paintKey: src.paintKey, name: 'Base' }] : []);
+          if (srcLayers.length) n.layers = [];
+          for (const sl of srcLayers) {
+            const l = new PaintLayer(sl.name || 'Base');
+            l.visible = sl.visible !== false;
+            l.opacity = sl.opacity ?? 1;
+            l.ops = sl.ops || [];
+            if (sl.paint) {
+              try {
+                const bmp = await createImageBitmap(sl.paint);
+                l.ctx.drawImage(bmp, 0, 0, W, H);
+                l.blob = sl.paint;
+                if (sl.paintKey) l.key = sl.paintKey;
+              } catch (_) {}
+            }
+            n.layers.push(l);
           }
+          if (!n.layers.length) n.layers = [new PaintLayer('Base')];
+          n.active = Math.min(src.active || 0, n.layers.length - 1);
+          n._content = undefined;
           for (const it of src.items || []) {
             if (it.type === 'art') {
               n.items.push({ ...it, key: it.key || uid() });

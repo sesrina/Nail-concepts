@@ -31,8 +31,13 @@ function measure(nail, shape, length, finger) {
   g.setTransform(S, 0, 0, S, 0, 0);
   g.save();
   g.clip(nailPath(shape, length, widthOf(finger)));
-  g.drawImage(nail.canvas, 0, 0, NW, NH);
-  for (const it of nail.items) if (it.clip) drawItem(g, it);
+  for (const l of nail.layers) {
+    if (!l.visible) continue;
+    g.globalAlpha = l.opacity;
+    g.drawImage(l.canvas, 0, 0, NW, NH);
+  }
+  g.globalAlpha = 1;
+  for (const it of nail.items) if (it.clip && !it.hidden) drawItem(g, it);
   g.restore();
   const d = g.getImageData(0, 0, SW, SH).data;
   const m = mask(shape, length, finger);

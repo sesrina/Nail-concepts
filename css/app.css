@@ -251,6 +251,34 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 .art-lbl { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); margin-top: 4px; }
 .swatch.sm { width: 18px; height: 18px; }
 
+/* layers */
+.chips-col { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.layer-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.layer-list li { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.layer-list li.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.layer-list li.off .lname, .layer-list li.off canvas { opacity: .4; }
+.layer-list canvas { width: 34px; height: 56px; flex: none; border-radius: 6px; background: #f3efec; }
+.layer-list .lmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 4px 2px; }
+.layer-list .lname { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-list .lsub { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-list input[type=range] { height: 28px; }
+.layer-list .icon-btn { width: 32px; height: 44px; color: var(--ink-soft); flex: none; }
+.layer-list li { gap: 4px; }
+.layer-list .icon-btn svg { width: 20px; height: 20px; }
+
+/* plan */
+.plan-summary { margin: 4px 0 12px; font-size: 14.5px; color: var(--ink-soft); }
+.plan-summary b { color: var(--ink); }
+.plan-steps { list-style: none; counter-reset: step; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.plan-steps li { counter-increment: step; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; padding: 12px; border-radius: 12px; background: var(--bg); }
+.plan-steps li::before { content: counter(step); grid-row: span 3; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.plan-steps .pt { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.plan-steps .pt .swatch { width: 18px; height: 18px; }
+.plan-steps .pn { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+.plan-steps .pd { font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.plan-tips { padding-left: 1.1em; margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.plan-tips li { margin-bottom: 6px; }
+
 /* press-on sizes */
 .sizes { display: grid; grid-template-columns: 48px repeat(5, 1fr); gap: 6px; align-items: center; }
 .sizes b { text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-soft); }

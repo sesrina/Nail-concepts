@@ -5,9 +5,11 @@ import { renderExport, renderThumb } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
+import { buildPlan, planText } from './plan.js';
 import { drawNail } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
 import { STAMPS, PATTERNS, GEL3D, isStamp, isPattern, is3D } from './art.js';
+import { drawItem } from './render.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -73,6 +75,7 @@ function syncUI() {
   $('#finger-pill').textContent = `${editor.hand === 'R' ? 'Right' : 'Left'} ${FINGERS[editor.finger].toLowerCase()}`;
   $('#nail-nav').hidden = editor.mode !== 'single';
   $('#finger-pill').hidden = true; // nails are labelled on the canvas
+  syncLayerChip();
   $('#size').value = editor.size;
   $('#size-out').textContent = Math.round(editor.size);
   const dot = $('#size-dot');
@@ -269,6 +272,7 @@ function openSheet(id) {
   if (id === 'sheet-shape') syncShapeSheet();
   if (id === 'sheet-details') syncDetails();
   if (id === 'sheet-board') renderBoard();
+  if (id === 'sheet-layers') renderLayers();
 }
 function closeSheets() {
   $$('.sheet').forEach((s) => (s.hidden = true));
@@ -290,6 +294,8 @@ $('#sheet-more').addEventListener('click', async (e) => {
   const act = b.dataset.act;
   switch (act) {
     case 'balance': runBalance(); break;
+    case 'plan': openPlan(); break;
+    case 'layers': openSheet('sheet-layers'); break;
     case 'guide': closeSheets(); openGuide(); break;
     case 'copy': openSheet('sheet-copy'); break;
     case 'mirror':
@@ -792,6 +798,145 @@ function openGuide(topic) {
   $('#guide-view').hidden = false;
 }
 $('#guide-close').addEventListener('click', () => { $('#guide-view').hidden = true; });
+
+// ====================================================================== layers
+function layerThumb(drawFn, nail) {
+  const c = document.createElement('canvas');
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  c.width = 34 * dpr;
+  c.height = 56 * dpr;
+  const g = c.getContext('2d');
+  const top = 545 - ({ short: 255, medium: 330, long: 420, xlong: 510 })[editor.length];
+  const s = Math.min((34 * dpr) / 190, (56 * dpr) / (545 - top + 10));
+  g.setTransform(s, 0, 0, s, (34 * dpr - 240 * s) / 2, -top * s + 2);
+  g.save();
+  g.clip(nailPath(editor.shapeOf(nail), editor.length, 1));
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 240, 560);
+  drawFn(g);
+  g.restore();
+  g.strokeStyle = 'rgba(98,88,85,.6)';
+  g.lineWidth = 2;
+  g.stroke(nailPath(editor.shapeOf(nail), editor.length, 1));
+  return c;
+}
+const ART_LABEL = Object.fromEntries([...STAMPS, ...PATTERNS, ...GEL3D].map((s) => [s.id, s.label]));
+function iconBtn(icon, label, fn) {
+  const b = document.createElement('button');
+  b.className = 'icon-btn';
+  b.setAttribute('aria-label', label);
+  b.innerHTML = `<svg><use href="#${icon}"/></svg>`;
+  b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+  return b;
+}
+function renderLayers() {
+  if ($('#sheet-layers').hidden) return;
+  const nail = editor.currentNail;
+  $('#layers-title').textContent = `Layers · ${editor.hand === 'R' ? 'right' : 'left'} ${FINGERS[editor.finger].toLowerCase()}`;
+  // designs, top first
+  const ul = $('#layer-items');
+  ul.innerHTML = '';
+  $('#layer-items-empty').hidden = nail.items.length > 0;
+  [...nail.items].reverse().forEach((it) => {
+    const li = document.createElement('li');
+    li.className = (editor.selected && editor.selected.item === it ? 'on' : '') + (it.hidden ? ' off' : '');
+    li.append(layerThumb((g) => drawItem(g, { ...it, hidden: false, opacity: 1 }), nail));
+    const main = document.createElement('button');
+    main.className = 'lmain';
+    const nm = it.type === 'art' ? (ART_LABEL[it.art] || 'Design') + (is3D(it.art) ? '' : '') : 'Photo';
+    main.innerHTML = '<span class="lname"></span><span class="lsub"></span>';
+    main.querySelector('.lname').textContent = nm;
+    main.querySelector('.lsub').textContent = it.type === 'art' ? (it.colour ? it.colour.toUpperCase() : 'clear') + (it.clip ? '' : ' · unclipped') : `${Math.round(it.opacity * 100)}% opacity`;
+    main.addEventListener('click', () => { closeSheets(); editor.selectItem(it); });
+    li.append(main,
+      iconBtn(it.hidden ? 'i-eye-off' : 'i-eye', it.hidden ? 'Show' : 'Hide', () => editor.updateItem(it, { hidden: !it.hidden })),
+      iconBtn('i-up', 'Move up', () => editor.moveItem(it, 1)),
+      iconBtn('i-down', 'Move down', () => editor.moveItem(it, -1)),
+      iconBtn('i-trash', 'Remove', () => editor.removeItem(it)));
+    ul.append(li);
+  });
+  // paint layers, top first
+  const pl = $('#layer-paint');
+  pl.innerHTML = '';
+  for (let i = nail.layers.length - 1; i >= 0; i--) {
+    const l = nail.layers[i];
+    const li = document.createElement('li');
+    li.className = (i === nail.active ? 'on' : '') + (l.visible ? '' : ' off');
+    li.append(layerThumb((g) => g.drawImage(l.canvas, 0, 0, 240, 560), nail));
+    const main = document.createElement('div');
+    main.className = 'lmain';
+    main.innerHTML = '<span class="lname"></span><input type="range" min="0.05" max="1" step="0.05" aria-label="Layer opacity">';
+    main.querySelector('.lname').textContent = l.name;
+    if (i === nail.active) main.title = 'Painting into this layer';
+    const range = main.querySelector('input');
+    range.value = l.opacity;
+    let pushed = false;
+    range.addEventListener('input', () => { editor.updateLayer(i, { opacity: +range.value }, !pushed); pushed = true; });
+    range.addEventListener('change', () => { pushed = false; });
+    main.addEventListener('click', (e) => { if (e.target !== range) { editor.setActiveLayer(i); renderLayers(); } });
+    li.append(main,
+      iconBtn(l.visible ? 'i-eye' : 'i-eye-off', l.visible ? 'Hide' : 'Show', () => editor.updateLayer(i, { visible: !l.visible })),
+      iconBtn('i-up', 'Move up', () => editor.moveLayer(i, 1)),
+      iconBtn('i-down', 'Move down', () => editor.moveLayer(i, -1)));
+    if (i > 0) li.append(iconBtn('i-flatten', 'Merge down', () => editor.mergeLayerDown(i)));
+    li.append(iconBtn('i-trash', 'Delete layer', async () => {
+      if (await askConfirm(`Delete "${l.name}"? You can undo this.`, 'Delete')) editor.deleteLayer(i);
+    }));
+    pl.append(li);
+  }
+}
+editor.addEventListener('layers', () => { renderLayers(); syncLayerChip(); });
+function syncLayerChip() {
+  const n = editor.currentNail;
+  $('#layer-label').textContent = n.layers.length > 1 || n.items.length ? `${n.layer.name}${n.items.length ? ` +${n.items.length}` : ''}` : 'Layers';
+}
+$('#btn-layers').addEventListener('click', () => openSheet('sheet-layers'));
+$('#btn-add-layer').addEventListener('click', () => editor.addLayer());
+
+// ====================================================================== how to recreate
+let lastPlan = null;
+function openPlan() {
+  openSheet('sheet-plan');
+  const plan = buildPlan(editor, meta, gels);
+  lastPlan = plan;
+  const ol = $('#plan-steps');
+  ol.innerHTML = '';
+  $('#plan-tips').innerHTML = '';
+  if (plan.empty) {
+    $('#plan-summary').textContent = 'Design some nails first, then come back for a step-by-step plan.';
+    return;
+  }
+  $('#plan-summary').innerHTML = '';
+  const sum = document.createElement('span');
+  sum.innerHTML = `<b></b> steps · about <b></b> · <b></b> nails`;
+  const bs = sum.querySelectorAll('b');
+  bs[0].textContent = plan.steps.length;
+  bs[1].textContent = plan.minutes >= 60 ? `${Math.floor(plan.minutes / 60)} h ${plan.minutes % 60} min` : `${plan.minutes} min`;
+  bs[2].textContent = plan.nails;
+  $('#plan-summary').append(sum);
+  for (const s of plan.steps) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="pt"></span><span class="pn"></span><span class="pd"></span>';
+    if (s.colour) {
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.setProperty('--c', s.colour);
+      li.querySelector('.pt').append(sw);
+    }
+    li.querySelector('.pt').append(document.createTextNode(s.title));
+    li.querySelector('.pn').textContent = s.nails;
+    li.querySelector('.pd').textContent = s.detail || '';
+    ol.append(li);
+  }
+  for (const t of plan.tips) $('#plan-tips').append(Object.assign(document.createElement('li'), { textContent: t }));
+}
+$('#btn-layers-plan').addEventListener('click', () => openPlan());
+$('#btn-copy-plan').addEventListener('click', async () => {
+  if (!lastPlan || lastPlan.empty) return;
+  const text = planText(lastPlan, meta);
+  try { await navigator.clipboard.writeText(text); toast('Plan copied'); }
+  catch (_) { toast('Copy isn’t available here'); }
+});
 
 // ====================================================================== export
 let exportBlob = null;

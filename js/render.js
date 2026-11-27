@@ -246,24 +246,29 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.fillRect(0, BASE_Y - 22, NW, 30);
   }
   const live = opts.live;
-  if (live && live.erase) {
-    const s = scratchCanvas();
-    const g = s.getContext('2d');
-    g.globalCompositeOperation = 'copy';
-    g.drawImage(nail.canvas, 0, 0);
-    g.globalCompositeOperation = 'destination-out';
-    g.drawImage(live.canvas, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    ctx.drawImage(s, 0, 0, NW, NH);
-  } else {
-    ctx.drawImage(nail.canvas, 0, 0, NW, NH);
-    if (live) {
-      ctx.globalAlpha = live.alpha ?? 1;
-      ctx.drawImage(live.canvas, 0, 0, NW, NH);
-      ctx.globalAlpha = 1;
+  for (const layer of nail.layers) {
+    if (!layer.visible) continue;
+    const isActive = layer === nail.layer;
+    ctx.globalAlpha = layer.opacity;
+    if (isActive && live && live.erase) {
+      const sc = scratchCanvas();
+      const g = sc.getContext('2d');
+      g.globalCompositeOperation = 'copy';
+      g.drawImage(layer.canvas, 0, 0);
+      g.globalCompositeOperation = 'destination-out';
+      g.drawImage(live.canvas, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      ctx.drawImage(sc, 0, 0, NW, NH);
+    } else {
+      ctx.drawImage(layer.canvas, 0, 0, NW, NH);
+      if (isActive && live) {
+        ctx.globalAlpha = layer.opacity * (live.alpha ?? 1);
+        ctx.drawImage(live.canvas, 0, 0, NW, NH);
+      }
     }
+    ctx.globalAlpha = 1;
   }
-  for (const it of nail.items) if (it.clip) drawItem(ctx, it);
+  for (const it of nail.items) if (it.clip && !it.hidden) drawItem(ctx, it);
   // C-curve: the plate curves down into the sidewalls, so its edges read slightly darker
   const cw = HALF * wf;
   const cc = ctx.createLinearGradient(CX - cw, 0, CX + cw, 0);
@@ -283,7 +288,7 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   }
   ctx.restore();
 
-  for (const it of nail.items) if (!it.clip) drawItem(ctx, it);
+  for (const it of nail.items) if (!it.clip && !it.hidden) drawItem(ctx, it);
 
   if (opts.outline !== false) {
     if (presson) {

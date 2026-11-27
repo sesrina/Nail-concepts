@@ -135,8 +135,12 @@ export class Cloud {
           if (blob) items.push({ ...it, blob, key: 'a:' + it.asset });
           this.keys['a:' + it.asset] = it.asset;
         }
-        if (n.paint) this.keys['a:' + n.paint] = n.paint;
-        hands[h].push({ paint: await this._blob(n.paint), paintKey: n.paint ? 'a:' + n.paint : null, finish: n.finish, shape: n.shape || null, items });
+        const layers = [];
+        for (const l of n.layers || (n.paint ? [{ paint: n.paint, name: 'Base' }] : [])) {
+          if (l.paint) this.keys['a:' + l.paint] = l.paint;
+          layers.push({ ...l, paint: await this._blob(l.paint), paintKey: l.paint ? 'a:' + l.paint : null });
+        }
+        hands[h].push({ layers, active: n.active || 0, finish: n.finish, shape: n.shape || null, items });
       }
     }
     for (const pid of body.board || []) await this.ensurePhoto(pid);
@@ -195,7 +199,12 @@ export class Cloud {
           const { blob, img, key, ...rest } = it;
           items.push(it.type === 'art' ? rest : { ...rest, asset: await this._upload(blob, key) });
         }
-        hands[h].push({ paint: await this._upload(n.paint, n.paintKey), finish: n.finish || 'glossy', shape: n.shape || null, items });
+        const layers = [];
+        for (const l of n.layers || []) {
+          const { paint, paintKey, ...meta } = l;
+          layers.push({ ...meta, paint: await this._upload(paint, paintKey) });
+        }
+        hands[h].push({ layers, active: n.active || 0, finish: n.finish || 'glossy', shape: n.shape || null, items });
       }
     }
     for (const pid of rec.board || []) {
@@ -274,6 +283,7 @@ function assetIds(body) {
   const hands = (body.design && body.design.hands) || {};
   for (const h of ['R', 'L']) for (const n of hands[h] || []) {
     if (n.paint) out.push(n.paint);
+    for (const l of n.layers || []) if (l.paint) out.push(l.paint);
     for (const it of n.items || []) if (it.asset) out.push(it.asset);
   }
   return out;
