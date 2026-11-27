@@ -525,3 +525,5 @@ a.pill-btn { text-decoration: none; }
   .topbar { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 }
 #gcal-hint { margin-bottom: 18px; }
+.pick-chip { display: inline-flex; align-items: center; gap: 6px; }
+.pick-chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

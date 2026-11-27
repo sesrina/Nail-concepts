@@ -1,5 +1,5 @@
 // Offline support: network first (so updates arrive), cached copy when offline.
-const CACHE = 'nail-concepts-v17';
+const CACHE = 'nail-concepts-v18';
 const ASSETS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/main.js', 'js/cloud.js', 'js/art.js', 'js/plan.js', 'js/editor.js', 'js/nails.js', 'js/render.js', 'js/effects.js',

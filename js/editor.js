@@ -524,7 +524,6 @@ export class Editor extends EventTarget {
       case 'fill':
         this.action = { ...base, type: this.fillMode === 'gradient' ? 'gradient' : 'fill', entry, nail, local, l0: local, l: local };
         if (this.fillMode === 'gradient') this._drawGradientPreview();
-        else this._longPress(base, p);
         return;
       case 'shape': {
         const kind = this.shapeKind;
@@ -576,7 +575,6 @@ export class Editor extends EventTarget {
         // brush, eraser, effect
         if (this.tool === 'brush' && this.brushType === 'blend') {
           this.action = { ...base, type: 'blend', entry, nail, last: local, before: this._snapshot(nail) };
-          this._longPress(base, p);
           return;
         }
         const erase = this.tool === 'eraser';
@@ -590,7 +588,7 @@ export class Editor extends EventTarget {
         };
         this._dab(local, local, this._width(e), this._width(e));
         this._afterMove();
-        if (this.tool === 'brush' && this.brushType !== 'bloom') this._longPress(base, p);
+        if (this.tool === 'brush' && this.brushType === 'airbrush') this._spray(this.action);
       }
     }
   }
@@ -601,16 +599,17 @@ export class Editor extends EventTarget {
     return base;
   }
 
-  /** Holding still for a moment with the brush or fill picks up the colour under your finger. */
-  _longPress(base, p) {
-    clearTimeout(this._lpTimer);
-    this._lpTimer = setTimeout(() => {
-      const act = this.action;
-      if (!act || act.pointerId !== base.pointerId || act.moved) return;
-      this._cancelAction();
-      this.action = { ...base, type: 'dropper', longPress: true };
-      this._sample(p);
-    }, 550);
+  /** Airbrush: keeps spraying while you hold still, so a soft dot builds up where you press. */
+  _spray(act) {
+    const tick = () => {
+      if (this.action !== act) return;
+      if (performance.now() - (act.lastMove || 0) > 60) {
+        this._dab(act.last, act.last, act.lastW, act.lastW);
+        this.requestRender();
+      }
+      setTimeout(tick, 45);
+    };
+    setTimeout(tick, 45);
   }
 
   _dab(a, b, wa, wb) {
@@ -730,6 +729,7 @@ export class Editor extends EventTarget {
         }
         // light smoothing for wobbly fingers
         const sm = { x: act.last.x + (l.x - act.last.x) * 0.75, y: act.last.y + (l.y - act.last.y) * 0.75 };
+        act.lastMove = performance.now();
         const lw = act.lastW + (w - act.lastW) * 0.5;
         this._dab(act.last, sm, act.lastW, lw);
         act.last = sm;

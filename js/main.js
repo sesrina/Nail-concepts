@@ -73,13 +73,13 @@ function syncUI() {
   }
   $$('#row-brushes [data-brush]').forEach((b) => b.classList.toggle('on', b.dataset.brush === editor.brushType));
   $('#btn-mirror-draw').classList.toggle('on', editor.mirrorDraw);
-  $('#brush-hint').textContent = BRUSH_HINT[editor.brushType] + (editor.brushType === 'bloom' ? '' : ' Hold still to pick up a colour.');
+  $('#brush-hint').textContent = BRUSH_HINT[editor.brushType];
   $$('#seg-fill [data-fill]').forEach((b) => b.classList.toggle('on', b.dataset.fill === editor.fillMode));
   $('#grad-to-row').hidden = editor.fillMode !== 'gradient';
   $('#colour2-swatch').style.setProperty('--c', editor.colour2);
   $('#fill-hint').textContent = editor.fillMode === 'gradient'
     ? 'Drag across a nail from where the first colour starts to where the second ends. Tap for tip-to-cuticle.'
-    : 'Tap inside a nail to fill that area; great for base colour. Hold still to pick up a colour instead.';
+    : 'Tap inside a nail to fill that area; great for base colour.';
   $('#btn-lasso').classList.toggle('on', editor.lassoMode);
   $('#select-hint').textContent = editor.lassoMode ? 'Draw around the paint you want to move. It becomes a piece you can drag, size and rotate.' : 'Tap any design, photo or cut-out on a nail to move, resize or edit it.';
   $('#btn-guides').classList.toggle('on', editor.guides);
@@ -207,7 +207,7 @@ $('#item-text').addEventListener('change', () => editor.emit('change'));
 const BRUSH_HINT = {
   round: 'Round: an even line, like a regular nail art brush.',
   liner: 'Liner: thin and tapered. Move faster for finer lines; great for swirls and stripes.',
-  airbrush: 'Airbrush: soft, see-through colour that builds up. Go over an area to deepen it.',
+  airbrush: 'Airbrush: soft colour that builds up. Hold still to spray a soft dot; go over an area to deepen it.',
   flat: 'Flat: a chisel stroke for smile lines, one-stroke petals and sharp edges.',
   sponge: 'Sponge: speckled colour for ombré and textured looks.',
   bloom: 'Bloom: like blooming gel. Each drop spreads into a soft, watercolour spot. Hold still to let it spread; tap or drag to drop more.',
@@ -691,6 +691,12 @@ function buildStarter() {
   });
 }
 
+// Pick colour chips on the Brush and Fill rows: the only way (besides the colour sheet) to sample
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-pick]')) return;
+  prevTool = editor.tool;
+  editor.setTool('dropper');
+});
 $('#btn-pick-canvas').addEventListener('click', () => {
   closeSheets();
   prevTool = editor.tool;
