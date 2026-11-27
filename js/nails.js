@@ -229,19 +229,14 @@ const fingerCache = new Map();
 export function fingerPath(wf = 1) {
   if (fingerCache.has(wf)) return fingerCache.get(wf);
   const p = new Path2D();
-  const w = HALF * wf + 5;
-  const fx = w + 13;
-  const y1 = STRESS_Y + 8;
+  const wi = HALF * wf - 3, w0 = HALF * wf + 5, fx = HALF * wf * 1.16 + 4;
   const end = BASE_Y + 120;
-  const wi = HALF * wf - 3, yi = STRESS_Y + 62;
-  p.moveTo(CX - wi, yi);
-  p.quadraticCurveTo(CX - w + 1, yi + 14, CX - w, y1 + 100);
-  p.bezierCurveTo(CX - w - 1, y1 + 120, CX - fx, y1 + 110, CX - fx, y1 + 190);
-  p.lineTo(CX - fx, end);
-  p.moveTo(CX + wi, yi);
-  p.quadraticCurveTo(CX + w - 1, yi + 14, CX + w, y1 + 100);
-  p.bezierCurveTo(CX + w + 1, y1 + 120, CX + fx, y1 + 110, CX + fx, y1 + 190);
-  p.lineTo(CX + fx, end);
+  for (const s of [-1, 1]) {
+    p.moveTo(CX + s * wi, STRESS_Y + 8);
+    p.quadraticCurveTo(CX + s * w0, STRESS_Y + 16, CX + s * w0, STRESS_Y + 46);
+    p.bezierCurveTo(CX + s * w0, STRESS_Y + 110, CX + s * fx, BASE_Y - 70, CX + s * fx, BASE_Y);
+    p.lineTo(CX + s * fx, end);
+  }
   fingerCache.set(wf, p);
   return p;
 }
@@ -253,16 +248,16 @@ export function fingerPath(wf = 1) {
 const foldCache = new Map();
 export function foldPath(wf = 1) {
   if (foldCache.has(wf)) return foldCache.get(wf);
-  const w = HALF * wf, wb = BED_HALF * wf, off = 5;
+  const w = HALF * wf, wb = BED_HALF * wf, off = 4;
   const sideBottom = BASE_Y - 60;
   const p = new Path2D();
-  const yIn = STRESS_Y + 62, yOut = STRESS_Y + 108;
+  const yIn = STRESS_Y + 8, yOut = STRESS_Y + 46;
   p.moveTo(CX - w + 3, yIn);
-  p.quadraticCurveTo(CX - w - off + 1, yIn + 14, CX - w - off, yOut);
+  p.quadraticCurveTo(CX - w - off, yIn + 8, CX - w - off, yOut);
   sideDown(p, CX, wb + off, w + off, sideBottom, yOut, -1);
   p.bezierCurveTo(CX - wb - off, BASE_Y + 40, CX + wb + off, BASE_Y + 40, CX + wb + off, sideBottom);
   sideUp(p, CX, wb + off, w + off, sideBottom, yOut, 1);
-  p.quadraticCurveTo(CX + w + off - 1, yIn + 14, CX + w - 3, yIn);
+  p.quadraticCurveTo(CX + w + off, yIn + 8, CX + w - 3, yIn);
   foldCache.set(wf, p);
   return p;
 }

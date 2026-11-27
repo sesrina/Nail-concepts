@@ -69,19 +69,17 @@ function fingerSprite(wf, skin) {
   c.height = (SPR_Y1 - SPR_Y0) * SPR_K;
   const g = c.getContext('2d');
   g.setTransform(SPR_K, 0, 0, SPR_K, 0, -SPR_Y0 * SPR_K);
-  const fx = HALF * wf + 20;
+  // like a line-art hand: the finger edge leaves the nail at its widest point, just outside
+  // the plate, and runs almost straight down, only slightly wider than the nail
+  const wi = HALF * wf - 3, w0 = HALF * wf + 5, fx = HALF * wf * 1.16 + 4;
   const p = new Path2D();
   p.moveTo(CX - fx, SPR_Y1);
-  // the fingertip stays tucked under the nail: the skin starts at the sidewalls by the
-  // stress points and widens gently down the finger, so nothing bulges past the plate
-  const w0 = HALF * wf + 5;
-  p.lineTo(CX - fx, STRESS_Y + 200);
-  const wi = HALF * wf - 3;
-  p.bezierCurveTo(CX - fx, STRESS_Y + 150, CX - w0 - 1, STRESS_Y + 126, CX - w0, STRESS_Y + 108);
-  p.quadraticCurveTo(CX - w0 + 1, STRESS_Y + 76, CX - wi, STRESS_Y + 62);
-  p.lineTo(CX + wi, STRESS_Y + 62);
-  p.quadraticCurveTo(CX + w0 - 1, STRESS_Y + 76, CX + w0, STRESS_Y + 108);
-  p.bezierCurveTo(CX + w0 + 1, STRESS_Y + 126, CX + fx, STRESS_Y + 150, CX + fx, STRESS_Y + 200);
+  p.lineTo(CX - fx, BASE_Y);
+  p.bezierCurveTo(CX - fx, BASE_Y - 70, CX - w0, STRESS_Y + 110, CX - w0, STRESS_Y + 46);
+  p.quadraticCurveTo(CX - w0, STRESS_Y + 16, CX - wi, STRESS_Y + 8);
+  p.lineTo(CX + wi, STRESS_Y + 8);
+  p.quadraticCurveTo(CX + w0, STRESS_Y + 16, CX + w0, STRESS_Y + 46);
+  p.bezierCurveTo(CX + w0, STRESS_Y + 110, CX + fx, BASE_Y - 70, CX + fx, BASE_Y);
   p.lineTo(CX + fx, SPR_Y1);
   p.closePath();
   g.fillStyle = skin;

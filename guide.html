@@ -575,18 +575,17 @@ footer a { color: var(--accent); }
     return p.d();
   }
   function fingerD(wf) {
-    var fx = HALF * wf + 20;
-    var w0 = HALF * wf + 5;
-    return P().M(CX - fx, BASE + 140).L(CX - fx, STRESS + 200).C(CX - fx, STRESS + 150, CX - w0 - 1, STRESS + 126, CX - w0, STRESS + 108).Q(CX - w0 + 1, STRESS + 76, CX - HALF * wf + 3, STRESS + 62).L(CX + HALF * wf - 3, STRESS + 62).Q(CX + w0 - 1, STRESS + 76, CX + w0, STRESS + 108).C(CX + w0 + 1, STRESS + 126, CX + fx, STRESS + 150, CX + fx, STRESS + 200).L(CX + fx, BASE + 140).Z().d();
+    var wi = HALF * wf - 3, w0 = HALF * wf + 5, fx = HALF * wf * 1.16 + 4;
+    return P().M(CX - fx, BASE + 140).L(CX - fx, BASE).C(CX - fx, BASE - 70, CX - w0, STRESS + 110, CX - w0, STRESS + 46).Q(CX - w0, STRESS + 16, CX - wi, STRESS + 8).L(CX + wi, STRESS + 8).Q(CX + w0, STRESS + 16, CX + w0, STRESS + 46).C(CX + w0, STRESS + 110, CX + fx, BASE - 70, CX + fx, BASE).L(CX + fx, BASE + 140).Z().d();
   }
   function foldD(wf) {
-    var w = HALF * wf, wb = BED * wf, o = 5, sb = BASE - 60;
-    var yi = STRESS + 62, yo = STRESS + 108;
-    var p = P().M(CX - w + 3, yi).Q(CX - w - o + 1, yi + 14, CX - w - o, yo);
+    var w = HALF * wf, wb = BED * wf, o = 4, sb = BASE - 60;
+    var yi = STRESS + 8, yo = STRESS + 46;
+    var p = P().M(CX - w + 3, yi).Q(CX - w - o, yi + 8, CX - w - o, yo);
     sideDown(p, wb + o, w + o, sb, yo, -1);
     p.C(CX - wb - o, BASE + 40, CX + wb + o, BASE + 40, CX + wb + o, sb);
     sideUp(p, wb + o, w + o, sb, yo, 1);
-    p.Q(CX + w + o - 1, yi + 14, CX + w - 3, yi);
+    p.Q(CX + w + o, yi + 8, CX + w - 3, yi);
     return p.d();
   }
   function smileD(wf) { var w = HALF * wf; return 'M' + f(CX - w - 4) + ',' + (STRESS + 10) + ' Q' + CX + ',' + (STRESS - 44) + ' ' + f(CX + w + 4) + ',' + (STRESS + 10); }
