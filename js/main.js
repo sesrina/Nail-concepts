@@ -23,7 +23,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', brief: '', board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
 function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
@@ -536,6 +536,7 @@ function syncShapeSheet() {
 
 // details sheet
 function syncDetails() {
+  $$('.f-brief').forEach((t) => (t.value = meta.brief || ''));
   $('#f-name').value = meta.name;
   $('#f-client').value = meta.client;
   $('#f-date').value = meta.date || '';
@@ -768,6 +769,7 @@ const viewer = new PhotoViewer($('#viewer'));
 let viewerRec = null;
 
 async function renderBoard() {
+  $$('.f-brief').forEach((t) => { if (document.activeElement !== t) t.value = meta.brief || ''; });
   const grid = $('#board-grid');
   grid.innerHTML = '';
   let recs = await Promise.all(meta.board.map((id) => db.get('photos', id)));
@@ -1119,6 +1121,24 @@ const REMIX_ERR = {
   session_expired: 'Please sign in to Claude again, then try again.',
   upstream_error: 'Something went wrong reaching Claude. Tap Remix to try again.',
 };
+let remixPhotoCount = 0;
+function syncRemixButton() {
+  const n = Math.min(remixPhotoCount, remixApi ? remixApi.maxImages : 5);
+  const brief = (meta.brief || '').trim();
+  $('#remix-hint').textContent = n || brief
+    ? `Claude reads ${[brief ? 'the description' : '', n ? `${n} reference photo${n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} and sketches an idea for you to take inspiration from. Your nails aren't changed.`
+    : 'Describe what the client wants, add inspo photos, or both, and Claude will sketch an idea for you to take inspiration from.';
+  $('#btn-remix').disabled = !(n || brief);
+}
+// the client's brief: one per set, editable from the photos sheet or the idea panel
+document.addEventListener('input', (e) => {
+  const t = e.target.closest && e.target.closest('.f-brief');
+  if (!t) return;
+  meta.brief = t.value.slice(0, 500);
+  $$('.f-brief').forEach((x) => { if (x !== t) x.value = meta.brief; });
+  markDirty();
+  if (remixApi) syncRemixButton();
+});
 async function setupRemix() {
   if (remixApi === null && window.claude && claude.use) {
     remixApi = (await claude.use('sample').catch(() => null)) || false;
@@ -1130,14 +1150,13 @@ async function setupRemix() {
   }
   $('#remix').hidden = !remixApi;
   if (!remixApi) return;
+  $$('.f-brief').forEach((t) => (t.value = meta.brief || ''));
   const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea);
   const row = $('#remix-photos');
   row.innerHTML = '';
   for (const r of recs.slice(-remixApi.maxImages)) row.append(Object.assign(document.createElement('img'), { src: photoURL(r), alt: '' }));
-  $('#remix-hint').textContent = recs.length
-    ? `Claude looks at this set's ${Math.min(recs.length, remixApi.maxImages)} reference photo${recs.length === 1 ? '' : 's'} and sketches an idea for you to take inspiration from. Your nails aren't changed.`
-    : 'Add your inspo photos and Claude will sketch an idea from them for you to take inspiration from.';
-  $('#btn-remix').disabled = !recs.length;
+  remixPhotoCount = recs.length;
+  syncRemixButton();
 }
 $('#btn-remix-add').addEventListener('click', () => $('#remix-files').click());
 $('#remix-files').addEventListener('change', async (e) => {
@@ -1174,22 +1193,23 @@ $('#btn-remix-save').addEventListener('click', async () => {
 async function runRemix(again) {
   if (!remixApi) return;
   const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea).slice(-remixApi.maxImages);
-  if (!recs.length) return;
+  const brief = (meta.brief || '').trim();
+  if (!recs.length && !brief) return;
   if (!again) remixHistory = [];
   remixCtl = new AbortController();
   const btns = ['#btn-remix', '#btn-remix-again'];
   btns.forEach((b) => ($(b).disabled = true));
   $('#btn-remix-stop').hidden = false;
   $('#remix-out').hidden = false;
-  $('#remix-name').textContent = 'Looking at your inspo…';
+  $('#remix-name').textContent = recs.length ? 'Looking at your inspo…' : 'Thinking about the brief…';
   $('#remix-preview').hidden = true;
   $('#remix-swatches').innerHTML = '';
   $('#btn-remix-save').hidden = true;
   $('#remix-idea').textContent = 'This can take up to a minute.';
   $('#remix-nails').innerHTML = '';
   try {
-    const raw = await remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory }), {
-      images: recs.map((r) => r.blob), signal: remixCtl.signal, cache: again ? false : undefined,
+    const raw = await remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory, brief, photos: recs.length }), {
+      images: recs.length ? recs.map((r) => r.blob) : undefined, signal: remixCtl.signal, cache: again ? false : undefined,
     });
     const plan = normaliseRemix(raw);
     remixHistory.push(`${plan.name} (${plan.nails.map((n) => n.look).join(', ')})`);
@@ -1632,7 +1652,7 @@ function savePrefs() {
 
 async function openSet(rec) {
   await flush();
-  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
   await editor.load(rec.design);
   dirty = false;
   status.textContent = '';
@@ -1689,7 +1709,7 @@ const cloud = new Cloud({
   remoteSet: async (rec) => {
     // another device changed a set: show it if it's open and has no unsaved local edits
     if (rec.id === meta.id && !dirty) {
-      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
       await editor.load(rec.design);
       syncMeta();
       syncUI();

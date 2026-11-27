@@ -229,7 +229,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
     base.record({ op: 'effect', effect: texture.effect, style: texture.effect === 'cateye' ? (texture.style || 'classic') : null, colour: texture.colour || pal.metal, whole: true });
   }
   if (finish === 'matte' || finish === 'glossy') nail.finish = finish;
-  const SIZE = { small: 8, medium: 13, large: 20 };
+  const SIZE = { small: 12, medium: 19, large: 28 };
   for (const x of gems || []) gem(x.art, x.u, x.v, SIZE[x.size] || 12, x.colour || pal.metal, x.rot || 0);
   base.changed();
   nail._content = undefined;
@@ -251,19 +251,20 @@ export function planSet(heroId, seed = Date.now()) {
 
 
 // ---------------------------------------------------------------- inspo remix (asks Claude about the photos)
-const GEM_IDS = ['stud', 'pearl', 'rhinestone', 'sparkle4', 'starburst', 'charmheart', 'charmstar', 'charmbow'];
+const GEM_IDS = ['stud', 'pearl', 'rhinestone', 'sparkle4', 'starburst', 'charmheart', 'charmstar', 'charmbow', 'heart', 'star', 'flower', 'daisy', 'leaf', 'swirl', 'wave', 'sparkle', 'butterfly', 'bow', 'g3drop', 'g3drip'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
-export function remixPrompt({ shape, length, avoid = [] }) {
+export function remixPrompt({ shape, length, avoid = [], brief = '', photos = 0 }) {
   const looks = LOOKS.map((l) => `"${l.id}" (${l.label}${l.hero ? ', statement' : ', calm'})`).join(', ');
-  return `You are helping a nail technician plan a press-on nail set. The attached images are her inspiration photos for this set. She works by taking colours and textures from her inspo and remixing them, so design a NEW set inspired by them. Use your own taste as a designer: pick out the colours, finishes, textures and motifs you think would look best together, leave out anything that would clash or overload the set, mix elements across the photos, and do not copy any one photo exactly. This is a suggestion she will take inspiration from while she designs the real set herself, so make confident, interesting choices she might not have thought of.
+  const source = [brief ? `the client's brief: "${brief.replace(/"/g, "'")}"` : '', photos ? `the ${photos} attached inspiration photo${photos === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+  return `You are helping a nail technician plan a press-on nail set. Work from ${source}. ${brief && photos ? 'Use both together: the brief is what the client asked for (theme, mood, limits like "nothing too busy") and comes first; the photos show the colours, textures, finishes and style to draw from, so filter them through the brief and drop anything that does not fit it. ' : ''}She works by taking colours, textures and motifs from her inspo and remixing them, so design a NEW set inspired by it. If the brief names a theme, character, season or film, translate it into colours, motifs and finishes (never draw a character's face or logo; capture it through its colours, objects and mood) and say in the nail notes which small details she could hand-paint. Use your own taste as a designer: pick out the colours, finishes, textures and motifs you think would look best together, leave out anything that would clash or overload the set, mix elements across the photos, and do not copy any one photo exactly. This is a suggestion she will take inspiration from while she designs the real set herself, so make confident, interesting choices she might not have thought of.
 
 The app can only build designs from these parts:
 - Palette (6 hex colours): base (main colour), light (a pale version or milky/sheer colour), dark (deep accent used for shadows and edge glows), aura (glow colour), metal (colour of chrome lines, studs and sparkles; silver ≈ #c8c8d0, gold ≈ #e3c37a), outline (rim colour).
 - A look per nail, one of: ${looks}.
 - Optional texture per nail over the base, one of: "none", "chrome", "glazed", "holo", "glitter", "shimmer", "cateye", "jelly"; with textureColour (hex) and, for cateye, catStyle: "classic", "vertical", "french", "velvet", "double" or "aura".
 - Finish per nail: "glossy" or "matte".
-- Optional extra gems per nail (0 to 4): art one of "stud", "pearl", "rhinestone", "sparkle4" (4-point chrome sparkle), "starburst", "charmheart", "charmstar", "charmbow"; u from -1 (left edge) to 1 (right edge), v from 0 (tip) to 1 (cuticle); size "small", "medium" or "large"; optional colour hex.
+- Optional extra pieces per nail (0 to 4): art one of "stud", "pearl", "rhinestone", "sparkle4" (4-point chrome sparkle), "starburst", "charmheart", "charmstar", "charmbow" (gems and charms), "heart", "star", "flower", "daisy", "leaf", "swirl", "wave", "sparkle", "butterfly", "bow" (painted motifs, give them a colour) or "g3drop", "g3drip" (clear 3D gel droplet or drip; a drip suits honey or melting looks); u from -1 (left edge) to 1 (right edge), v from 0 (tip) to 1 (cuticle); size "small", "medium" or "large"; optional colour hex.
 
 The set is ${shape} shape, ${length} length. Plan five nails, thumb to pinky (the other hand is mirrored). Balance it like a pro: one or two statement nails (usually thumb and ring, or middle), calmer supporting nails, repeat colours and one motif across the hand so it looks like one set.${avoid.length ? `\nMake this version clearly different from these earlier ones: ${avoid.join('; ')}.` : ''}
 

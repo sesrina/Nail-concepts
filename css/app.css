@@ -536,6 +536,8 @@ a.pill-btn { text-decoration: none; }
 .looks-pal .sw i { width: 14px; height: 26px; }
 .looks-surprise { width: 100%; margin-top: 14px; }
 .remix { border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px 14px; margin-bottom: 14px; background: #fff; }
+.brief textarea { font: inherit; font-size: 16px; }
+.remix .brief { margin: 6px 0 10px; }
 .remix-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .remix-row .pill-btn { flex: 1 1 140px; }
 .remix-photos { display: flex; gap: 6px; overflow-x: auto; }
