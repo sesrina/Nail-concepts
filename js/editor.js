@@ -5,7 +5,7 @@ import {
   frenchPath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
 import { effectTexture } from './effects.js';
-import { drawNail, drawLabel, itemCorner, drawItem } from './render.js';
+import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS } from './nails.js';
 import { hexToRgb, rgbToHex } from './colour.js';
 
@@ -27,9 +27,11 @@ export class NailState {
     this.items = [];
     this.finish = 'glossy';
     this.blob = null; // cached PNG of the paint layer
+    this._content = false;
   }
   changed() {
     this.blob = null;
+    this._content = undefined;
   }
   clear() {
     this.ctx.clearRect(0, 0, W, H);
@@ -38,9 +40,12 @@ export class NailState {
   }
   hasContent() {
     if (this.items.length) return true;
-    const d = this.ctx.getImageData(0, 0, W, H).data;
-    for (let i = 3; i < d.length; i += 16) if (d[i]) return true;
-    return false;
+    if (this._content === undefined) {
+      const d = this.ctx.getImageData(0, 0, W, H).data;
+      this._content = false;
+      for (let i = 3; i < d.length; i += 16) if (d[i]) { this._content = true; break; }
+    }
+    return this._content;
   }
 }
 
@@ -942,6 +947,10 @@ export class Editor extends EventTarget {
     ctx.clearRect(0, 0, this.cv.width, this.cv.height);
     const base = new DOMMatrix([dpr * view.s, 0, 0, dpr * view.s, dpr * view.tx, dpr * view.ty]);
     const layout = this.layout;
+    for (const e of layout) {
+      ctx.setTransform(base.multiply(e.matrix));
+      drawFinger(ctx, this.pxInLocal(e));
+    }
     const act = this.action;
     for (const e of layout) {
       const nail = this.nailOf(e);
@@ -993,6 +1002,7 @@ export class Editor extends EventTarget {
             try {
               const bmp = await createImageBitmap(src.paint);
               n.ctx.drawImage(bmp, 0, 0, W, H);
+              n._content = undefined;
               n.blob = src.paint;
             } catch (_) {}
           }

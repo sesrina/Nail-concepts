@@ -5,7 +5,7 @@ export const NW = 240;
 export const NH = 560;
 export const RES = 2; // raster pixels per local unit
 export const CX = 120;
-export const HALF = 100; // half nail-bed width
+export const HALF = 86; // half nail width at the free edge
 export const BASE_Y = 545; // bottom of the cuticle curve
 
 export const SHAPES = [
@@ -18,10 +18,10 @@ export const SHAPES = [
 ];
 
 export const LENGTHS = [
-  { id: 'short', label: 'Short', units: 210 },
-  { id: 'medium', label: 'Medium', units: 290 },
-  { id: 'long', label: 'Long', units: 380 },
-  { id: 'xlong', label: 'Extra long', units: 480 },
+  { id: 'short', label: 'Short', units: 255 },
+  { id: 'medium', label: 'Medium', units: 330 },
+  { id: 'long', label: 'Long', units: 420 },
+  { id: 'xlong', label: 'Extra long', units: 510 },
 ];
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
@@ -37,7 +37,15 @@ export function nailTop(length) {
   return BASE_Y - lengthUnits(length);
 }
 
-/** Outline of a nail as a Path2D in local units. */
+/** Where the nail leaves the fingertip (the "stress point"), in local units. */
+export const STRESS_Y = BASE_Y - 190;
+/** Half-width of the nail bed at the cuticle. */
+export const BED_HALF = 70;
+
+/**
+ * Outline of a nail as a Path2D in local units, drawn like a practice-sheet template:
+ * a rounded cuticle, sides that widen gently up to the stress point, then the free-edge shape.
+ */
 export function nailPath(shape, length) {
   const key = shape + '|' + length;
   if (pathCache.has(key)) return pathCache.get(key);
@@ -45,84 +53,109 @@ export function nailPath(shape, length) {
   const y0 = BASE_Y;
   const top = y0 - L;
   const w = HALF;
+  const wb = BED_HALF;
   const cx = CX;
-  const sideBottom = y0 - 46;
-  const p = new Path2D();
-  p.moveTo(cx - w, sideBottom);
+  const sideBottom = y0 - 60;
+  const ys = STRESS_Y;
 
+  // where the free-edge shaping starts on each side
+  let s;
+  switch (shape) {
+    case 'square': s = 10; break;
+    case 'squoval': s = 42; break;
+    case 'oval': s = Math.min(w * 1.05, L * 0.55); break;
+    case 'almond': s = Math.min(L * 0.62, 250); break;
+    case 'stiletto': s = Math.min(L * 0.76, 350); break;
+    default: s = Math.min(L * 0.6, 260) + 30; // coffin
+  }
+  const tipStart = Math.min(top + s, ys + 30);
+
+  const p = new Path2D();
+  p.moveTo(cx - wb, sideBottom);
+  // left side: widen from the cuticle to full width
+  if (tipStart < ys) {
+    p.quadraticCurveTo(cx - w, sideBottom - 30, cx - w, ys);
+    p.lineTo(cx - w, tipStart);
+  } else {
+    p.quadraticCurveTo(cx - w, (sideBottom + tipStart) / 2 + 10, cx - w, tipStart);
+  }
+
+  // free edge
   switch (shape) {
     case 'square': {
       const r = 10;
-      p.lineTo(cx - w, top + r);
       p.quadraticCurveTo(cx - w, top, cx - w + r, top);
       p.lineTo(cx + w - r, top);
-      p.quadraticCurveTo(cx + w, top, cx + w, top + r);
+      p.quadraticCurveTo(cx + w, top, cx + w, tipStart);
       break;
     }
     case 'squoval': {
       const r = 42;
-      p.lineTo(cx - w, top + r);
       p.bezierCurveTo(cx - w, top + r * 0.35, cx - w + r * 0.35, top, cx - w + r, top);
       p.lineTo(cx + w - r, top);
-      p.bezierCurveTo(cx + w - r * 0.35, top, cx + w, top + r * 0.35, cx + w, top + r);
+      p.bezierCurveTo(cx + w - r * 0.35, top, cx + w, top + r * 0.35, cx + w, tipStart);
       break;
     }
     case 'oval': {
-      const s = Math.min(w * 1.05, L * 0.55);
-      p.lineTo(cx - w, top + s);
-      p.bezierCurveTo(cx - w, top + s * 0.42, cx - w * 0.55, top, cx, top);
-      p.bezierCurveTo(cx + w * 0.55, top, cx + w, top + s * 0.42, cx + w, top + s);
+      const h = tipStart - top;
+      p.bezierCurveTo(cx - w, top + h * 0.42, cx - w * 0.55, top, cx, top);
+      p.bezierCurveTo(cx + w * 0.55, top, cx + w, top + h * 0.42, cx + w, tipStart);
       break;
     }
     case 'almond': {
-      const s = Math.min(L * 0.62, 250);
-      p.lineTo(cx - w, top + s);
-      p.bezierCurveTo(cx - w, top + s * 0.45, cx - w * 0.3, top + 3, cx, top);
-      p.bezierCurveTo(cx + w * 0.3, top + 3, cx + w, top + s * 0.45, cx + w, top + s);
+      const h = tipStart - top;
+      p.bezierCurveTo(cx - w, top + h * 0.45, cx - w * 0.3, top + 3, cx, top);
+      p.bezierCurveTo(cx + w * 0.3, top + 3, cx + w, top + h * 0.45, cx + w, tipStart);
       break;
     }
     case 'stiletto': {
-      const s = Math.min(L * 0.76, 350);
-      p.lineTo(cx - w, top + s);
-      p.bezierCurveTo(cx - w, top + s * 0.5, cx - w * 0.12, top + s * 0.16, cx, top);
-      p.bezierCurveTo(cx + w * 0.12, top + s * 0.16, cx + w, top + s * 0.5, cx + w, top + s);
+      const h = tipStart - top;
+      p.bezierCurveTo(cx - w, top + h * 0.5, cx - w * 0.12, top + h * 0.16, cx, top);
+      p.bezierCurveTo(cx + w * 0.12, top + h * 0.16, cx + w, top + h * 0.5, cx + w, tipStart);
       break;
     }
     case 'coffin':
     default: {
-      const s = Math.min(L * 0.6, 260);
-      const tw = w * 0.52;
-      p.lineTo(cx - w, top + s + 30);
-      p.quadraticCurveTo(cx - w, top + s - 10, cx - w + 8, top + s - 40);
-      p.lineTo(cx - tw, top + 8);
+      // shorter coffins taper less, so the flat tip stays in proportion
+      const h = tipStart - top;
+      const tw = w * (0.55 + 0.25 * Math.max(0, Math.min(1, (260 - h) / 170)));
+      const midY = tipStart - h * 0.45;
+      p.quadraticCurveTo(cx - w, midY, cx - tw, top + 8);
       p.quadraticCurveTo(cx - tw + 2, top, cx - tw + 10, top);
       p.lineTo(cx + tw - 10, top);
       p.quadraticCurveTo(cx + tw - 2, top, cx + tw, top + 8);
-      p.lineTo(cx + w - 8, top + s - 40);
-      p.quadraticCurveTo(cx + w, top + s - 10, cx + w, top + s + 30);
+      p.quadraticCurveTo(cx + w, midY, cx + w, tipStart);
       break;
     }
   }
-  p.lineTo(cx + w, sideBottom);
-  p.bezierCurveTo(cx + w, y0 + 6, cx - w, y0 + 6, cx - w, sideBottom);
+
+  // right side back down, then the rounded cuticle
+  if (tipStart < ys) {
+    p.lineTo(cx + w, ys);
+    p.quadraticCurveTo(cx + w, sideBottom - 30, cx + wb, sideBottom);
+  } else {
+    p.quadraticCurveTo(cx + w, (sideBottom + tipStart) / 2 + 10, cx + wb, sideBottom);
+  }
+  p.bezierCurveTo(cx + wb, y0 + 20, cx - wb, y0 + 20, cx - wb, sideBottom);
   p.closePath();
   pathCache.set(key, p);
   return p;
 }
 
-/** Fingertip silhouette drawn behind a nail (local units). */
+/** Finger sidewall lines: leave the nail near the stress point, flare out and run down (open at the bottom). */
 let fingerPathCache = null;
 export function fingerPath() {
   if (fingerPathCache) return fingerPathCache;
   const p = new Path2D();
-  const w = HALF + 44;
-  const tipY = BASE_Y - 250;
-  p.moveTo(CX - w, BASE_Y + 900);
-  p.lineTo(CX - w, tipY + 120);
-  p.bezierCurveTo(CX - w, tipY + 10, CX - w * 0.55, tipY - 20, CX, tipY - 20);
-  p.bezierCurveTo(CX + w * 0.55, tipY - 20, CX + w, tipY + 10, CX + w, tipY + 120);
-  p.lineTo(CX + w, BASE_Y + 900);
-  p.closePath();
+  const fx = HALF + 18;
+  const y1 = STRESS_Y + 20;
+  const end = BASE_Y + 120;
+  p.moveTo(CX - HALF, y1);
+  p.bezierCurveTo(CX - HALF - 2, y1 + 70, CX - fx, y1 + 110, CX - fx, y1 + 190);
+  p.lineTo(CX - fx, end);
+  p.moveTo(CX + HALF, y1);
+  p.bezierCurveTo(CX + HALF + 2, y1 + 70, CX + fx, y1 + 110, CX + fx, y1 + 190);
+  p.lineTo(CX + fx, end);
   fingerPathCache = p;
   return p;
 }
@@ -177,9 +210,9 @@ export function starPath(x, y, r) {
 }
 
 // Hand layout, right hand palm-down: thumb on the left.
-const SCALE = [1.12, 0.93, 1.0, 0.93, 0.76];
-const X = [0, 285, 555, 825, 1070];
-const DY = [70, 14, 0, 14, 46];
+const SCALE = [1.06, 0.95, 1.0, 0.95, 0.84];
+const X = [0, 232, 458, 684, 896];
+const DY = [0, 0, 0, 0, 0];
 const ROT = [0, 0, 0, 0, 0];
 
 /**
@@ -211,10 +244,10 @@ export function singleLayout(finger) {
 export function layoutBounds(layout, length) {
   const top = nailTop(length);
   const pts = [
-    [CX - HALF - 16, top - 16],
-    [CX + HALF + 16, top - 16],
-    [CX - HALF - 16, BASE_Y + 80],
-    [CX + HALF + 16, BASE_Y + 80],
+    [CX - HALF - 24, top - 16],
+    [CX + HALF + 24, top - 16],
+    [CX - HALF - 24, BASE_Y + 125],
+    [CX + HALF + 24, BASE_Y + 125],
   ];
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const { matrix } of layout) {

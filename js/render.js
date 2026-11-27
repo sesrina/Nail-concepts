@@ -1,5 +1,5 @@
 // Drawing a nail (bare base, paint layer, photos, finish, outline) in nail-local units.
-import { NW, NH, RES, CX, HALF, BASE_Y, nailPath, nailTop, fingerPath } from './nails.js';
+import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, nailPath, nailTop, fingerPath } from './nails.js';
 import { drawFinish } from './effects.js';
 
 let scratch = null;
@@ -18,22 +18,21 @@ export function drawLabel(ctx, text, size, active) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillStyle = active ? '#8f4357' : '#8a807c';
-  ctx.fillText(text.toUpperCase(), CX, BASE_Y + 26);
+  ctx.fillText(text.toUpperCase(), CX, BASE_Y + 44);
   ctx.restore();
 }
 
-export function drawFinger(ctx) {
-  const p = fingerPath();
-  const g = ctx.createLinearGradient(CX - HALF - 44, 0, CX + HALF + 44, 0);
-  g.addColorStop(0, '#efc9b9');
-  g.addColorStop(0.5, '#f8dfd3');
-  g.addColorStop(1, '#ecc3b2');
+/** Finger sidewall lines, practice-sheet style. px = one screen pixel in local units. */
+export function drawFinger(ctx, px = 1) {
+  const g = ctx.createLinearGradient(0, STRESS_Y, 0, BASE_Y + 120);
+  g.addColorStop(0, 'rgba(98, 88, 85, 0.9)');
+  g.addColorStop(0.7, 'rgba(98, 88, 85, 0.75)');
+  g.addColorStop(1, 'rgba(98, 88, 85, 0)');
   ctx.save();
-  ctx.shadowColor = 'rgba(160, 100, 100, 0.18)';
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 6;
-  ctx.fillStyle = g;
-  ctx.fill(p);
+  ctx.strokeStyle = g;
+  ctx.lineWidth = Math.max(1.1 * px, 0.8);
+  ctx.lineCap = 'round';
+  ctx.stroke(fingerPath());
   ctx.restore();
 }
 
@@ -66,19 +65,21 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   const px = opts.px || 1;
 
   // bare nail
-  const bare = ctx.createLinearGradient(0, top, 0, BASE_Y);
-  bare.addColorStop(0, '#f8f3f1');
-  bare.addColorStop(1, '#efe5e2');
-  ctx.save();
-  ctx.shadowColor = 'rgba(40, 25, 25, 0.12)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 3;
-  ctx.fillStyle = bare;
+  // template nail: white free edge, a faint natural nail bed below the smile line
+  ctx.fillStyle = '#ffffff';
   ctx.fill(path);
-  ctx.restore();
-
   ctx.save();
   ctx.clip(path);
+  const bed = ctx.createLinearGradient(0, STRESS_Y - 30, 0, STRESS_Y + 10);
+  bed.addColorStop(0, 'rgba(244, 226, 222, 0)');
+  bed.addColorStop(1, 'rgba(244, 226, 222, 0.7)');
+  ctx.fillStyle = bed;
+  ctx.beginPath();
+  ctx.moveTo(-10, STRESS_Y + 14);
+  ctx.quadraticCurveTo(CX, STRESS_Y - 50, NW + 10, STRESS_Y + 14);
+  ctx.lineTo(NW + 10, NH);
+  ctx.lineTo(-10, NH);
+  ctx.fill();
   const live = opts.live;
   if (live && live.erase) {
     const s = scratchCanvas();
@@ -98,14 +99,14 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     }
   }
   for (const it of nail.items) if (it.clip) drawItem(ctx, it);
-  drawFinish(ctx, nail.finish, top);
+  if (nail.hasContent()) drawFinish(ctx, nail.finish, top);
   ctx.restore();
 
   for (const it of nail.items) if (!it.clip) drawItem(ctx, it);
 
   if (opts.outline !== false) {
     ctx.lineWidth = Math.max(1.2 * px, 0.8);
-    ctx.strokeStyle = 'rgba(120, 104, 100, 0.55)';
+    ctx.strokeStyle = 'rgba(98, 88, 85, 0.9)';
     ctx.stroke(path);
   }
 

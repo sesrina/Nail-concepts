@@ -1,6 +1,6 @@
 // Rendering hands to images: the client design sheet export and gallery thumbnails.
 import { handLayout, layoutBounds, FINGERS, SHAPES, LENGTHS } from './nails.js';
-import { drawNail, drawLabel } from './render.js';
+import { drawNail, drawLabel, drawFinger } from './render.js';
 import { isLight } from './colour.js';
 
 const FONT = '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -22,6 +22,7 @@ function drawHand(ctx, editor, hand, rect, labels = true) {
   for (const e of layout) {
     const px = 1 / (s * Math.hypot(e.matrix.a, e.matrix.b));
     ctx.setTransform(base.multiply(e.matrix));
+    drawFinger(ctx, px);
     drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px });
     if (labels) drawLabel(ctx, FINGERS[e.finger], 30 / Math.hypot(e.matrix.a, e.matrix.b), false);
   }
