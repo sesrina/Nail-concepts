@@ -121,7 +121,7 @@ export class Editor extends EventTarget {
     this.colour = '#c9707f';
     this.size = 10;
     this.shapeKind = 'dot';
-    this.brushType = 'round'; // round | liner | airbrush | flat | sponge | blend
+    this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | blend
     this.mirrorDraw = false; // paint both halves of the nail at once
     this.fillMode = 'solid'; // solid | gradient
     this.colour2 = '#ffffff'; // second gradient colour
@@ -590,7 +590,7 @@ export class Editor extends EventTarget {
         };
         this._dab(local, local, this._width(e), this._width(e));
         this._afterMove();
-        if (this.tool === 'brush') this._longPress(base, p);
+        if (this.tool === 'brush' && this.brushType !== 'bloom') this._longPress(base, p);
       }
     }
   }
@@ -624,7 +624,11 @@ export class Editor extends EventTarget {
   _dabOne(a, b, wa, wb) {
     const act = this.action;
     const g = act.erase || act.texture ? this.maskCtx : this.strokeCtx;
-    const type = act.erase ? 'round' : this.brushType;
+    let type = act.erase ? 'round' : this.brushType;
+    if (type === 'bloom') {
+      if (act.texture) type = 'round';
+      else return this._bloomDab(a, b, wb);
+    }
     if (type === 'airbrush' || type === 'sponge' || type === 'flat') {
       g.setTransform(RES, 0, 0, RES, 0, 0);
       const col = act.erase || act.texture ? '#ffffff' : this.colour;
@@ -766,6 +770,64 @@ export class Editor extends EventTarget {
         break;
       }
     }
+  }
+
+  /** Bloom brush (blooming gel): drops of colour that spread into soft, feathered spots. */
+  _bloomDab(a, b, w) {
+    const act = this.action;
+    if (!act.blooms) {
+      act.blooms = [];
+      const tick = () => {
+        if (this.action !== act) return;
+        this._renderBlooms(act, performance.now());
+        this.requestRender();
+        if (act.blooms.some((d) => performance.now() - d.t0 < 900)) requestAnimationFrame(tick);
+        else act.ticking = false;
+      };
+      act.tick = tick;
+    }
+    const r = Math.max(6, w * 1.8);
+    const last = act.blooms[act.blooms.length - 1];
+    const gap = last ? Math.hypot(b.x - last.x, b.y - last.y) : Infinity;
+    if (gap < r * 0.9) return;
+    act.blooms.push({ x: b.x, y: b.y, r: r * (0.85 + Math.random() * 0.3), t0: performance.now(), s: [0, 1, 2, 3].map(() => Math.random() * Math.PI * 2), col: this.colour });
+    if (!act.ticking) { act.ticking = true; requestAnimationFrame(act.tick); }
+  }
+
+  _renderBlooms(act, now) {
+    const g = this.strokeCtx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.setTransform(RES, 0, 0, RES, 0, 0);
+    for (const d of act.blooms) {
+      const t = Math.min(1, (now - d.t0) / 800);
+      const grow = 0.3 + 0.7 * (1 - Math.pow(1 - t, 3));
+      const R = d.r * grow;
+      const outline = (k) => {
+        g.beginPath();
+        for (let i = 0; i <= 64; i++) {
+          const th = (i / 64) * Math.PI * 2;
+          const rr = R * k * (1 + 0.11 * Math.sin(3 * th + d.s[0]) + 0.07 * Math.sin(5 * th + d.s[1]) + 0.045 * Math.sin(11 * th + d.s[2]) + 0.025 * Math.sin(19 * th + d.s[3]));
+          const x = d.x + Math.cos(th) * rr, y = d.y + Math.sin(th) * rr;
+          i ? g.lineTo(x, y) : g.moveTo(x, y);
+        }
+        g.closePath();
+      };
+      // feathered halo where the colour has crept outwards
+      g.fillStyle = d.col + '1a';
+      outline(1.14); g.fill();
+      g.fillStyle = d.col + '14';
+      outline(1.26); g.fill();
+      // the spot: lighter in the middle, pigment gathered at the edge like watercolour
+      const grad = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, R * 1.05);
+      grad.addColorStop(0, d.col + '8c');
+      grad.addColorStop(0.55, d.col + '7a');
+      grad.addColorStop(0.86, d.col + 'c4');
+      grad.addColorStop(1, d.col + '59');
+      g.fillStyle = grad;
+      outline(1); g.fill();
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   _afterMove() {
@@ -949,6 +1011,7 @@ export class Editor extends EventTarget {
           act.nail.layer.record({ op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour, whole: true });
           this.emit('used', this.colour);
         } else {
+          if (act.blooms) this._renderBlooms(act, Infinity);
           if (!act.erase) act.nail.layer.record(act.texture ? { op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour } : { op: 'brush', colour: this.colour, brush: this.brushType });
           if (!act.erase) this.emit('used', this.colour);
           this._push([act.nail]);

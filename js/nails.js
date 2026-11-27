@@ -5,7 +5,7 @@ export const NW = 240;
 export const NH = 560;
 export const RES = 2; // raster pixels per local unit
 export const CX = 120;
-export const HALF = 86; // half nail width at the free edge
+export const HALF = 72; // half nail width at the free edge (slim, press-on proportions)
 export const BASE_Y = 545; // bottom of the cuticle curve
 
 // Shape notes paraphrase common technician training: straight sidewalls make a stronger nail,
@@ -68,7 +68,7 @@ export function nailTop(length) {
 /** Where the nail leaves the fingertip (the "stress point"), in local units. */
 export const STRESS_Y = BASE_Y - 180;
 /** Half-width of the nail bed at the cuticle. */
-export const BED_HALF = 78;
+export const BED_HALF = 66;
 
 /**
  * Outline of a nail as a Path2D in local units, drawn like a practice-sheet template:
@@ -319,7 +319,7 @@ export function starPath(x, y, r) {
 
 // Hand layout, right hand palm-down: thumb on the left.
 const SCALE = [1.12, 0.95, 1.0, 0.95, 0.84];
-const X = [0, 232, 458, 684, 896];
+const X = [0, 200, 395, 590, 775];
 const DY = [0, 0, 0, 0, 0];
 const ROT = [0, 0, 0, 0, 0];
 

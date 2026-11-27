@@ -73,7 +73,7 @@ function syncUI() {
   }
   $$('#row-brushes [data-brush]').forEach((b) => b.classList.toggle('on', b.dataset.brush === editor.brushType));
   $('#btn-mirror-draw').classList.toggle('on', editor.mirrorDraw);
-  $('#brush-hint').textContent = BRUSH_HINT[editor.brushType] + ' Hold still to pick up a colour.';
+  $('#brush-hint').textContent = BRUSH_HINT[editor.brushType] + (editor.brushType === 'bloom' ? '' : ' Hold still to pick up a colour.');
   $$('#seg-fill [data-fill]').forEach((b) => b.classList.toggle('on', b.dataset.fill === editor.fillMode));
   $('#grad-to-row').hidden = editor.fillMode !== 'gradient';
   $('#colour2-swatch').style.setProperty('--c', editor.colour2);
@@ -210,6 +210,7 @@ const BRUSH_HINT = {
   airbrush: 'Airbrush: soft, see-through colour that builds up. Go over an area to deepen it.',
   flat: 'Flat: a chisel stroke for smile lines, one-stroke petals and sharp edges.',
   sponge: 'Sponge: speckled colour for ombré and textured looks.',
+  bloom: 'Bloom: like blooming gel. Each drop spreads into a soft, watercolour spot. Hold still to let it spread; tap or drag to drop more.',
   blend: 'Blend: smudges paint that is already on the layer, to soften edges or blend two colours.',
 };
 $('#row-brushes').addEventListener('click', (e) => {

@@ -93,8 +93,17 @@ export function buildPlan(editor, meta, gels = []) {
           else if (op.op === 'gradient') add(`grad|${li}|${op.colour}|${op.colour2}`, base + 0.5, `Gradient: ${name(op.colour)} to ${name(op.colour2)}`, 'Sponge both colours on and dab where they meet (or blend with a flat brush); cure, then repeat once for a smoother fade.', nl, 4, op.colour);
           else if (op.op === 'blend') add(`blend|${li}`, base + 4.5, 'Blended detail', 'Blend the colours while still wet with a clean flat or fan brush, then cure.', nl, 2);
           else if (op.op === 'brush') {
-            const B = { liner: ['Liner work', 'Long liner brush: light pressure for fine lines, press down for thicker ones; cure.'], airbrush: ['Airbrush shading', 'Airbrush, or dab with a sponge for a soft fade; build in thin layers and cure.'], sponge: ['Sponged texture', 'Dab with a makeup sponge for a speckled finish; cure.'], flat: ['Flat-brush strokes', 'Flat or angled brush, held at an angle for crisp edges; cure.'] }[op.brush] || ['Freehand detail', 'Detail or liner brush; cure.'];
-            add(`brush|${li}|${op.brush || 'round'}|${op.colour}`, base + 4, `${B[0]}: ${name(op.colour)}`, B[1], nl, op.brush === 'airbrush' ? 3 : 4, op.colour);
+            const B = { liner: ['Liner work', 'Long liner brush: light pressure for fine lines, press down for thicker ones; cure.'], airbrush: ['Airbrush shading', 'Airbrush, or dab with a sponge for a soft fade; build in thin layers and cure.'], sponge: ['Sponged texture', 'Dab with a makeup sponge for a speckled finish; cure.'], flat: ['Flat-brush strokes', 'Flat or angled brush, held at an angle for crisp edges; cure.'], bloom: ['Blooming gel', 'Over the cured base, brush on a thin layer of blooming gel and do NOT cure it. Drop the colour on with a dotting tool or detail brush and let it spread for 10 to 30 seconds (a thicker layer spreads further), then cure. Work 1 or 2 nails at a time; top coat as usual.'] }[op.brush] || ['Freehand detail', 'Detail or liner brush; cure.'];
+            if (op.brush === 'bloom') {
+              // one blooming-gel step per layer, listing every colour dropped in
+              const key = `bloom|${li}`;
+              add(key, base + 4, '', B[1], nl, 1.5, op.colour);
+              const s = steps.get(key);
+              (s.cols ||= new Set()).add(name(op.colour));
+              s.title = `${B[0]}: ${[...s.cols].join(', ')}`;
+              continue;
+            }
+            add(`brush|${li}|${op.brush || 'round'}|${op.colour}`, base + 4, `${B[0]}: ${name(op.colour)}`, B[1], nl, op.brush === 'airbrush' ? 3 : op.brush === 'bloom' ? 5 : 4, op.colour);
           }
           else if (op.op === 'shape' && SHAPE_STEP[op.kind]) {
             const [t, d, m] = SHAPE_STEP[op.kind];
