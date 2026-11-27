@@ -271,38 +271,95 @@ export function smileCurve(ctx, wf = 1) {
 
 /** French tip region: everything above a smile line whose centre sits at y. */
 export const FRENCH_STYLES = [
+  { id: 'deepround', label: 'Deep round' },
+  { id: 'deepalmond', label: 'Deep almond' },
+  { id: 'thinalmond', label: 'Deep thin almond' },
+  { id: 'natural', label: 'Natural' },
   { id: 'classic', label: 'Classic' },
-  { id: 'deep', label: 'Deep curve' },
-  { id: 'straight', label: 'Straight' },
+  { id: 'thin', label: 'Thin classic' },
+  { id: 'y2k', label: 'Y2K' },
+  { id: 'modern', label: 'Modern' },
+  { id: 'shallow', label: 'Shallow' },
+  { id: 'oldschool', label: 'Old school' },
   { id: 'v', label: 'V' },
-  { id: 'side', label: 'Side' },
+  { id: 'deepv', label: 'Deep V' },
   { id: 'double', label: 'Double' },
+  { id: 'figure8', label: 'Figure 8' },
+  { id: 'gradient', label: 'Gradient' },
+  { id: 'side', label: 'Side' },
   { id: 'micro', label: 'Micro' },
 ];
-/** The tip region above a smile line whose lowest point (the centre) sits at y, in the chosen style. */
-export function frenchPath(y, style = 'classic') {
-  const p = new Path2D();
-  if (style === 'v') {
-    p.moveTo(-60, y - 120); p.lineTo(CX, y); p.lineTo(NW + 60, y - 120);
-  } else if (style === 'side') {
-    p.moveTo(-60, y + 70); p.lineTo(NW + 60, y - 110);
-  } else {
-    // how much the smile line curves up at the sidewalls
-    const d = { deep: 115, straight: 14, micro: 45 }[style] ?? 70;
-    p.moveTo(-60, y + d);
-    p.quadraticCurveTo(CX, y - d, NW + 60, y + d);
-  }
-  p.lineTo(NW + 60, -20);
-  p.lineTo(-60, -20);
+// The bare (nude) part of a French is a window: a = its half-width as a share of the nail's width,
+// k = how tall its rounded top is (times a); pointed tops make the almond styles.
+const WINDOW = {
+  deepround: { a: 0.8, k: 1.05 }, deepalmond: { a: 0.8, k: 1.7, pointed: true }, thinalmond: { a: 0.88, k: 2.1, pointed: true },
+  classic: { a: 1.0, k: 0.72 }, thin: { a: 1.0, k: 0.72 }, y2k: { a: 0.72, k: 0.8 }, modern: { a: 0.86, k: 1.35 },
+  shallow: { a: 1.3, k: 0.4 }, oldschool: { a: 1.7, k: 0.2 }, double: { a: 0.8, k: 1.05 }, figure8: { a: 0.8, k: 1.05 },
+  micro: { a: 1.15, k: 0.5 },
+};
+/** Where each style's smile line (the top of the bare window) sits by default, as a share of the nail's length from the tip. */
+export const FRENCH_DEPTH = {
+  deepround: 0.4, deepalmond: 0.34, thinalmond: 0.28, classic: 0.34, thin: 0.2, y2k: 0.46, modern: 0.36, shallow: 0.3,
+  oldschool: 0.33, v: 0.55, deepv: 0.66, double: 0.4, figure8: 0.5, gradient: 0.55, side: 0.42, micro: 0.1,
+};
+function addWindow(p, y, hw, st) {
+  const A = st.a * hw, ry = A * st.k, bottom = BASE_Y + 200;
+  p.moveTo(CX - A, bottom);
+  p.lineTo(CX - A, y + ry);
+  if (st.pointed) {
+    p.bezierCurveTo(CX - A, y + ry * 0.4, CX - A * 0.3, y, CX, y);
+    p.bezierCurveTo(CX + A * 0.3, y, CX + A, y + ry * 0.4, CX + A, y + ry);
+  } else p.ellipse(CX, y + ry, A, ry, 0, Math.PI, Math.PI * 2);
+  p.lineTo(CX + A, bottom);
   p.closePath();
+}
+/**
+ * The coloured tip of a French in the given style. For most styles y is the top of the bare window
+ * (the highest point of the smile line); 'natural' follows the nail's own smile line wherever you tap.
+ * 'gradient' is drawn as a fade by the caller and returns the same region as deep round.
+ */
+export function frenchPath(y, style = 'deepround', wf = 1) {
+  const p = new Path2D();
+  const hw = HALF * wf, bottom = BASE_Y + 200;
+  if (style === 'natural') {
+    const w = hw + 4;
+    p.moveTo(-60, STRESS_Y + 10); p.lineTo(CX - w, STRESS_Y + 10);
+    p.quadraticCurveTo(CX, STRESS_Y - 44, CX + w, STRESS_Y + 10);
+    p.lineTo(NW + 60, STRESS_Y + 10); p.lineTo(NW + 60, -20); p.lineTo(-60, -20); p.closePath();
+    return p;
+  }
+  if (style === 'v' || style === 'deepv') {
+    const rise = style === 'v' ? 0.75 : 1.5; // deep V: steeper, so the colour runs further down the sides
+    p.moveTo(-60, y - (CX + 60) * rise); p.lineTo(CX, y); p.lineTo(NW + 60, y - (CX + 60) * rise);
+    p.lineTo(NW + 60, -20); p.lineTo(-60, -20); p.closePath();
+    return p;
+  }
+  if (style === 'side') {
+    p.moveTo(-60, y + 70); p.lineTo(NW + 60, y - 110); p.lineTo(NW + 60, -20); p.lineTo(-60, -20); p.closePath();
+    return p;
+  }
+  // the whole nail, minus the bare window (wound the other way, so it becomes a hole)
+  p.moveTo(-60, -20); p.lineTo(-60, bottom); p.lineTo(NW + 60, bottom); p.lineTo(NW + 60, -20); p.closePath();
+  const st = WINDOW[style] || WINDOW.deepround;
+  addWindow(p, y, hw, st);
+  if (style === 'figure8') {
+    // a second, smaller bare oval in the tip, like an 8
+    const r = st.a * hw * 0.55, cy = y - r * 1.35;
+    p.moveTo(CX - r, cy);
+    p.ellipse(CX, cy, r, r * 1.15, 0, Math.PI, Math.PI * 3);
+    p.closePath();
+  }
   return p;
 }
-/** The thin second line of a double French, just below the smile line at y. */
-export function frenchLinePath(y) {
+/** The gap line of a double French: just outside the bare window, inside the coloured tip. */
+export function frenchLinePath(y, wf = 1, style = 'deepround') {
   const p = new Path2D();
-  const d = 70, gap = 22;
-  p.moveTo(-60, y + d + gap);
-  p.quadraticCurveTo(CX, y - d + gap, NW + 60, y + d + gap);
+  const st = WINDOW[style] || WINDOW.deepround, hw = HALF * wf;
+  const A = st.a * hw + 10, ry = A * st.k, top = y - 10;
+  p.moveTo(CX - A, BASE_Y + 200);
+  p.lineTo(CX - A, top + ry);
+  p.ellipse(CX, top + ry, A, ry, 0, Math.PI, Math.PI * 2);
+  p.lineTo(CX + A, BASE_Y + 200);
   return p;
 }
 

@@ -1,6 +1,6 @@
 // Quick looks: one tap paints a complete design (base, glow, 3D chrome, gems) onto a nail,
 // or builds a balanced full set. Everything lands in normal layers and items, so it stays editable.
-import { NW, NH, RES, CX, HALF, BASE_Y, widthOf, nailPath, nailTop } from './nails.js';
+import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, widthOf, nailPath, nailTop, frenchPath, frenchLinePath, FRENCH_DEPTH } from './nails.js';
 import { chromeLines, renderGlow, effectTexture, EFFECTS, CAT_STYLES } from './effects.js';
 import { makeArt, makeText, drawArtContent } from './art.js';
 import { PaintLayer } from './editor.js';
@@ -44,19 +44,29 @@ const MOTIF = 1.6; // recipe sizes are in nail units across; stamps read best at
 export const RECIPES = {
   // French
   f_classic: { label: 'Classic French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic']] },
-  f_colour: { label: 'Colour French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'classic']] },
+  f_colour: { label: 'Colour French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'deepround']] },
   f_v: { label: 'V French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'v']] },
-  f_deep: { label: 'Deep French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'dark', 'deep']] },
+  f_deep: { label: 'Y2K French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'dark', 'y2k']] },
+  f_deepround: { label: 'Deep round French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepround']] },
+  f_almond: { label: 'Deep almond French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepalmond']] },
+  f_thinalmond: { label: 'Deep thin almond', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'thinalmond']] },
+  f_thin: { label: 'Thin classic French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'thin']] },
+  f_modern: { label: 'Modern French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'modern']] },
+  f_shallow: { label: 'Shallow French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'shallow']] },
+  f_oldschool: { label: 'Old school French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'oldschool']] },
+  f_deepv: { label: 'Deep V French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'deepv']] },
+  f_figure8: { label: 'Figure 8 French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'figure8']] },
+  f_gradient: { label: 'Gradient French', cat: 'french', steps: [['fill', 'nude'], ['fadetip', 'white']] },
   f_micro: { label: 'Micro French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'micro']] },
-  f_double: { label: 'Double French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['smile', 'base', 0.5, 3]] },
+  f_double: { label: 'Double French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepround'], ['smile', 'nude', 0.5, 5]] },
   f_side: { label: 'Side French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'side']] },
-  f_glitter: { label: 'Glitter French', cat: 'french', steps: [['fill', 'nude'], ['tipfx', 'glitter', 'metal', 'classic']] },
-  f_goldline: { label: 'Gold line French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['chrome', 'smile', 4, 'gold']] },
-  f_leopard: { label: 'Leopard French', cat: 'french', steps: [['fill', 'nude'], ['tip', '#e2b27a', 'classic'], ['tippat', 'leopard', '#9a5a2a', 'classic']] },
-  f_zebra: { label: 'Zebra French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['tippat', 'zebra', 'black', 'classic']] },
-  f_polka: { label: 'Polka French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'classic'], ['tippat', 'polka', 'white', 'classic']] },
+  f_glitter: { label: 'Glitter French', cat: 'french', steps: [['fill', 'nude'], ['tipfx', 'glitter', 'metal', 'deepround']] },
+  f_goldline: { label: 'Gold line French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepround'], ['chrome', 'smile', 4, 'gold']] },
+  f_leopard: { label: 'Leopard French', cat: 'french', steps: [['fill', 'nude'], ['tip', '#e2b27a', 'deepround'], ['tippat', 'leopard', '#9a5a2a', 'deepround']] },
+  f_zebra: { label: 'Zebra French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepround'], ['tippat', 'zebra', 'black', 'deepround']] },
+  f_polka: { label: 'Polka French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'deepround'], ['tippat', 'polka', 'white', 'deepround']] },
   f_heart: { label: 'Heart French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'v'], ['stamp', 'heart', 'base', 0, 0.62, 9]] },
-  f_pearl: { label: 'Pearl French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'classic'], ['row', 'pearl', 'white', 0.43, 5, 5]] },
+  f_pearl: { label: 'Pearl French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'deepround'], ['row', 'pearl', 'white', 'smile', 5, 5]] },
   // Fruit
   cherry: { label: 'Cherries', cat: 'fruit', hero: true, steps: [['fill', 'nude'], ['stamp', 'cherries', 'red', 0, 0.5, 30, -0.15]] },
   cherry_fr: { label: 'Cherry French', cat: 'fruit', steps: [['fill', 'nude'], ['tip', 'red', 'micro'], ['stamp', 'cherries', 'red', 0.1, 0.55, 26, -0.2]] },
@@ -64,7 +74,7 @@ export const RECIPES = {
   lemon: { label: 'Lemon slice', cat: 'fruit', steps: [['fill', 'nude'], ['stamp', 'lemon', '#f2d34a', 0.1, 0.45, 28], ['stamp', 'leaf', 'leafgreen', -0.35, 0.72, 10, 2.4]] },
   orange: { label: 'Orange slice', cat: 'fruit', steps: [['fill', 'nude'], ['stamp', 'orange', '#f08a24', 0, 0.48, 30]] },
   blueberry: { label: 'Blueberries', cat: 'fruit', steps: [['fill', 'nude'], ['stamp', 'blueberries', '#2e4fae', 0, 0.5, 30]] },
-  fruit_fr: { label: 'Fruit French', cat: 'fruit', steps: [['fill', 'nude'], ['tip', '#fff3c4', 'classic'], ['stamp', 'strawberry', 'red', 0.05, 0.6, 18, 0.2]] },
+  fruit_fr: { label: 'Fruit French', cat: 'fruit', steps: [['fill', 'nude'], ['tip', '#fff3c4', 'deepround'], ['stamp', 'strawberry', 'red', 0.05, 0.6, 18, 0.2]] },
   fruit_mix: { label: 'Fruit salad', cat: 'fruit', hero: true, steps: [['fill', 'nude'], ['stamp', 'cherries', 'red', -0.25, 0.3, 19, -0.2], ['stamp', 'lemon', '#f2d34a', 0.3, 0.55, 16], ['stamp', 'strawberry', 'red', -0.2, 0.78, 16, 0.3]] },
   // Flowers
   hibiscus: { label: 'Big flower', cat: 'flowers', hero: true, steps: [['fill', 'nude'], ['stamp', 'flower', 'base', 0, 0.5, 30, 0.3], ['stamp', 'flower', 'base', 0.55, 0.2, 10, 1]] },
@@ -76,7 +86,7 @@ export const RECIPES = {
   vine: { label: 'Leafy vine', cat: 'flowers', steps: [['fill', 'nude'], ['line', 'leafgreen', [[0.1, 0.92], [-0.15, 0.7], [0.15, 0.45], [-0.05, 0.18]], 2], ['stamp', 'leaf', 'leafgreen', -0.3, 0.76, 9, 4], ['stamp', 'leaf', 'leafgreen', 0.3, 0.58, 9, 0.9], ['stamp', 'leaf', 'leafgreen', -0.3, 0.36, 8, 4.2], ['stamp', 'leaf', 'leafgreen', 0.2, 0.2, 7, 0.6]] },
   flower3d: { label: '3D flower', cat: 'flowers', hero: true, steps: [['fill', 'light'], ['stamp', 'g3flower', 'base', 0, 0.5, 22]] },
   delft: { label: 'Blue & white', cat: 'flowers', steps: [['fill', 'white'], ['stamp', 'flower', '#1f3f9a', 0, 0.42, 16], ['stamp', 'leaf', '#1f3f9a', -0.4, 0.66, 9, 3.8], ['stamp', 'leaf', '#1f3f9a', 0.4, 0.68, 9, 0.9], ['stamp', 'swirl', '#1f3f9a', 0, 0.82, 9]] },
-  flower_fr: { label: 'Flower French', cat: 'flowers', steps: [['fill', 'nude'], ['tip', 'base', 'classic'], ['stamp', 'daisy', 'white', -0.3, 0.2, 8], ['stamp', 'daisy', 'white', 0.35, 0.28, 7]] },
+  flower_fr: { label: 'Flower French', cat: 'flowers', steps: [['fill', 'nude'], ['tip', 'base', 'deepround'], ['stamp', 'daisy', 'white', -0.3, 0.2, 8], ['stamp', 'daisy', 'white', 0.35, 0.28, 7]] },
   // Animal print
   leopard: { label: 'Leopard', cat: 'animal', steps: [['fill', '#e6b77a'], ['pattern', 'leopard', '#b07035']] },
   zebra: { label: 'Zebra', cat: 'animal', steps: [['fill', 'white'], ['pattern', 'zebra', 'black']] },
@@ -87,10 +97,16 @@ export const RECIPES = {
   leopard_col: { label: 'Colour leopard', cat: 'animal', steps: [['fill', 'light'], ['pattern', 'leopard', 'base']] },
   cheetah: { label: 'Cheetah', cat: 'animal', steps: [['fill', '#e9c08a'], ['pattern', 'cheetah', '#2a1a10']] },
   dalmatian: { label: 'Dalmatian', cat: 'animal', steps: [['fill', 'white'], ['pattern', 'dalmatian', 'black']] },
-  snake: { label: 'Snakeskin', cat: 'animal', steps: [['fill', '#dccdb4'], ['pattern', 'snake', '#5e4c36']] },
-  croc: { label: 'Croc', cat: 'animal', hero: true, steps: [['pattern', 'croc', 'base']] },
-  giraffe: { label: 'Giraffe', cat: 'animal', steps: [['fill', '#f5e6c8'], ['pattern', 'giraffe', '#b8742f']] },
-  f_cow: { label: 'Cow French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['tippat', 'cow', 'black', 'classic']] },
+  snake: { label: 'Snakeskin', cat: 'animal', steps: [['pattern', 'snake', '#7a7a3a']] },
+  croc: { label: 'Croc', cat: 'animal', hero: true, steps: [['pattern', 'croc', '#1f6b3a']] },
+  croc_col: { label: 'Colour croc', cat: 'animal', steps: [['pattern', 'croc', 'base']] },
+  giraffe: { label: 'Giraffe', cat: 'animal', steps: [['fill', '#f3e2c0'], ['pattern', 'giraffe', '#b0632a']] },
+  snowleo: { label: 'Snow leopard', cat: 'animal', steps: [['fill', '#eef0f2'], ['pattern', 'leopard', '#b9c0c8']] },
+  zebra_grey: { label: 'Grey zebra', cat: 'animal', steps: [['fill', '#8d9096'], ['pattern', 'zebra', 'white']] },
+  giraffe_red: { label: 'Red giraffe', cat: 'animal', steps: [['fill', '#f7c6cc'], ['pattern', 'giraffe', '#d8283a']] },
+  beestripe: { label: 'Bee stripes', cat: 'animal', steps: [['fill', '#f5c430'], ['pattern', 'bands', 'black']] },
+  ladybird_full: { label: 'Ladybird nail', cat: 'animal', steps: [['fill', 'red'], ['pattern', 'dalmatian', 'black'], ['line', 'black', [[0, 0.02], [0, 0.5], [0, 1]], 2.5]] },
+  f_cow: { label: 'Cow French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepround'], ['tippat', 'cow', 'black', 'deepround']] },
   // Patterns
   polka: { label: 'Polka dots', cat: 'pattern', steps: [['fill', 'light'], ['pattern', 'polka', 'dark']] },
   polka_col: { label: 'Colour polka', cat: 'pattern', steps: [['fill', 'base'], ['pattern', 'polka', 'white']] },
@@ -124,7 +140,7 @@ export const RECIPES = {
   iheart: { label: 'I ♥ U', cat: 'y2k', steps: [['fill', 'white'], ['text', 'I', 'serif', 'black', 0.32, 1], ['stamp', 'heart', 'red', 0, 0.5, 12], ['text', 'U', 'serif', 'black', 0.7, 1]] },
   cross: { label: 'Cross charm', cat: 'y2k', hero: true, steps: [['fill', 'black'], ['stamp', 'charmcross', 'gold', 0, 0.5, 30]] },
   ystar: { label: 'Star outline', cat: 'y2k', steps: [['fill', 'black'], ['stamp', 'staroutline', '#f2a0c4', 0, 0.5, 26], ['stamp', 'star', '#f2a0c4', 0.45, 0.2, 7]] },
-  bling: { label: 'Bling French', cat: 'y2k', hero: true, steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['row', 'rhinestone', '#f4f4fa', 0.43, 6, 5], ['stamp', 'stud', 'metal', 0, 0.68, 7]] },
+  bling: { label: 'Bling French', cat: 'y2k', hero: true, steps: [['fill', 'nude'], ['tip', 'white', 'deepround'], ['row', 'rhinestone', '#f4f4fa', 'smile', 6, 5], ['stamp', 'stud', 'metal', 0, 0.68, 7]] },
   kaomoji: { label: ':3', cat: 'y2k', steps: [['fill', 'white'], ['text', ':3', 'sans', 'black', 0.5, 1.2, -1.5708]] },
   studs: { label: 'Studs', cat: 'y2k', steps: [['fill', 'black'], ['row', 'stud', 'metal', 0.5, 4, 7, true]] },
   // Chrome & 3D additions
@@ -327,14 +343,13 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
   const K = { nude: '#f3d5c8', white: '#fbf8f4', black: '#161616', gold: '#e3c37a', silver: '#d0d4dc', red: '#c71f2d', leafgreen: '#4f8f34' };
   const col = (v) => (typeof v === 'string' && v[0] === '#' ? v : pal[v] || K[v] || pal.base);
   const tipPath = (kind) => {
-    const poly = { v: [[-1.3, -0.3], [1.3, -0.3], [1.3, 0.18], [0, 0.52], [-1.3, 0.18]], side: [[-1.3, -0.3], [1.3, -0.3], [1.3, 0.1], [-1.3, 0.55]] }[kind];
-    const p = new Path2D();
-    if (poly) { poly.forEach(([u, v], i) => { const q = P(u, v); i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y); }); p.closePath(); return p; }
-    const mid = { classic: 0.4, deep: 0.56, micro: 0.14 }[kind] || 0.4, dd = { classic: 0.12, deep: 0.16, micro: 0.05 }[kind] || 0.12;
-    const a = P(-1.4, mid + dd), cpt = P(0, mid - dd), b = P(1.4, mid + dd);
-    p.moveTo(a.x, a.y); p.quadraticCurveTo(cpt.x, cpt.y, b.x, b.y); p.lineTo(b.x, top - 40); p.lineTo(a.x, top - 40); p.closePath();
-    return p;
+    const style = kind === 'deep' ? 'y2k' : kind;
+    return frenchPath(top + L * (FRENCH_DEPTH[style] ?? 0.4), style, wf);
   };
+  // the deep round smile line in u/v: its top at v0, a rounded arch of half-width wa (in u) and height wr (in v)
+  const wa = 0.8, wr = (0.8 * hw * 1.05) / L, v0 = FRENCH_DEPTH.deepround;
+  const smileV = (u) => { const q = Math.min(0.999, Math.abs(u) / wa); return v0 + wr * (1 - Math.sqrt(1 - q * q)); };
+  const smileLine = () => { const pts = [[-wa, v0 + wr + 0.3]]; for (let k = 0; k <= 14; k++) { const t = Math.PI + (k / 14) * Math.PI; pts.push([Math.cos(t) * wa, v0 + wr + Math.sin(t) * wr]); } pts.push([wa, v0 + wr + 0.3]); return pts.map(([u, v]) => [u * 1.08, v - 0.012]); };
   const inClip = (clip, fn) => { g.save(); g.clip(path); g.clip(clip); fn(); g.restore(); };
   const runRecipe = (steps) => {
     for (const [op, ...a] of steps) {
@@ -342,10 +357,17 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
         case 'fill': fill(col(a[0])); break;
         case 'tip': inClip(tipPath(a[1]), () => { g.fillStyle = col(a[0]); g.fillRect(0, 0, NW, NH); }); base.record({ op: 'shape', kind: 'french', colour: col(a[0]) }); break;
         case 'smile': {
-          const v = a[1], A = P(-1.1, v + 0.1), C = P(0, v - 0.1), B = P(1.1, v + 0.1);
+          // the thin bare line inside a deep round tip (double French)
           g.save(); g.clip(path); g.strokeStyle = col(a[0]); g.lineWidth = a[2] || 3; g.lineCap = 'round';
-          g.beginPath(); g.moveTo(A.x, A.y); g.quadraticCurveTo(C.x, C.y, B.x, B.y); g.stroke(); g.restore();
+          g.stroke(frenchLinePath(top + L * FRENCH_DEPTH.deepround, wf)); g.restore();
           base.record({ op: 'shape', kind: 'line', colour: col(a[0]) });
+          break;
+        }
+        case 'fadetip': {
+          const gr = g.createLinearGradient(0, top, 0, top + L * FRENCH_DEPTH.gradient);
+          gr.addColorStop(0, col(a[0])); gr.addColorStop(0.3, col(a[0])); gr.addColorStop(1, col(a[0]) + '00');
+          g.save(); g.clip(path); g.fillStyle = gr; g.fillRect(0, 0, NW, NH); g.restore();
+          base.record({ op: 'gradient', colour: col(a[0]), colour2: K.nude });
           break;
         }
         case 'tipfx': {
@@ -377,11 +399,11 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
           for (let k = 0; k < n; k++) {
             const t = n === 1 ? 0.5 : k / (n - 1);
             if (vertical) gem(id, 0, 0.22 + t * 0.6, size * 1.2, col(c0));
-            else { const u = -0.62 + t * 1.24; gem(id, u, v + 0.09 * u * u, size * 1.2, col(c0)); }
+            else { const u = -0.62 + t * 1.24; gem(id, u, v === 'smile' ? smileV(u) + 0.03 : v + 0.09 * u * u, size * 1.2, col(c0)); }
           }
           break;
         }
-        case 'chrome': chrome(DESIGNS[a[0]](r, ar), a[1] || 6, a[2] ? col(a[2]) : pal.metal); break;
+        case 'chrome': chrome(a[0] === 'smile' ? [smileLine()] : DESIGNS[a[0]](r, ar), a[1] || 6, a[2] ? col(a[2]) : pal.metal); break;
         case 'fx': {
           const tex = effectTexture(a[0], col(a[1]), { style: a[2] || 'classic', top });
           g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a[0] === 'jelly' || a[0] === 'glazed' ? 0.85 : 1; g.drawImage(tex, 0, 0); g.restore();

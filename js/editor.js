@@ -2,7 +2,7 @@
 import {
   NW, NH, RES, CX, BASE_Y, HALF, widthOf, skinHex,
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
-  frenchPath, frenchLinePath, halfMoonPath, heartPath, starPath,
+  frenchPath, frenchLinePath, FRENCH_DEPTH, halfMoonPath, heartPath, starPath,
 } from './nails.js';
 import { effectTexture, chromeLines, renderGlow } from './effects.js';
 import { makeArt, isStamp, isPattern } from './art.js';
@@ -123,7 +123,7 @@ export class Editor extends EventTarget {
     this.shapeKind = 'dot';
     this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | chrome | blend
     this.mirrorDraw = false; // paint both halves of the nail at once
-    this.frenchStyle = 'classic'; // classic | deep | straight | v | side | double | micro
+    this.frenchStyle = 'deepround'; // see FRENCH_STYLES
     this.fillMode = 'solid'; // solid | gradient | aura | edge | outline
     this.colour2 = '#ffffff'; // second gradient colour
     this.guides = false;
@@ -1002,11 +1002,23 @@ export class Editor extends EventTarget {
       case 'french': {
         // micro French: a tap anywhere keeps the tip thin, just inside the free edge
         const y = this.frenchStyle === 'micro' ? Math.min(l.y, nailTop(this.lengthOf(act.nail)) + 55) : l.y;
-        g.fill(frenchPath(y, this.frenchStyle));
+        const wf = widthOf(act.entry.finger);
+        if (this.frenchStyle === 'gradient') {
+          // tip colour that fades away to nothing where you tap
+          const top = nailTop(this.lengthOf(act.nail));
+          const gr = g.createLinearGradient(0, top, 0, Math.max(top + 40, y));
+          gr.addColorStop(0, this.colour); gr.addColorStop(0.3, this.colour); gr.addColorStop(1, this.colour + '00');
+          g.fillStyle = gr;
+          g.fillRect(0, 0, NW, NH);
+          break;
+        }
+        g.fill(frenchPath(y, this.frenchStyle, wf));
         if (this.frenchStyle === 'double') {
-          g.lineWidth = 5;
-          g.lineCap = 'round';
-          g.stroke(frenchLinePath(y));
+          // a thin bare gap inside the tip
+          g.globalCompositeOperation = 'destination-out';
+          g.lineWidth = 6;
+          g.stroke(frenchLinePath(y, wf));
+          g.globalCompositeOperation = 'source-over';
         }
         break;
       }

@@ -60,7 +60,7 @@ function syncUI() {
         : {
           dot: 'Tap to place a dot; drag to position it before releasing.',
           line: 'Drag to draw a straight line.',
-          french: 'Pick a style, then tap the nail where the smile line should sit: lower for a deeper French. Drag to fine-tune before you let go.',
+          french: 'Pick a style, then tap the nail where the top of the smile line should sit: lower for a deeper French. Drag to fine-tune before you let go. Natural always follows the nail\'s own smile line.',
           halfmoon: 'Tap or drag on the nail to set the moon height.',
         }[k] || '';
   }
@@ -1863,7 +1863,7 @@ async function start() {
         effect: EFFECTS.some((x) => x.id === prefs.effect) ? prefs.effect : editor.effect, effectStyle: prefs.effectStyle || editor.effectStyle, strength: prefs.strength || editor.strength,
       });
       editor.tool = prefs.tool || 'brush';
-      if (FRENCH_STYLES.some((x) => x.id === prefs.frenchStyle)) editor.frenchStyle = prefs.frenchStyle;
+      if (prefs.frenchStyle !== 'natural' && FRENCH_STYLES.some((x) => x.id === prefs.frenchStyle)) editor.frenchStyle = prefs.frenchStyle;
     }
     gels = savedGels || [];
     const rec = currentId ? await db.get('sets', currentId) : null;
