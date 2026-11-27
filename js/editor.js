@@ -4,7 +4,7 @@ import {
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
   frenchPath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
-import { effectTexture, chromeLines } from './effects.js';
+import { effectTexture, chromeLines, renderGlow } from './effects.js';
 import { makeArt, isStamp, isPattern } from './art.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS, LENGTHS } from './nails.js';
@@ -913,55 +913,11 @@ export class Editor extends EventTarget {
     g.clearRect(0, 0, W, H);
     g.setTransform(RES, 0, 0, RES, 0, 0);
     const len = this.lengthOf(act.nail);
-    const top = nailTop(len);
     const wf = widthOf(act.entry.finger);
-    const path = nailPath(this.shapeOf(act.nail), len, wf);
-    const hw = HALF * wf, L = BASE_Y - top;
-    const d = Math.hypot(act.l.x - act.l0.x, act.l.y - act.l0.y);
-    const dragged = d > 10;
-    const col = this.colour;
-    const hex = (a) => col + Math.max(0, Math.min(255, Math.round(a * 255))).toString(16).padStart(2, '0');
-    g.save();
-    g.clip(path);
-    if (act.mode === 'aura') {
-      // elongated like the nail, centred where you tapped
-      const rx = dragged ? Math.max(24, d) : hw * 1.1;
-      const ry = rx * Math.max(1.2, Math.min(2.2, (L * 0.5) / hw));
-      g.translate(act.l0.x, act.l0.y);
-      g.scale(1, ry / rx);
-      const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-      for (let k = 0; k <= 12; k++) {
-        const t = k / 12;
-        grad.addColorStop(t, hex(Math.exp(-3.2 * t * t) * (1 - t * t)));
-      }
-      g.fillStyle = grad;
-      g.fillRect(-rx, -rx, rx * 2, rx * 2);
-    } else if (act.mode === 'edge') {
-      // stacked strokes of the nail outline, widest first, tuned so the opacity falls off smoothly inwards
-      const D = dragged ? Math.max(14, Math.min(hw * 1.8, d)) : hw * 1.15;
-      const N = 40;
-      const O = (x) => 0.97 * Math.pow(1 - x / D, 1.5);
-      g.strokeStyle = col;
-      g.lineJoin = 'round';
-      let prev = 0;
-      for (let k = 0; k < N; k++) {
-        const x = D * (1 - k / N);
-        const o = O(x);
-        const a = 1 - (1 - o) / (1 - prev);
-        prev = o;
-        if (a <= 0) continue;
-        g.globalAlpha = a;
-        g.lineWidth = x * 2;
-        g.stroke(path);
-      }
-      g.globalAlpha = 1;
-    } else {
-      g.strokeStyle = col;
-      g.lineJoin = 'round';
-      g.lineWidth = Math.max(3, this.size * 0.7) * 2;
-      g.stroke(path);
-    }
-    g.restore();
+    renderGlow(g, nailPath(this.shapeOf(act.nail), len, wf), act.mode, this.colour, {
+      x: act.l0.x, y: act.l0.y, d: Math.hypot(act.l.x - act.l0.x, act.l.y - act.l0.y),
+      hw: HALF * wf, L: BASE_Y - nailTop(len), size: this.size,
+    });
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.requestRender();
   }

@@ -99,6 +99,9 @@
     <div class="finger-pill" id="finger-pill">Middle</div>
     <div class="save-status" id="save-status"></div>
     <div class="dropper-bubble" id="dropper-bubble" hidden></div>
+    <div class="float-br">
+        <button class="chip accent" id="btn-looks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Quick looks</span></button>
+    </div>
     <div class="nail-nav float-bl" id="nail-nav" hidden>
       <button class="round-btn" data-step="-1" aria-label="Previous nail">‹</button>
       <button class="round-btn" data-step="1" aria-label="Next nail">›</button>
@@ -296,6 +299,7 @@
   <div class="sheet-head"><h2>Set actions</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
   <div class="action-list">
     <button data-act="plan"><svg><use href="#i-list"/></svg><span>How to recreate</span></button>
+    <button data-act="looks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg><span>Quick looks</span></button>
     <button data-act="saved"><svg><use href="#i-heart-outline"/></svg><span>Saved designs</span></button>
     <button data-act="layers"><svg><use href="#i-layers"/></svg><span>Layers</span></button>
     <button data-act="balance"><svg><use href="#i-balance"/></svg><span>Balance check</span></button>
@@ -406,6 +410,17 @@
   <ul class="plan-tips" id="plan-tips"></ul>
   <p class="hint">Times are rough estimates. Follow your products' own curing times.</p>
   <button class="pill-btn big full" id="btn-copy-plan"><svg><use href="#i-copy"/></svg>Copy plan</button>
+</div>
+
+<div class="sheet tall" id="sheet-looks" hidden>
+  <div class="sheet-head"><h2>Quick looks</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="hint">Tap a look to paint it on. Everything stays editable, and Undo takes it back.</p>
+  <div class="seg" id="looks-scope"><button data-scope="nail" class="on">This nail</button><button data-scope="set">Whole set</button></div>
+  <h3 class="looks-h">Colours</h3>
+  <div class="looks-pal" id="looks-pal"></div>
+  <button class="pill-btn big primary looks-surprise" id="btn-looks-surprise">Surprise me: build a whole set</button>
+  <h3 class="looks-h">Looks</h3>
+  <div class="looks-grid" id="looks-grid"></div>
 </div>
 
 <div class="sheet tall" id="sheet-saved" hidden>

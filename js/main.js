@@ -1,4 +1,5 @@
-import { Editor } from './editor.js';
+import { Editor, NailState } from './editor.js';
+import { PALETTES, LOOKS, paintLook, planSet } from './looks.js';
 import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
 import { renderExport, renderThumb, renderSocial } from './exporter.js';
@@ -6,7 +7,7 @@ import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js'
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
-import { drawNail } from './render.js';
+import { drawNail, PRESSON } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
 import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
 import { drawItem } from './render.js';
@@ -392,6 +393,7 @@ $('#sheet-more').addEventListener('click', async (e) => {
     case 'guide': closeSheets(); openGuide(); break;
     case 'copy': picked.clear(); openSheet('sheet-copy'); renderPicker(); break;
     case 'saved': openSheet('sheet-saved'); renderSaved(); break;
+    case 'looks': openLooks(); break;
     case 'tour': closeSheets(); startTour(); break;
     case 'mirror':
       closeSheets();
@@ -1095,6 +1097,103 @@ function syncLayerChip() {
   $('#layer-label').textContent = n.layers.length > 1 || n.items.length ? `${n.layer.name}${n.items.length ? ` +${n.items.length}` : ''}` : 'Layers';
 }
 $('#btn-layers').addEventListener('click', () => openSheet('sheet-layers'));
+
+// ====================================================================== quick looks
+let lookPal = PALETTES[0];
+let lookScope = 'nail';
+let thumbJob = 0;
+function openLooks() {
+  openSheet('sheet-looks');
+  renderLookPalettes();
+  renderLookThumbs();
+}
+$('#btn-looks').addEventListener('click', openLooks);
+$('#looks-scope').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-scope]');
+  if (!b) return;
+  lookScope = b.dataset.scope;
+  $$('#looks-scope [data-scope]').forEach((x) => x.classList.toggle('on', x === b));
+});
+function renderLookPalettes() {
+  const row = $('#looks-pal');
+  row.innerHTML = '';
+  for (const p of PALETTES) {
+    const b = document.createElement('button');
+    b.className = p === lookPal ? 'on' : '';
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    for (const c of [p.base, p.dark, p.aura, p.metal]) { const i = document.createElement('i'); i.style.background = c; sw.append(i); }
+    b.append(sw, document.createTextNode(p.label));
+    b.addEventListener('click', () => { lookPal = p; renderLookPalettes(); renderLookThumbs(); });
+    row.append(b);
+  }
+}
+function renderLookThumbs() {
+  const grid = $('#looks-grid');
+  grid.innerHTML = '';
+  const job = ++thumbJob;
+  const shape = editor.shape, length = editor.length;
+  const cards = LOOKS.map((look) => {
+    const b = document.createElement('button');
+    const cv = document.createElement('canvas');
+    cv.width = 112; cv.height = 224;
+    b.append(cv, document.createTextNode(look.label));
+    if (look.hero) b.append(Object.assign(document.createElement('small'), { textContent: 'statement' }));
+    b.addEventListener('click', () => applyLook(look.id));
+    grid.append(b);
+    return { look, cv };
+  });
+  // draw the previews a few at a time so the sheet opens instantly
+  let i = 0;
+  const step = () => {
+    if (job !== thumbJob || i >= cards.length) return;
+    const { look, cv } = cards[i++];
+    const n = new NailState();
+    paintLook(n, 2, look.id, lookPal, { shape, length, seed: 7 });
+    const g = cv.getContext('2d');
+    const top = 545 - ({ short: 255, medium: 330, long: 420, xlong: 510 })[length];
+    const sc = Math.min(224 / (545 + 40 - top), 112 / (HALF * 2 + 30));
+    g.setTransform(sc, 0, 0, sc, 56 - 120 * sc, 8 - top * sc);
+    drawNail(g, n, shape, length, { finger: 2, skin: PRESSON, px: 1 / sc });
+    setTimeout(step, 0);
+  };
+  setTimeout(step, 30);
+}
+function paintNails(assign) {
+  const snaps = assign.map((a) => editor._snapshot(editor.hands[a.hand][a.finger]));
+  for (const a of assign) {
+    const n = editor.hands[a.hand][a.finger];
+    paintLook(n, a.finger, a.look, lookPal, { shape: editor.shapeOf(n), length: editor.lengthOf(n), seed: a.seed, flip: a.flip });
+    n.changed();
+  }
+  editor._pushSnap(snaps);
+  editor.emit('change');
+  editor.requestRender();
+  syncUI();
+}
+function applyLook(id) {
+  closeSheets();
+  const seed = Math.floor(Math.random() * 1e6);
+  if (lookScope === 'nail') {
+    paintNails([{ hand: editor.hand, finger: editor.finger, look: id, seed, flip: editor.hand === 'L' }]);
+    const label = LOOKS.find((l) => l.id === id).label;
+    toast(`${label} on the ${FINGERS[editor.finger].toLowerCase()}`, 'Undo', () => editor.undo());
+  } else {
+    buildSet(LOOKS.find((l) => l.id === id).hero ? id : null, seed, id);
+  }
+}
+function buildSet(heroId, seed, calmId = null) {
+  let plan = planSet(heroId, seed);
+  if (!heroId && calmId) plan = plan.map((l, i) => (i === 1 || i === 4 ? calmId : l));
+  const assign = [];
+  for (const hand of ['R', 'L']) plan.forEach((look, finger) => assign.push({ hand, finger, look, seed: seed + finger, flip: hand === 'L' }));
+  paintNails(assign);
+  toast('Whole set built (left hand mirrored). Tap a nail to change it.', 'Undo', () => editor.undo(), 4200);
+}
+$('#btn-looks-surprise').addEventListener('click', () => {
+  closeSheets();
+  buildSet(null, Math.floor(Math.random() * 1e6));
+});
 $('#btn-add-layer').addEventListener('click', () => editor.addLayer());
 
 // ====================================================================== saved designs

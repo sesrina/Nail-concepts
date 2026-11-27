@@ -432,3 +432,55 @@ export function chromeLines(mask, colour, radiusPx) {
   sg.fillRect(0, 0, w, h);
   return { metal, shadow };
 }
+
+
+/**
+ * Aura, edge glow and outline, following the nail's own shape. g is in nail units.
+ * aura: a soft smoky glow centred on (x, y); d (drag distance) sizes it
+ * edge: colour hugging the edges and fading inwards; d sets how far it reaches
+ * outline: a crisp rim; size sets the thickness
+ */
+export function renderGlow(g, path, mode, col, { x = CX, y = 380, d = 0, hw = HALF, L = 330, size = 10 } = {}) {
+  const dragged = d > 10;
+  const hex = (a) => col + Math.max(0, Math.min(255, Math.round(a * 255))).toString(16).padStart(2, '0');
+  g.save();
+  g.clip(path);
+  if (mode === 'aura') {
+    const rx = dragged ? Math.max(24, d) : hw * 1.1;
+    const ry = rx * Math.max(1.2, Math.min(2.2, (L * 0.5) / hw));
+    g.translate(x, y);
+    g.scale(1, ry / rx);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      grad.addColorStop(t, hex(Math.exp(-3.2 * t * t) * (1 - t * t)));
+    }
+    g.fillStyle = grad;
+    g.fillRect(-rx, -rx, rx * 2, rx * 2);
+  } else if (mode === 'edge') {
+    // stacked strokes of the outline, widest first, tuned so the opacity falls off smoothly inwards
+    const D = dragged ? Math.max(14, Math.min(hw * 1.8, d)) : hw * 1.15;
+    const N = 40;
+    const O = (t) => 0.97 * Math.pow(1 - t / D, 1.5);
+    g.strokeStyle = col;
+    g.lineJoin = 'round';
+    let prev = 0;
+    for (let k = 0; k < N; k++) {
+      const t = D * (1 - k / N);
+      const o = O(t);
+      const a = 1 - (1 - o) / (1 - prev);
+      prev = o;
+      if (a <= 0) continue;
+      g.globalAlpha = a;
+      g.lineWidth = t * 2;
+      g.stroke(path);
+    }
+    g.globalAlpha = 1;
+  } else {
+    g.strokeStyle = col;
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(3, size * 0.7) * 2;
+    g.stroke(path);
+  }
+  g.restore();
+}
