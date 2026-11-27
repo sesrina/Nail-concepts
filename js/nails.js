@@ -233,11 +233,14 @@ export function fingerPath(wf = 1) {
   const fx = w + 13;
   const y1 = STRESS_Y + 8;
   const end = BASE_Y + 120;
-  p.moveTo(CX - w, y1);
-  p.bezierCurveTo(CX - w - 2, y1 + 70, CX - fx, y1 + 110, CX - fx, y1 + 190);
+  const wi = HALF * wf - 3, yi = STRESS_Y + 26;
+  p.moveTo(CX - wi, yi);
+  p.quadraticCurveTo(CX - w + 1, yi + 14, CX - w, y1 + 76);
+  p.bezierCurveTo(CX - w - 1, y1 + 96, CX - fx, y1 + 110, CX - fx, y1 + 190);
   p.lineTo(CX - fx, end);
-  p.moveTo(CX + w, y1);
-  p.bezierCurveTo(CX + w + 2, y1 + 70, CX + fx, y1 + 110, CX + fx, y1 + 190);
+  p.moveTo(CX + wi, yi);
+  p.quadraticCurveTo(CX + w - 1, yi + 14, CX + w, y1 + 76);
+  p.bezierCurveTo(CX + w + 1, y1 + 96, CX + fx, y1 + 110, CX + fx, y1 + 190);
   p.lineTo(CX + fx, end);
   fingerCache.set(wf, p);
   return p;
@@ -253,10 +256,13 @@ export function foldPath(wf = 1) {
   const w = HALF * wf, wb = BED_HALF * wf, off = 7;
   const sideBottom = BASE_Y - 60;
   const p = new Path2D();
-  p.moveTo(CX - w - off, STRESS_Y + 8);
-  sideDown(p, CX, wb + off, w + off, sideBottom, STRESS_Y + 8, -1);
+  const yIn = STRESS_Y + 26, yOut = STRESS_Y + 84;
+  p.moveTo(CX - w + 3, yIn);
+  p.quadraticCurveTo(CX - w - off + 1, yIn + 14, CX - w - off, yOut);
+  sideDown(p, CX, wb + off, w + off, sideBottom, yOut, -1);
   p.bezierCurveTo(CX - wb - off, BASE_Y + 40, CX + wb + off, BASE_Y + 40, CX + wb + off, sideBottom);
-  sideUp(p, CX, wb + off, w + off, sideBottom, STRESS_Y + 8, 1);
+  sideUp(p, CX, wb + off, w + off, sideBottom, yOut, 1);
+  p.quadraticCurveTo(CX + w + off - 1, yIn + 14, CX + w - 3, yIn);
   foldCache.set(wf, p);
   return p;
 }

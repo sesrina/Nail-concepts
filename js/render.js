@@ -76,9 +76,12 @@ function fingerSprite(wf, skin) {
   // stress points and widens gently down the finger, so nothing bulges past the plate
   const w0 = HALF * wf + 7;
   p.lineTo(CX - fx, STRESS_Y + 190);
-  p.bezierCurveTo(CX - fx, STRESS_Y + 110, CX - w0 - 2, STRESS_Y + 78, CX - w0, STRESS_Y + 8);
-  p.lineTo(CX + w0, STRESS_Y + 8);
-  p.bezierCurveTo(CX + w0 + 2, STRESS_Y + 78, CX + fx, STRESS_Y + 110, CX + fx, STRESS_Y + 190);
+  const wi = HALF * wf - 3;
+  p.bezierCurveTo(CX - fx, STRESS_Y + 130, CX - w0 - 1, STRESS_Y + 104, CX - w0, STRESS_Y + 84);
+  p.quadraticCurveTo(CX - w0 + 1, STRESS_Y + 40, CX - wi, STRESS_Y + 26);
+  p.lineTo(CX + wi, STRESS_Y + 26);
+  p.quadraticCurveTo(CX + w0 - 1, STRESS_Y + 40, CX + w0, STRESS_Y + 84);
+  p.bezierCurveTo(CX + w0 + 1, STRESS_Y + 104, CX + fx, STRESS_Y + 130, CX + fx, STRESS_Y + 190);
   p.lineTo(CX + fx, SPR_Y1);
   p.closePath();
   g.fillStyle = skin;
