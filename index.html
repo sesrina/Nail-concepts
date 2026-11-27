@@ -118,7 +118,7 @@
       <button id="btn-mirror-draw" class="toggle"><svg><use href="#i-mirror"/></svg>Mirror</button>
     </div>
     <p class="hint" data-for="brush" id="brush-hint"></p>
-    <div class="opt-row" data-for="brush eraser shape effect" id="row-size">
+    <div class="opt-row" data-for="brush eraser shape effect fill" id="row-size">
       <span class="size-dot" id="size-dot"></span>
       <input type="range" id="size" min="1" max="60" step="0.5" value="10" aria-label="Size">
       <output id="size-out">10</output>
@@ -171,6 +171,9 @@
       <div class="seg small" id="seg-fill">
         <button data-fill="solid">Solid</button>
         <button data-fill="gradient">Gradient</button>
+        <button data-fill="aura">Aura</button>
+        <button data-fill="edge">Edge glow</button>
+        <button data-fill="outline">Outline</button>
       </div>
       <button class="pill-btn pick-chip" data-pick><svg><use href="#i-dropper"/></svg>Pick</button>
       <span class="grad-to" id="grad-to-row">to <button class="swatch-btn" id="btn-colour2" aria-label="Second gradient colour"><span class="swatch" id="colour2-swatch"></span></button></span>

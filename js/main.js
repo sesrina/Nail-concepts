@@ -77,9 +77,13 @@ function syncUI() {
   $$('#seg-fill [data-fill]').forEach((b) => b.classList.toggle('on', b.dataset.fill === editor.fillMode));
   $('#grad-to-row').hidden = editor.fillMode !== 'gradient';
   $('#colour2-swatch').style.setProperty('--c', editor.colour2);
-  $('#fill-hint').textContent = editor.fillMode === 'gradient'
-    ? 'Drag across a nail from where the first colour starts to where the second ends. Tap for tip-to-cuticle.'
-    : 'Tap inside a nail to fill that area; great for base colour.';
+  $('#fill-hint').textContent = {
+    gradient: 'Drag across a nail from where the first colour starts to where the second ends. Tap for tip-to-cuticle.',
+    aura: 'Aura: a soft, smoky centre. Tap where you want it, or drag outwards to make it bigger. Fill the base colour first.',
+    edge: 'Edge glow: colour around the edges that fades towards the middle. Tap a nail, or drag inwards to choose how far it reaches.',
+    outline: 'Outline: a neat rim around the whole nail. Tap a nail; the size slider sets the thickness.',
+  }[editor.fillMode] || 'Tap inside a nail to fill that area; great for base colour.';
+  if (t === 'fill') $('#row-size').hidden = editor.fillMode !== 'outline';
   $('#btn-lasso').classList.toggle('on', editor.lassoMode);
   $('#select-hint').textContent = editor.lassoMode ? 'Draw around the paint you want to move. It becomes a piece you can drag, size and rotate.' : 'Tap any design, photo or cut-out on a nail to move, resize or edit it.';
   $('#btn-guides').classList.toggle('on', editor.guides);

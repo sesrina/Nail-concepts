@@ -123,7 +123,7 @@ export class Editor extends EventTarget {
     this.shapeKind = 'dot';
     this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | blend
     this.mirrorDraw = false; // paint both halves of the nail at once
-    this.fillMode = 'solid'; // solid | gradient
+    this.fillMode = 'solid'; // solid | gradient | aura | edge | outline
     this.colour2 = '#ffffff'; // second gradient colour
     this.guides = false;
     this.lassoMode = false;
@@ -522,6 +522,11 @@ export class Editor extends EventTarget {
         return;
       }
       case 'fill':
+        if (['aura', 'edge', 'outline'].includes(this.fillMode)) {
+          this.action = { ...base, type: 'glow', mode: this.fillMode, entry, nail, local, l0: local, l: local };
+          this._drawGlowPreview();
+          return;
+        }
         this.action = { ...base, type: this.fillMode === 'gradient' ? 'gradient' : 'fill', entry, nail, local, l0: local, l: local };
         if (this.fillMode === 'gradient') this._drawGradientPreview();
         return;
@@ -712,6 +717,10 @@ export class Editor extends EventTarget {
         act.l = this.toLocal(act.entry, p.x, p.y);
         this._drawGradientPreview();
         break;
+      case 'glow':
+        act.l = this.toLocal(act.entry, p.x, p.y);
+        this._drawGlowPreview();
+        break;
       case 'lasso':
         act.pts.push(this.toLocal(act.entry, p.x, p.y));
         break;
@@ -878,6 +887,72 @@ export class Editor extends EventTarget {
     }
   }
 
+  /**
+   * Aura, edge glow and outline fills, all following the nail's own shape.
+   * aura: a soft smoky centre at the tap point (drag outwards to size it)
+   * edge: colour hugging the edges and fading towards the middle (drag to set how far it reaches)
+   * outline: a crisp rim around the whole nail (thickness from the size slider)
+   */
+  _drawGlowPreview() {
+    const act = this.action;
+    const g = this.strokeCtx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.setTransform(RES, 0, 0, RES, 0, 0);
+    const len = this.lengthOf(act.nail);
+    const top = nailTop(len);
+    const wf = widthOf(act.entry.finger);
+    const path = nailPath(this.shapeOf(act.nail), len, wf);
+    const hw = HALF * wf, L = BASE_Y - top;
+    const d = Math.hypot(act.l.x - act.l0.x, act.l.y - act.l0.y);
+    const dragged = d > 10;
+    const col = this.colour;
+    const hex = (a) => col + Math.max(0, Math.min(255, Math.round(a * 255))).toString(16).padStart(2, '0');
+    g.save();
+    g.clip(path);
+    if (act.mode === 'aura') {
+      // elongated like the nail, centred where you tapped
+      const rx = dragged ? Math.max(24, d) : hw * 1.1;
+      const ry = rx * Math.max(1.2, Math.min(2.2, (L * 0.5) / hw));
+      g.translate(act.l0.x, act.l0.y);
+      g.scale(1, ry / rx);
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12;
+        grad.addColorStop(t, hex(Math.exp(-3.2 * t * t) * (1 - t * t)));
+      }
+      g.fillStyle = grad;
+      g.fillRect(-rx, -rx, rx * 2, rx * 2);
+    } else if (act.mode === 'edge') {
+      // stacked strokes of the nail outline, widest first, tuned so the opacity falls off smoothly inwards
+      const D = dragged ? Math.max(14, Math.min(hw * 1.8, d)) : hw * 1.15;
+      const N = 40;
+      const O = (x) => 0.97 * Math.pow(1 - x / D, 1.5);
+      g.strokeStyle = col;
+      g.lineJoin = 'round';
+      let prev = 0;
+      for (let k = 0; k < N; k++) {
+        const x = D * (1 - k / N);
+        const o = O(x);
+        const a = 1 - (1 - o) / (1 - prev);
+        prev = o;
+        if (a <= 0) continue;
+        g.globalAlpha = a;
+        g.lineWidth = x * 2;
+        g.stroke(path);
+      }
+      g.globalAlpha = 1;
+    } else {
+      g.strokeStyle = col;
+      g.lineJoin = 'round';
+      g.lineWidth = Math.max(3, this.size * 0.7) * 2;
+      g.stroke(path);
+    }
+    g.restore();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    this.requestRender();
+  }
+
   _drawGradientPreview() {
     const act = this.action;
     const g = this.strokeCtx;
@@ -982,6 +1057,14 @@ export class Editor extends EventTarget {
         break;
       case 'dropper':
         this._sample(p, true);
+        break;
+      case 'glow':
+        this._push([act.nail]);
+        act.nail.ctx.drawImage(this.stroke, 0, 0);
+        this.strokeCtx.clearRect(0, 0, W, H);
+        act.nail.layer.record({ op: act.mode, colour: this.colour });
+        this.emit('used', this.colour);
+        this._changed(act.nail);
         break;
       case 'gradient':
         this._push([act.nail]);
@@ -1596,7 +1679,7 @@ export class Editor extends EventTarget {
       let live = null;
       if (act && act.nail === nail) {
         if (act.type === 'stroke') live = { canvas: act.erase ? this.mask : this.stroke, alpha: act.alpha, erase: act.erase };
-        else if (act.type === 'shape') live = { canvas: this.stroke, alpha: 1 };
+        else if (act.type === 'shape' || act.type === 'glow' || act.type === 'gradient') live = { canvas: this.stroke, alpha: 1 };
       }
       drawNail(ctx, nail, this.shape, this.length, {
         finger: e.finger,
