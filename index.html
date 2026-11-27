@@ -188,10 +188,21 @@
 </div>
 
 <div class="sheet" id="sheet-shape" hidden>
-  <div class="sheet-head"><h2>Nail shape</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="sheet-head"><h2>Shape &amp; hand</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="seg wide" id="seg-shape-scope">
+    <button data-scope="set">Whole set</button>
+    <button data-scope="nail" id="scope-nail-btn">Selected nail</button>
+  </div>
   <div class="shape-grid" id="shape-grid"></div>
+  <h3>Feature shapes</h3>
+  <div class="shape-grid" id="shape-grid-feature"></div>
+  <div class="shape-note" id="shape-note"><b id="shape-note-title"></b><span id="shape-note-text"></span></div>
+  <button class="text-btn" id="btn-shape-reset" hidden>Use the set's shape on this nail</button>
   <h3>Length</h3>
   <div class="seg wide" id="seg-length"></div>
+  <h3>Skin tone</h3>
+  <div class="skin-row" id="skin-row"></div>
+  <p class="hint">Preview designs on a skin tone close to your client's, or switch to the line-art template.</p>
 </div>
 
 <div class="sheet" id="sheet-details" hidden>

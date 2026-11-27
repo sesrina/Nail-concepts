@@ -1,5 +1,5 @@
 // Rendering hands to images: the client design sheet export and gallery thumbnails.
-import { handLayout, layoutBounds, FINGERS, SHAPES, LENGTHS } from './nails.js';
+import { handLayout, layoutBounds, FINGERS, SHAPES, LENGTHS, skinHex } from './nails.js';
 import { drawNail, drawLabel, drawFinger } from './render.js';
 import { isLight } from './colour.js';
 
@@ -22,8 +22,8 @@ function drawHand(ctx, editor, hand, rect, labels = true) {
   for (const e of layout) {
     const px = 1 / (s * Math.hypot(e.matrix.a, e.matrix.b));
     ctx.setTransform(base.multiply(e.matrix));
-    drawFinger(ctx, px, e.finger);
-    drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px, finger: e.finger });
+    drawFinger(ctx, px, e.finger, skinHex(editor.skin));
+    drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px, finger: e.finger, skin: skinHex(editor.skin) });
     if (labels) drawLabel(ctx, FINGERS[e.finger], 30 / Math.hypot(e.matrix.a, e.matrix.b), false);
   }
   ctx.restore();
@@ -90,7 +90,9 @@ export function renderExport(editor, meta, colours = []) {
   ctx.font = `500 76px ${SERIF}`;
   ctx.fillText(meta.name || 'Untitled set', M, 190);
 
-  const shape = (SHAPES.find((s) => s.id === editor.shape) || {}).label || '';
+  const label = (id) => (SHAPES.find((s) => s.id === id) || {}).label || '';
+  const extra = [...new Set([...editor.hands.R, ...editor.hands.L].map((n) => n.shape).filter((x) => x && x !== editor.shape))];
+  const shape = label(editor.shape) + (extra.length ? ' + ' + extra.map(label).join(', ') : '');
   const len = (LENGTHS.find((l) => l.id === editor.length) || {}).label || '';
   const finishes = new Set([...editor.hands.R, ...editor.hands.L].map((n) => n.finish));
   const finish = finishes.size > 1 ? 'Mixed' : finishes.has('matte') ? 'Matte' : 'Glossy';

@@ -1,6 +1,7 @@
 // Drawing a nail (bare base, paint layer, photos, finish, outline) in nail-local units.
 import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, BED_HALF, LUNULA, widthOf, nailPath, nailTop, fingerPath, foldPath, smileCurve } from './nails.js';
 import { drawFinish } from './effects.js';
+import { mix, lighten, darken, hexToRgb } from './colour.js';
 
 let scratch = null;
 function scratchCanvas() {
@@ -18,29 +19,127 @@ export function drawLabel(ctx, text, size, active) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillStyle = active ? '#8f4357' : '#8a807c';
-  ctx.fillText(text.toUpperCase(), CX, BASE_Y + 44);
+  ctx.fillText(text.toUpperCase(), CX, BASE_Y + 150);
   ctx.restore();
 }
 
-/** Finger sidewall lines, practice-sheet style. px = one screen pixel in local units. */
-export function drawFinger(ctx, px = 1, finger = 2) {
+/** Colours for the natural nail and skin, derived from the preview skin tone (null = line-art template). */
+const paletteCache = new Map();
+function tones(skin) {
+  const key = skin || 'none';
+  if (paletteCache.has(key)) return paletteCache.get(key);
+  let t;
+  if (!skin) {
+    t = { free: '#fdfbfa', bed0: '#f7e1dc', bed1: '#f2d3cd', band: 'rgba(226, 160, 150, 0.42)', fold: 'rgba(244, 222, 214, 0.55)', epi: 'rgba(190, 130, 125, 0.28)', line: 'rgba(98, 88, 85, 0.9)', foldLine: 'rgba(98, 88, 85, 0.32)' };
+  } else {
+    const bed = lighten(mix(skin, '#ee9e98', 0.5), 0.38);
+    const rgb = hexToRgb(darken(skin, 0.45));
+    t = {
+      free: mix('#fffdf8', skin, 0.07),
+      bed0: lighten(bed, 0.12),
+      bed1: darken(bed, 0.04),
+      band: hexA(mix(bed, '#c97a72', 0.55), 0.5),
+      fold: mix(darken(skin, 0.06), '#e7a39c', 0.12),
+      epi: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.32)`,
+      line: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`,
+      foldLine: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`,
+      skin,
+    };
+  }
+  paletteCache.set(key, t);
+  return t;
+}
+function hexA(hex, a) {
+  const { r, g, b } = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+// A softly shaded fingertip in the chosen skin tone, cached as a sprite per finger width and tone.
+const SPR_K = 2, SPR_Y0 = STRESS_Y - 60, SPR_Y1 = BASE_Y + 140;
+const spriteCache = new Map();
+function fingerSprite(wf, skin) {
+  const key = wf + skin;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = NW * SPR_K;
+  c.height = (SPR_Y1 - SPR_Y0) * SPR_K;
+  const g = c.getContext('2d');
+  g.setTransform(SPR_K, 0, 0, SPR_K, 0, -SPR_Y0 * SPR_K);
+  const fx = HALF * wf + 20;
+  const p = new Path2D();
+  p.moveTo(CX - fx, SPR_Y1);
+  p.lineTo(CX - fx, STRESS_Y + 160);
+  p.bezierCurveTo(CX - fx, STRESS_Y + 40, CX - fx * 0.62, STRESS_Y - 40, CX, STRESS_Y - 40);
+  p.bezierCurveTo(CX + fx * 0.62, STRESS_Y - 40, CX + fx, STRESS_Y + 40, CX + fx, STRESS_Y + 160);
+  p.lineTo(CX + fx, SPR_Y1);
+  p.closePath();
+  g.fillStyle = skin;
+  g.fill(p);
+  g.save();
+  g.clip(p);
+  // roundness: darker towards the sides, a soft highlight down the middle
+  const sh = g.createLinearGradient(CX - fx, 0, CX + fx, 0);
+  sh.addColorStop(0, 'rgba(60, 30, 20, 0.22)');
+  sh.addColorStop(0.22, 'rgba(60, 30, 20, 0.02)');
+  sh.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
+  sh.addColorStop(0.78, 'rgba(60, 30, 20, 0.02)');
+  sh.addColorStop(1, 'rgba(60, 30, 20, 0.22)');
+  g.fillStyle = sh;
+  g.fillRect(0, SPR_Y0, NW, SPR_Y1 - SPR_Y0);
+  // warmer, pinker fingertip
+  const tip = g.createRadialGradient(CX, STRESS_Y - 10, 10, CX, STRESS_Y - 10, fx * 1.1);
+  tip.addColorStop(0, 'rgba(230, 120, 110, 0.12)');
+  tip.addColorStop(1, 'rgba(230, 120, 110, 0)');
+  g.fillStyle = tip;
+  g.fillRect(0, SPR_Y0, NW, SPR_Y1 - SPR_Y0);
+  // knuckle crease (distal joint)
+  g.strokeStyle = hexA(darken(skin, 0.28), 0.45);
+  g.lineCap = 'round';
+  for (const [dy, k] of [[BASE_Y + 98, 0.5], [BASE_Y + 107, 0.38]]) {
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(CX - fx * k, dy);
+    g.quadraticCurveTo(CX, dy + 6, CX + fx * k, dy);
+    g.stroke();
+  }
+  g.restore();
+  // fade out towards the hand
+  g.globalCompositeOperation = 'destination-out';
+  const fade = g.createLinearGradient(0, BASE_Y + 75, 0, SPR_Y1);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = fade;
+  g.fillRect(0, BASE_Y + 75, NW, SPR_Y1 - BASE_Y - 75);
+  spriteCache.set(key, c);
+  return c;
+}
+
+/**
+ * The finger around a nail: a shaded fingertip in the skin tone (or line-art sidewalls for the
+ * template), plus the skin folds framing the plate. px = one screen pixel in local units.
+ */
+export function drawFinger(ctx, px = 1, finger = 2, skin = null) {
   const wf = widthOf(finger);
-  const g = ctx.createLinearGradient(0, STRESS_Y, 0, BASE_Y + 120);
-  g.addColorStop(0, 'rgba(98, 88, 85, 0.9)');
-  g.addColorStop(0.7, 'rgba(98, 88, 85, 0.75)');
-  g.addColorStop(1, 'rgba(98, 88, 85, 0)');
+  const t = tones(skin);
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  if (skin) ctx.drawImage(fingerSprite(wf, skin), 0, SPR_Y0, NW, SPR_Y1 - SPR_Y0);
   // skin between the folds and the plate: eponychium and sidewalls
-  ctx.fillStyle = 'rgba(244, 222, 214, 0.55)';
+  ctx.fillStyle = t.fold;
   ctx.fill(foldPath(wf));
-  ctx.strokeStyle = 'rgba(98, 88, 85, 0.32)';
+  ctx.strokeStyle = t.foldLine;
   ctx.lineWidth = Math.max(0.9 * px, 0.6);
   ctx.stroke(foldPath(wf));
-  ctx.strokeStyle = g;
-  ctx.lineWidth = Math.max(1.1 * px, 0.8);
-  ctx.stroke(fingerPath(wf));
+  if (!skin) {
+    const g = ctx.createLinearGradient(0, STRESS_Y, 0, BASE_Y + 120);
+    g.addColorStop(0, 'rgba(98, 88, 85, 0.9)');
+    g.addColorStop(0.7, 'rgba(98, 88, 85, 0.75)');
+    g.addColorStop(1, 'rgba(98, 88, 85, 0)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = Math.max(1.1 * px, 0.8);
+    ctx.stroke(fingerPath(wf));
+  }
   ctx.restore();
 }
 
@@ -68,6 +167,8 @@ export function drawItem(ctx, it) {
  * opts: { live: {canvas, alpha, erase}, selected, selectedItem, px (one screen px in local units), outline }
  */
 export function drawNail(ctx, nail, shape, length, opts = {}) {
+  shape = nail.shape || shape; // a feature nail can override the set's shape
+  const t = tones(opts.skin || null);
   const finger = opts.finger == null ? 2 : opts.finger;
   const wf = widthOf(finger);
   const path = nailPath(shape, length, wf);
@@ -76,15 +177,15 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
 
   // ---- natural nail, drawn from cuticle to free edge (shows wherever there's no paint)
   // free edge: off-white, slightly translucent-looking
-  ctx.fillStyle = '#fdfbfa';
+  ctx.fillStyle = t.free;
   ctx.fill(path);
   ctx.save();
   ctx.clip(path);
   const bedTop = STRESS_Y - 44;
   // nail bed: pink, a touch deeper towards the cuticle
   const bed = ctx.createLinearGradient(0, bedTop, 0, BASE_Y);
-  bed.addColorStop(0, '#f7e1dc');
-  bed.addColorStop(1, '#f2d3cd');
+  bed.addColorStop(0, t.bed0);
+  bed.addColorStop(1, t.bed1);
   ctx.fillStyle = bed;
   ctx.beginPath();
   smileCurve(ctx, wf);
@@ -96,7 +197,7 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   ctx.beginPath();
   smileCurve(ctx, wf);
   ctx.lineWidth = 7;
-  ctx.strokeStyle = 'rgba(226, 160, 150, 0.42)';
+  ctx.strokeStyle = t.band;
   ctx.stroke();
   ctx.lineWidth = 2;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
@@ -116,8 +217,8 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   }
   // eponychium shadow where the cuticle meets the plate
   const ep = ctx.createLinearGradient(0, BASE_Y - 22, 0, BASE_Y + 4);
-  ep.addColorStop(0, 'rgba(190, 130, 125, 0)');
-  ep.addColorStop(1, 'rgba(190, 130, 125, 0.28)');
+  ep.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  ep.addColorStop(1, t.epi);
   ctx.fillStyle = ep;
   ctx.fillRect(0, BASE_Y - 22, NW, 30);
   const live = opts.live;
@@ -149,13 +250,19 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   ctx.fillStyle = cc;
   ctx.fillRect(0, 0, NW, NH);
   if (nail.hasContent()) drawFinish(ctx, nail.finish, top);
+  else if (opts.skin) {
+    // a bare natural nail still has a soft sheen
+    ctx.globalAlpha = 0.45;
+    drawFinish(ctx, 'glossy', top);
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 
   for (const it of nail.items) if (!it.clip) drawItem(ctx, it);
 
   if (opts.outline !== false) {
     ctx.lineWidth = Math.max(1.2 * px, 0.8);
-    ctx.strokeStyle = 'rgba(98, 88, 85, 0.9)';
+    ctx.strokeStyle = t.line;
     ctx.stroke(path);
   }
 

@@ -8,13 +8,20 @@ export const CX = 120;
 export const HALF = 86; // half nail width at the free edge
 export const BASE_Y = 545; // bottom of the cuticle curve
 
+// Shape notes paraphrase common technician training: straight sidewalls make a stronger nail,
+// and feature shapes are usually kept to an accent nail rather than everyday sets.
 export const SHAPES = [
-  { id: 'almond', label: 'Almond' },
-  { id: 'coffin', label: 'Coffin' },
-  { id: 'square', label: 'Square' },
-  { id: 'squoval', label: 'Squoval' },
-  { id: 'oval', label: 'Oval' },
-  { id: 'stiletto', label: 'Stiletto' },
+  { id: 'almond', label: 'Almond', note: 'Slim, elegant taper that lengthens the fingers. Softer than stiletto and easier to wear.' },
+  { id: 'coffin', label: 'Coffin', note: 'Also called ballerina. Tapered sides with a flat tip: modern, and gives a big canvas for art. Best on medium and longer lengths.' },
+  { id: 'square', label: 'Square', note: 'Straight sides and a flat tip make it the strongest shape. Suits longer nails; on short nails it can make hands look blunt.' },
+  { id: 'squoval', label: 'Squoval', note: 'A square with softened corners. Strong, popular and flattering on both short and long nails.' },
+  { id: 'round', label: 'Round', note: 'Sides stay straight briefly before a rounded tip. Very strong and ideal for short nails, as it elongates the fingers.' },
+  { id: 'oval', label: 'Oval', note: 'Egg-shaped and delicate, which refines thick or wide nails. Less straight sidewall means a weaker nail.' },
+  { id: 'stiletto', label: 'Stiletto', note: 'A dramatic point. Keep the point centred and the sides even. Sides can be straight or slightly rounded for a softer look.' },
+  { id: 'flare', label: 'Flare', feature: true, note: 'Widens from the stress point to the tip, also called duck. A feature shape, best kept to an accent nail.' },
+  { id: 'edge', label: 'Edge', feature: true, note: 'Straight sides with an angled, peaked tip. A feature shape for statement nails.' },
+  { id: 'lipstick', label: 'Lipstick', feature: true, note: 'A slanted tip, like a new lipstick. A feature shape: striking, but not practical for everyday wear.' },
+  { id: 'mountain', label: 'Mountain peak', feature: true, note: 'Rounded shoulders rising to a sharp peak. A feature shape for an accent nail.' },
 ];
 
 export const LENGTHS = [
@@ -25,6 +32,18 @@ export const LENGTHS = [
 ];
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+
+/** Skin tones for the preview hand. 'none' shows the line-art practice template. */
+export const SKIN_TONES = [
+  { id: 'none', label: 'Template', hex: null },
+  { id: 'porcelain', label: 'Porcelain', hex: '#f6dccd' },
+  { id: 'light', label: 'Light', hex: '#eec3a8' },
+  { id: 'medium', label: 'Medium', hex: '#d49a76' },
+  { id: 'tan', label: 'Tan', hex: '#b87b55' },
+  { id: 'brown', label: 'Brown', hex: '#8d5a3b' },
+  { id: 'deep', label: 'Deep', hex: '#5e3a27' },
+];
+export const skinHex = (id) => (SKIN_TONES.find((t) => t.id === id) || {}).hex || null;
 
 // Natural nail proportions per finger (thumb to pinky), from caliper studies of adult nails:
 // the thumb is wider than it is long, the index is about square, the little finger is narrower.
@@ -71,7 +90,12 @@ export function nailPath(shape, length, wf = 1) {
   switch (shape) {
     case 'square': s = 10; break;
     case 'squoval': s = 42; break;
-    case 'oval': s = Math.min(w * 1.05, L * 0.55); break;
+    case 'oval': s = Math.min(w * 1.6, L * 0.6); break;
+    case 'round': s = Math.min(w * 0.95, L * 0.5); break;
+    case 'flare': s = L; break; // flares from the stress point
+    case 'edge': s = Math.min(w * 0.75, L * 0.45); break;
+    case 'lipstick': s = Math.min(w * 0.9, L * 0.45); break;
+    case 'mountain': s = Math.min(L * 0.62, 250); break;
     case 'almond': s = Math.min(L * 0.62, 250); break;
     case 'stiletto': s = Math.min(L * 0.76, 350); break;
     default: s = Math.min(L * 0.6, 260) + 30; // coffin
@@ -102,9 +126,55 @@ export function nailPath(shape, length, wf = 1) {
       break;
     }
     case 'oval': {
+      // egg-shaped: narrows gradually towards a soft tip
       const h = tipStart - top;
-      p.bezierCurveTo(cx - w, top + h * 0.42, cx - w * 0.55, top, cx, top);
-      p.bezierCurveTo(cx + w * 0.55, top, cx + w, top + h * 0.42, cx + w, tipStart);
+      p.bezierCurveTo(cx - w, top + h * 0.4, cx - w * 0.45, top, cx, top);
+      p.bezierCurveTo(cx + w * 0.45, top, cx + w, top + h * 0.4, cx + w, tipStart);
+      break;
+    }
+    case 'round': {
+      // a near-semicircular tip after straight sides
+      const h = tipStart - top;
+      p.bezierCurveTo(cx - w, top + h * 0.45, cx - w * 0.56, top, cx, top);
+      p.bezierCurveTo(cx + w * 0.56, top, cx + w, top + h * 0.45, cx + w, tipStart);
+      break;
+    }
+    case 'flare': {
+      const fw = Math.min(w * 1.3, CX - 4);
+      const r = 10;
+      p.bezierCurveTo(cx - w, tipStart - (tipStart - top) * 0.4, cx - fw, top + (tipStart - top) * 0.3, cx - fw, top + r);
+      p.quadraticCurveTo(cx - fw, top, cx - fw + r, top);
+      p.lineTo(cx + fw - r, top);
+      p.quadraticCurveTo(cx + fw, top, cx + fw, top + r);
+      p.bezierCurveTo(cx + fw, top + (tipStart - top) * 0.3, cx + w, tipStart - (tipStart - top) * 0.4, cx + w, tipStart);
+      break;
+    }
+    case 'edge': {
+      // straight sides, then two angled facets meeting in a peak
+      p.lineTo(cx - w * 0.55, top + (tipStart - top) * 0.28);
+      p.lineTo(cx - 5, top + 2);
+      p.quadraticCurveTo(cx, top - 1, cx + 5, top + 2);
+      p.lineTo(cx + w * 0.55, top + (tipStart - top) * 0.28);
+      p.lineTo(cx + w, tipStart);
+      break;
+    }
+    case 'lipstick': {
+      // a slanted cut: high on one side, low on the other
+      const drop = Math.min(80, (tipStart - top) * 0.85);
+      p.lineTo(cx - w, top + drop);
+      p.lineTo(cx + w - 12, top + 2);
+      p.quadraticCurveTo(cx + w, top, cx + w, top + 14);
+      p.lineTo(cx + w, tipStart);
+      break;
+    }
+    case 'mountain': {
+      // rounded shoulders, then straight lines up to a sharp peak
+      const h = tipStart - top;
+      const sh = top + h * 0.45;
+      p.bezierCurveTo(cx - w, sh + h * 0.2, cx - w * 0.85, sh, cx - w * 0.55, sh - h * 0.06);
+      p.lineTo(cx, top);
+      p.lineTo(cx + w * 0.55, sh - h * 0.06);
+      p.bezierCurveTo(cx + w * 0.85, sh, cx + w, sh + h * 0.2, cx + w, tipStart);
       break;
     }
     case 'almond': {
@@ -283,8 +353,8 @@ export function layoutBounds(layout, length) {
   const pts = [
     [CX - HALF * 1.1 - 24, top - 16],
     [CX + HALF * 1.1 + 24, top - 16],
-    [CX - HALF * 1.1 - 24, BASE_Y + 125],
-    [CX + HALF * 1.1 + 24, BASE_Y + 125],
+    [CX - HALF * 1.1 - 24, BASE_Y + 190],
+    [CX + HALF * 1.1 + 24, BASE_Y + 190],
   ];
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const { matrix } of layout) {

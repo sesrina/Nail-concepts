@@ -1,6 +1,6 @@
 // The drawing surface: view transform, touch/stylus gestures, tools, history, and set data.
 import {
-  NW, NH, RES, CX, BASE_Y, HALF, widthOf,
+  NW, NH, RES, CX, BASE_Y, HALF, widthOf, skinHex,
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
   frenchPath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
@@ -26,6 +26,7 @@ export class NailState {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });
     this.items = [];
     this.finish = 'glossy';
+    this.shape = null; // overrides the set's shape for a feature nail
     this.blob = null; // cached PNG of the paint layer
     this._content = false;
   }
@@ -65,6 +66,7 @@ export class Editor extends EventTarget {
 
     this.shape = 'almond';
     this.length = 'medium';
+    this.skin = 'light';
     this.hands = newHands();
     this.hand = 'R';
     this.mode = 'hand';
@@ -163,8 +165,25 @@ export class Editor extends EventTarget {
     this.requestRender();
     this.emit('state');
   }
-  setShape(shape) {
-    this.shape = shape;
+  /** Set the shape for the whole set, or (forNail) only the selected nail; null resets a nail to the set's shape. */
+  setShape(shape, forNail = false) {
+    if (forNail) {
+      const n = this.currentNail;
+      this._push([n]);
+      n.shape = shape && shape !== this.shape ? shape : null;
+      n.changed();
+    } else {
+      this.shape = shape;
+    }
+    this.requestRender();
+    this.emit('change');
+    this.emit('state');
+  }
+  shapeOf(nail) {
+    return nail.shape || this.shape;
+  }
+  setSkin(skin) {
+    this.skin = skin;
     this.requestRender();
     this.emit('change');
     this.emit('state');
@@ -202,7 +221,7 @@ export class Editor extends EventTarget {
       for (let i = layout.length - 1; i >= 0; i--) {
         const e = layout[i];
         const l = this.toLocal(e, x, y);
-        const path = nailPath(this.shape, this.length, widthOf(e.finger));
+        const path = nailPath(this.shapeOf(this.nailOf(e)), this.length, widthOf(e.finger));
         if (h.isPointInPath(path, l.x, l.y)) return { entry: e, local: l };
         if (!strict) {
           h.lineWidth = tolUnits * 2;
@@ -652,13 +671,13 @@ export class Editor extends EventTarget {
   }
 
   // ---------------------------------------------------------------- fill
-  _outlineMask(finger) {
-    const key = this.shape + this.length + finger;
+  _outlineMask(finger, shape) {
+    const key = shape + this.length + finger;
     if (this._maskKey === key) return this._maskData;
     const c = raster();
     const g = c.getContext('2d');
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    const path = nailPath(this.shape, this.length, widthOf(finger));
+    const path = nailPath(shape, this.length, widthOf(finger));
     g.fill(path);
     g.lineWidth = 2.5;
     g.stroke(path);
@@ -670,7 +689,7 @@ export class Editor extends EventTarget {
   _floodFill(nail, local, finger) {
     const sx = Math.round(local.x * RES), sy = Math.round(local.y * RES);
     if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
-    const mask = this._outlineMask(finger);
+    const mask = this._outlineMask(finger, this.shapeOf(nail));
     if (!mask[(sy * W + sx) * 4 + 3]) return;
     const img = nail.ctx.getImageData(0, 0, W, H);
     const d = img.data;
@@ -815,7 +834,7 @@ export class Editor extends EventTarget {
     const g = nail.ctx;
     g.save();
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    if (item.clip) g.clip(nailPath(this.shape, this.length, widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
+    if (item.clip) g.clip(nailPath(this.shapeOf(nail), this.length, widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
     drawItem(g, item);
     g.restore();
     nail.items = nail.items.filter((i) => i !== item);
@@ -847,6 +866,7 @@ export class Editor extends EventTarget {
       return c;
     });
     dst.finish = src.finish;
+    dst.shape = src.shape;
     dst.changed();
   }
 
@@ -882,13 +902,14 @@ export class Editor extends EventTarget {
   _snapshot(nail) {
     const c = raster();
     c.getContext('2d').drawImage(nail.canvas, 0, 0);
-    return { nail, canvas: c, items: nail.items.map(cloneItem), finish: nail.finish };
+    return { nail, canvas: c, items: nail.items.map(cloneItem), finish: nail.finish, shape: nail.shape };
   }
   _restore(s) {
     s.nail.ctx.clearRect(0, 0, W, H);
     s.nail.ctx.drawImage(s.canvas, 0, 0);
     s.nail.items = s.items.map(cloneItem);
     s.nail.finish = s.finish;
+    s.nail.shape = s.shape || null;
     s.nail.changed();
   }
   _push(nails) {
@@ -949,7 +970,7 @@ export class Editor extends EventTarget {
     const layout = this.layout;
     for (const e of layout) {
       ctx.setTransform(base.multiply(e.matrix));
-      drawFinger(ctx, this.pxInLocal(e), e.finger);
+      drawFinger(ctx, this.pxInLocal(e), e.finger, skinHex(this.skin));
     }
     const act = this.action;
     for (const e of layout) {
@@ -962,6 +983,7 @@ export class Editor extends EventTarget {
       }
       drawNail(ctx, nail, this.shape, this.length, {
         finger: e.finger,
+        skin: skinHex(this.skin),
         live,
         px: this.pxInLocal(e),
         selected: this.mode === 'hand' && e.finger === this.finger,
@@ -982,11 +1004,12 @@ export class Editor extends EventTarget {
         out[h].push({
           paint: n.blob,
           finish: n.finish,
+          shape: n.shape,
           items: n.items.map(({ img, ...rest }) => rest),
         });
       }
     }
-    return { shape: this.shape, length: this.length, hands: out };
+    return { shape: this.shape, length: this.length, skin: this.skin, hands: out };
   }
 
   async load(data) {
@@ -999,6 +1022,7 @@ export class Editor extends EventTarget {
           const n = hands[h][i];
           if (!src) continue;
           n.finish = src.finish || 'glossy';
+          n.shape = src.shape || null;
           if (src.paint) {
             try {
               const bmp = await createImageBitmap(src.paint);
@@ -1019,6 +1043,7 @@ export class Editor extends EventTarget {
     this.hands = hands;
     this.shape = (data && data.shape) || 'almond';
     this.length = (data && data.length) || 'medium';
+    if (data && data.skin) this.skin = data.skin;
     this.selected = null;
     this.action = null;
     this.clearHistory();

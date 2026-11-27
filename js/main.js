@@ -1,5 +1,5 @@
 import { Editor } from './editor.js';
-import { SHAPES, LENGTHS, FINGERS, nailPath, NW, NH, HALF } from './nails.js';
+import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence } from './store.js';
 import { renderExport, renderThumb } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer } from './photos.js';
@@ -53,7 +53,8 @@ function syncUI() {
   $$('#seg-hand [data-hand]').forEach((b) => b.classList.toggle('on', b.dataset.hand === editor.hand));
   const shape = SHAPES.find((s) => s.id === editor.shape);
   const len = LENGTHS.find((l) => l.id === editor.length);
-  $('#shape-label').textContent = `${shape.label} · ${len.label}`;
+  const own = editor.currentNail.shape && SHAPES.find((s) => s.id === editor.currentNail.shape);
+  $('#shape-label').textContent = `${shape.label} · ${len.label}` + (own ? ` · ${FINGERS[editor.finger]}: ${own.label}` : '');
   $('#finger-pill').textContent = `${editor.hand === 'R' ? 'Right' : 'Left'} ${FINGERS[editor.finger].toLowerCase()}`;
   $('#nail-nav').hidden = editor.mode !== 'single';
   $('#finger-pill').hidden = editor.mode !== 'single';
@@ -266,21 +267,34 @@ $('#sheet-copy').addEventListener('click', (e) => {
 });
 
 // shape sheet
+let shapeScope = 'set';
 function buildShapeSheet() {
-  const grid = $('#shape-grid');
   for (const s of SHAPES) {
     const b = document.createElement('button');
     b.dataset.shape = s.id;
+    if (s.feature) b.classList.add('feature');
     const c = document.createElement('canvas');
     c.width = 108;
     c.height = 184;
     b.append(c, Object.assign(document.createElement('span'), { textContent: s.label }));
-    grid.append(b);
+    (s.feature ? $('#shape-grid-feature') : $('#shape-grid')).append(b);
   }
-  grid.addEventListener('click', (e) => {
+  const pick = (e) => {
     const b = e.target.closest('[data-shape]');
     if (!b) return;
-    editor.setShape(b.dataset.shape);
+    editor.setShape(b.dataset.shape, shapeScope === 'nail');
+    syncShapeSheet();
+  };
+  $('#shape-grid').addEventListener('click', pick);
+  $('#shape-grid-feature').addEventListener('click', pick);
+  $('#seg-shape-scope').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-scope]');
+    if (!b) return;
+    shapeScope = b.dataset.scope;
+    syncShapeSheet();
+  });
+  $('#btn-shape-reset').addEventListener('click', () => {
+    editor.setShape(null, true);
     syncShapeSheet();
   });
   const seg = $('#seg-length');
@@ -296,21 +310,46 @@ function buildShapeSheet() {
     editor.setLength(b.dataset.length);
     syncShapeSheet();
   });
+  const skins = $('#skin-row');
+  for (const t of SKIN_TONES) {
+    const b = document.createElement('button');
+    b.dataset.skin = t.id;
+    const dot = document.createElement('i');
+    if (t.hex) dot.style.setProperty('--c', t.hex);
+    else dot.className = 'none';
+    b.append(dot, Object.assign(document.createElement('span'), { textContent: t.label }));
+    skins.append(b);
+  }
+  skins.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-skin]');
+    if (!b) return;
+    editor.setSkin(b.dataset.skin);
+    syncShapeSheet();
+  });
 }
 function syncShapeSheet() {
-  $$('#shape-grid [data-shape]').forEach((b) => {
-    b.classList.toggle('on', b.dataset.shape === editor.shape);
+  const nail = editor.currentNail;
+  const active = shapeScope === 'nail' ? editor.shapeOf(nail) : editor.shape;
+  $$('#seg-shape-scope [data-scope]').forEach((b) => b.classList.toggle('on', b.dataset.scope === shapeScope));
+  $('#scope-nail-btn').textContent = (editor.hand === 'R' ? 'Right ' : 'Left ') + FINGERS[editor.finger].toLowerCase();
+  $$('#shape-grid [data-shape], #shape-grid-feature [data-shape]').forEach((b) => {
+    const on = b.dataset.shape === active;
+    b.classList.toggle('on', on);
     const c = b.querySelector('canvas');
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     const s = Math.min(c.width / NW, c.height / NH) * 0.98;
     g.setTransform(s, 0, 0, s, (c.width - NW * s) / 2, (c.height - NH * s) / 2);
-    const p = nailPath(b.dataset.shape, editor.length);
-    g.fillStyle = b.dataset.shape === editor.shape ? '#8f4357' : '#d9cfcb';
-    g.fill(p);
+    g.fillStyle = on ? '#8f4357' : '#d9cfcb';
+    g.fill(nailPath(b.dataset.shape, editor.length));
   });
+  const info = SHAPES.find((s) => s.id === active) || SHAPES[0];
+  $('#shape-note-title').textContent = info.label + (info.feature ? ' · feature shape' : '');
+  $('#shape-note-text').textContent = info.note;
+  $('#btn-shape-reset').hidden = !(shapeScope === 'nail' && nail.shape);
   $$('#seg-length [data-length]').forEach((b) => b.classList.toggle('on', b.dataset.length === editor.length));
+  $$('#skin-row [data-skin]').forEach((b) => b.classList.toggle('on', b.dataset.skin === editor.skin));
 }
 
 // details sheet
@@ -602,7 +641,7 @@ $('#v-delete').addEventListener('click', () => {
 });
 
 // ====================================================================== balance check + guide
-const TOPIC_LABEL = { focal: 'Focal point', balance: 'Balance', rhythm: 'Rhythm', colour: 'Colour', unity: 'Unity', scale: 'Scale' };
+const TOPIC_LABEL = { focal: 'Focal point', balance: 'Balance', rhythm: 'Rhythm', colour: 'Colour', unity: 'Unity', scale: 'Scale', shape: 'Shapes', wear: 'Wear' };
 const LEVEL_LABEL = { consider: 'Consider', tip: 'Tip', good: 'Good', info: 'Info' };
 
 function miniNail(nail, finger) {
@@ -613,7 +652,7 @@ function miniNail(nail, finger) {
   const g = c.getContext('2d');
   const s = Math.min((40 * dpr) / NW, (80 * dpr) / (NH - 40));
   g.setTransform(s, 0, 0, s, (40 * dpr - NW * s) / 2, 80 * dpr - (NH - 5) * s);
-  drawNail(g, nail, editor.shape, editor.length, { px: 1 / s, finger });
+  drawNail(g, nail, editor.shape, editor.length, { px: 1 / s, finger, skin: skinHex(editor.skin) });
   return c;
 }
 

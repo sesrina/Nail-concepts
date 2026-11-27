@@ -1,6 +1,6 @@
 // Balance check: measures each nail's visual weight and the set's colour proportions,
 // then turns them into feedback based on the design guide (guide.html).
-import { NW, NH, nailPath, FINGERS, widthOf } from './nails.js';
+import { NW, NH, nailPath, FINGERS, SHAPES, widthOf } from './nails.js';
 import { drawItem } from './render.js';
 import { rgbToHex, rgbToHsv } from './colour.js';
 
@@ -178,7 +178,7 @@ export function analyse(editor, gels = []) {
   const used = {};
   const allMeasures = [];
   for (const h of ['R', 'L']) {
-    const ms = editor.hands[h].map((n, i) => measure(n, editor.shape, editor.length, i));
+    const ms = editor.hands[h].map((n, i) => measure(n, n.shape || editor.shape, editor.length, i));
     res.hands[h] = ms.map((m) => m.weight);
     used[h] = ms.some((m) => m.painted > 0);
     if (used[h]) allMeasures.push(...ms);
@@ -240,6 +240,28 @@ export function analyse(editor, gels = []) {
   if (editor.length === 'short') {
     const busy = allMeasures.filter((m) => m.detail > 0.45).length;
     if (busy >= 4) res.findings.push({ level: 'consider', topic: 'scale', text: 'Lots of fine detail on short nails. Keep detailed art to one or two nails per hand so each design has room to read.' });
+  }
+  // shape and wear guidance (common technician training)
+  const label = (id) => (SHAPES.find((s) => s.id === id) || {}).label || id;
+  const isFeature = (id) => !!(SHAPES.find((s) => s.id === id) || {}).feature;
+  if (editor.shape === 'square' && editor.length === 'short') {
+    res.findings.push({ level: 'tip', topic: 'shape', text: 'Short square nails can make hands look blunt. Squoval or round give a softer, longer-looking result at the same length.' });
+  }
+  if (isFeature(editor.shape)) {
+    res.findings.push({ level: 'tip', topic: 'shape', text: `${label(editor.shape)} is a feature shape: striking for an event, but less practical for everyday wear. Many artists keep feature shapes to one accent nail per hand.` });
+  } else {
+    for (const h of ['R', 'L']) {
+      if (!used[h]) continue;
+      const n = editor.hands[h].filter((x) => x.shape && isFeature(x.shape)).length;
+      if (n > 2) res.findings.push({ level: 'consider', topic: 'shape', text: `${n} feature-shaped nails on the ${h === 'R' ? 'right' : 'left'} hand. Feature shapes work best as one or two accents, so they read as special.` });
+    }
+  }
+  if (editor.length === 'xlong' && ['oval', 'stiletto', 'mountain', 'almond'].includes(editor.shape)) {
+    res.findings.push({ level: 'info', topic: 'shape', text: `At extra-long lengths, ${label(editor.shape).toLowerCase()} has little straight sidewall, which makes it weaker. Square, squoval and coffin sides are stronger if the client is hard on their nails.` });
+  }
+  const tricky = res.palette.filter((p) => p.share > 0.2 && ((p.light > 0.92 && p.hsv.s < 0.1) || p.light < 0.13));
+  if (tricky.length) {
+    res.findings.push({ level: 'info', topic: 'wear', text: 'White and very dark shades are among the hardest to apply cleanly, and they need a flawless finish to look good. Allow extra appointment time for them.' });
   }
   const order = { consider: 0, tip: 1, good: 2, info: 3 };
   res.findings.sort((a, b) => order[a.level] - order[b.level]);
