@@ -353,6 +353,7 @@
     <button data-format="sheet">Design sheet</button>
     <button data-format="post">Post</button>
     <button data-format="story">Story</button>
+    <button data-format="mood">Mood board</button>
     <button data-format="video">Time-lapse</button>
   </div>
   <img class="export-preview" id="export-img" alt="Preview of the exported set">
@@ -414,6 +415,28 @@
 
 <div class="sheet tall" id="sheet-looks" hidden>
   <div class="sheet-head"><h2>Quick looks</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <section class="remix" id="remix" hidden>
+    <h3 class="looks-h">From your inspo</h3>
+    <p class="hint" id="remix-hint">Claude looks at this set's reference photos and sketches an idea for you to take inspiration from. Your nails aren't changed.</p>
+    <div class="remix-photos" id="remix-photos"></div>
+    <div class="remix-row">
+      <button class="pill-btn big primary" id="btn-remix">Get an idea</button>
+      <button class="pill-btn big" id="btn-remix-add">Add photos</button>
+    </div>
+    <input type="file" id="remix-files" accept="image/*" multiple hidden>
+    <div class="remix-out" id="remix-out" hidden>
+      <canvas id="remix-preview" width="640" height="300" hidden></canvas>
+      <strong id="remix-name"></strong>
+      <p id="remix-idea"></p>
+      <div class="remix-swatches" id="remix-swatches"></div>
+      <ol id="remix-nails"></ol>
+      <div class="remix-row">
+        <button class="pill-btn primary" id="btn-remix-save" hidden>Save to my inspo</button>
+        <button class="pill-btn" id="btn-remix-again">Another idea</button>
+        <button class="pill-btn" id="btn-remix-stop" hidden>Stop</button>
+      </div>
+    </div>
+  </section>
   <p class="hint">Tap a look to paint it on. Everything stays editable, and Undo takes it back.</p>
   <div class="seg" id="looks-scope"><button data-scope="nail" class="on">This nail</button><button data-scope="set">Whole set</button></div>
   <h3 class="looks-h">Colours</h3>

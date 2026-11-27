@@ -1,7 +1,7 @@
 // Quick looks: one tap paints a complete design (base, glow, 3D chrome, gems) onto a nail,
 // or builds a balanced full set. Everything lands in normal layers and items, so it stays editable.
 import { NW, NH, RES, CX, HALF, BASE_Y, widthOf, nailPath, nailTop } from './nails.js';
-import { chromeLines, renderGlow } from './effects.js';
+import { chromeLines, renderGlow, effectTexture, EFFECTS, CAT_STYLES } from './effects.js';
 import { makeArt } from './art.js';
 import { PaintLayer } from './editor.js';
 
@@ -109,7 +109,7 @@ const DESIGNS = {
 };
 
 /** Paints one look onto a nail. flip mirrors it (for the other hand). */
-export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, flip = false } = {}) {
+export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, flip = false, texture = null, finish = null, gems = [] } = {}) {
   const wf = widthOf(finger);
   const path = nailPath(shape, length, wf);
   const top = nailTop(length);
@@ -218,6 +218,19 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
     case 'glow': fill(pal.light); glow('aura', pal.aura, { v: 0.5 }); break;
     default: break;
   }
+  // a texture over the base (chrome, glazed, holo, glitter, shimmer, cat eye, jelly), under any 3D chrome
+  if (texture && EFFECTS.some((e) => e.id === texture.effect)) {
+    const tex = effectTexture(texture.effect, texture.colour || pal.metal, { style: texture.style || 'classic', top });
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = texture.effect === 'jelly' || texture.effect === 'glazed' ? 0.85 : 1;
+    g.drawImage(tex, 0, 0);
+    g.restore();
+    base.record({ op: 'effect', effect: texture.effect, style: texture.effect === 'cateye' ? (texture.style || 'classic') : null, colour: texture.colour || pal.metal, whole: true });
+  }
+  if (finish === 'matte' || finish === 'glossy') nail.finish = finish;
+  const SIZE = { small: 8, medium: 13, large: 20 };
+  for (const x of gems || []) gem(x.art, x.u, x.v, SIZE[x.size] || 12, x.colour || pal.metal, x.rot || 0);
   base.changed();
   nail._content = undefined;
 }
@@ -234,4 +247,49 @@ export function planSet(heroId, seed = Date.now()) {
   const c2 = r() < 0.5 ? c1 : calm[Math.floor(r() * calm.length)];
   // thumb and ring carry the main look, middle the second, index and pinky stay calm
   return [a, c1, b, a, c2];
+}
+
+
+// ---------------------------------------------------------------- inspo remix (asks Claude about the photos)
+const GEM_IDS = ['stud', 'pearl', 'rhinestone', 'sparkle4', 'starburst', 'charmheart', 'charmstar', 'charmbow'];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export function remixPrompt({ shape, length, avoid = [] }) {
+  const looks = LOOKS.map((l) => `"${l.id}" (${l.label}${l.hero ? ', statement' : ', calm'})`).join(', ');
+  return `You are helping a nail technician plan a press-on nail set. The attached images are her inspiration photos for this set. She works by taking colours and textures from her inspo and remixing them, so design a NEW set inspired by them. Use your own taste as a designer: pick out the colours, finishes, textures and motifs you think would look best together, leave out anything that would clash or overload the set, mix elements across the photos, and do not copy any one photo exactly. This is a suggestion she will take inspiration from while she designs the real set herself, so make confident, interesting choices she might not have thought of.
+
+The app can only build designs from these parts:
+- Palette (6 hex colours): base (main colour), light (a pale version or milky/sheer colour), dark (deep accent used for shadows and edge glows), aura (glow colour), metal (colour of chrome lines, studs and sparkles; silver ≈ #c8c8d0, gold ≈ #e3c37a), outline (rim colour).
+- A look per nail, one of: ${looks}.
+- Optional texture per nail over the base, one of: "none", "chrome", "glazed", "holo", "glitter", "shimmer", "cateye", "jelly"; with textureColour (hex) and, for cateye, catStyle: "classic", "vertical", "french", "velvet", "double" or "aura".
+- Finish per nail: "glossy" or "matte".
+- Optional extra gems per nail (0 to 4): art one of "stud", "pearl", "rhinestone", "sparkle4" (4-point chrome sparkle), "starburst", "charmheart", "charmstar", "charmbow"; u from -1 (left edge) to 1 (right edge), v from 0 (tip) to 1 (cuticle); size "small", "medium" or "large"; optional colour hex.
+
+The set is ${shape} shape, ${length} length. Plan five nails, thumb to pinky (the other hand is mirrored). Balance it like a pro: one or two statement nails (usually thumb and ring, or middle), calmer supporting nails, repeat colours and one motif across the hand so it looks like one set.${avoid.length ? `\nMake this version clearly different from these earlier ones: ${avoid.join('; ')}.` : ''}
+
+Reply with only this JSON:
+{"name": "short set name", "idea": "one sentence on what you took from the photos and how the set balances", "palette": {"base": "#hex", "light": "#hex", "dark": "#hex", "aura": "#hex", "metal": "#hex", "outline": "#hex"}, "nails": [{"look": "id", "texture": "none", "textureColour": "#hex", "catStyle": "classic", "finish": "glossy", "gems": [{"art": "stud", "u": 0.9, "v": 0.5, "size": "small"}], "note": "a few words"}, ... 5 nails]}`;
+}
+
+/** Checks and tidies Claude's answer so the app can always build it. */
+export function normaliseRemix(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.nails)) throw new Error('bad remix');
+  const fallback = PALETTES[1];
+  const p = raw.palette || {};
+  const pal = { id: 'remix', label: 'From your inspo' };
+  for (const k of ['base', 'light', 'dark', 'aura', 'metal', 'outline']) pal[k] = HEX.test(String(p[k] || '')) ? String(p[k]).toLowerCase() : fallback[k];
+  const lookIds = LOOKS.map((l) => l.id);
+  const fx = EFFECTS.map((e) => e.id), cats = CAT_STYLES.map((c) => c.id);
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, Number(n) || 0));
+  const nails = [];
+  for (let i = 0; i < 5; i++) {
+    const n = raw.nails[i] || raw.nails[raw.nails.length - 1] || {};
+    const look = lookIds.includes(n.look) ? n.look : (i % 2 ? 'edge' : 'aura');
+    const tex = fx.includes(n.texture) ? { effect: n.texture, colour: HEX.test(String(n.textureColour || '')) ? n.textureColour : null, style: cats.includes(n.catStyle) ? n.catStyle : 'classic' } : null;
+    const gems = (Array.isArray(n.gems) ? n.gems : []).slice(0, 4)
+      .filter((x) => x && GEM_IDS.includes(x.art))
+      .map((x) => ({ art: x.art, u: clamp(x.u, -0.95, 0.95), v: clamp(x.v, 0.08, 0.95), size: ['small', 'medium', 'large'].includes(x.size) ? x.size : 'small', colour: HEX.test(String(x.colour || '')) ? x.colour : null }));
+    nails.push({ look, texture: tex, finish: n.finish === 'matte' ? 'matte' : 'glossy', gems, note: String(n.note || '').slice(0, 80) });
+  }
+  return { name: String(raw.name || 'Inspo remix').slice(0, 60), idea: String(raw.idea || '').slice(0, 240), pal, nails };
 }

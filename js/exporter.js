@@ -245,3 +245,111 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
+
+/**
+ * Mood board post (1080×1350): the ten nails fanned out from the centre like a press-on
+ * display, the set's inspo photos as tiles around them, colour cards and the set name in script.
+ * photos: ImageBitmaps (or images) from the set's reference board; colours: [{hex, name}].
+ */
+export function renderMood(editor, meta, photos = [], colours = []) {
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createRadialGradient(W / 2, H * 0.45, 100, W / 2, H * 0.45, 900);
+  bg.addColorStop(0, '#9c9897');
+  bg.addColorStop(1, '#6f6b6b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // inspo tiles, behind the nails
+  const slots = [
+    { x: 60, y: 70, w: 230, h: 230 }, { x: 760, y: 110, w: 250, h: 330 }, { x: 40, y: 560, w: 190, h: 260 },
+    { x: 860, y: 640, w: 190, h: 220 }, { x: 330, y: 50, w: 170, h: 170 }, { x: 420, y: 1130, w: 230, h: 180 },
+  ];
+  photos.slice(0, slots.length).forEach((img, i) => {
+    const s = slots[i];
+    const k = Math.max(s.w / img.width, s.h / img.height);
+    const sw = s.w / k, sh = s.h / k;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.28)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.restore();
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, s.x, s.y, s.w, s.h);
+  });
+
+  // the nails, fanned in a circle with the tips pointing outwards
+  const order = [];
+  for (const h of ['R', 'L']) for (let f = 0; f < 5; f++) order.push([h, f]);
+  const cx = W / 2, cy = 640;
+  const top = BASE_Y - ({ short: 255, medium: 330, long: 420, xlong: 510 })[editor.length];
+  const s = 300 / (BASE_Y + 30 - top);
+  const r0 = 95;
+  order.forEach(([h, f], i) => {
+    const nail = editor.hands[h][f];
+    const ang = (i / order.length) * Math.PI * 2 + 0.25;
+    const px = 1 / s;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.translate(0, -r0);
+    ctx.scale(s, s);
+    ctx.translate(-120, -(BASE_Y + 25));
+    drawNail(ctx, nail, editor.shape, editor.length, { px, finger: f, skin: 'presson' });
+    ctx.restore();
+  });
+
+  // colour cards (paint-chip style), bottom left, lightest to darkest
+  const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+  const chips = colours.filter((x) => /^#[0-9a-f]{6}$/i.test(x.hex)).slice(0, 4).sort((a, b) => lum(b.hex) - lum(a.hex));
+  chips.forEach((col, i) => {
+    const x = 50 + i * 80, y = 990 + (chips.length - 1 - i) * 20, w = 150, h = 200;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 5;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    ctx.fillStyle = col.hex;
+    ctx.fillRect(x + 8, y + 8, w - 16, h - 62);
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.font = `700 15px ${FONT}`;
+    ctx.fillText(fit(ctx, (col.name || 'COLOUR').toUpperCase(), w - 20), x + 10, y + h - 32);
+    ctx.font = `500 13px ${FONT}`;
+    ctx.fillStyle = SOFT;
+    ctx.fillText(col.hex.toUpperCase(), x + 10, y + h - 14);
+  });
+
+  // the set name in script on a card in the palette's lightest colour, written in its darkest
+  const name = meta.name || '';
+  if (name) {
+    const x = 690, y = 1020, w = 340, h = 250;
+    const light = chips[0] ? chips[0].hex : '#e9e4e2';
+    const dark = chips.length > 1 ? chips[chips.length - 1].hex : INK;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.25)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = lum(light) > 150 ? light : '#efe9e6';
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    ctx.fillStyle = lum(dark) < 150 ? dark : INK;
+    ctx.textAlign = 'center';
+    // shrink to fit, up to two lines
+    const words = name.split(/\s+/);
+    const lines = words.length > 1 && name.length > 10 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [name];
+    let size = 72;
+    const font = (z) => `${z}px "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive`;
+    ctx.font = font(size);
+    while (size > 26 && Math.max(...lines.map((l) => ctx.measureText(l).width)) > w - 40) { size -= 2; ctx.font = font(size); }
+    const lh = size * 1.05;
+    lines.forEach((l, k) => ctx.fillText(l, x + w / 2, y + h / 2 + size * 0.3 + (k - (lines.length - 1) / 2) * lh));
+  }
+  return c;
+}

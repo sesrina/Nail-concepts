@@ -1,8 +1,8 @@
 import { Editor, NailState } from './editor.js';
-import { PALETTES, LOOKS, paintLook, planSet } from './looks.js';
+import { PALETTES, LOOKS, paintLook, planSet, remixPrompt, normaliseRemix } from './looks.js';
 import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
-import { renderExport, renderThumb, renderSocial } from './exporter.js';
+import { renderExport, renderThumb, renderSocial, renderMood } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
@@ -1106,6 +1106,144 @@ function openLooks() {
   openSheet('sheet-looks');
   renderLookPalettes();
   renderLookThumbs();
+  setupRemix();
+}
+
+// ---- inspo remix: Claude reads the set's reference photos and designs a version
+let remixApi = null, remixCtl = null, remixHistory = [], remixLast = null;
+const REMIX_ERR = {
+  rate_limited: 'Claude is busy or you have hit a usage limit. Try again in a little while.',
+  image_rejected: 'One of the photos could not be read. Try removing it or adding a different one.',
+  refused: 'Claude could not design from these photos. Try different ones.',
+  invalid_json: 'That answer came back muddled. Tap Remix again.',
+  session_expired: 'Please sign in to Claude again, then try again.',
+  upstream_error: 'Something went wrong reaching Claude. Tap Remix to try again.',
+};
+async function setupRemix() {
+  if (remixApi === null && window.claude && claude.use) {
+    remixApi = (await claude.use('sample').catch(() => null)) || false;
+    if (remixApi) {
+      const lim = await remixApi.limits().catch(() => null);
+      if (!lim || !lim.images) remixApi = false;
+      else remixApi.maxImages = lim.images.maxCount || 5;
+    }
+  }
+  $('#remix').hidden = !remixApi;
+  if (!remixApi) return;
+  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea);
+  const row = $('#remix-photos');
+  row.innerHTML = '';
+  for (const r of recs.slice(-remixApi.maxImages)) row.append(Object.assign(document.createElement('img'), { src: photoURL(r), alt: '' }));
+  $('#remix-hint').textContent = recs.length
+    ? `Claude looks at this set's ${Math.min(recs.length, remixApi.maxImages)} reference photo${recs.length === 1 ? '' : 's'} and sketches an idea for you to take inspiration from. Your nails aren't changed.`
+    : 'Add your inspo photos and Claude will sketch an idea from them for you to take inspiration from.';
+  $('#btn-remix').disabled = !recs.length;
+}
+$('#btn-remix-add').addEventListener('click', () => $('#remix-files').click());
+$('#remix-files').addEventListener('change', async (e) => {
+  await addFiles(e.target.files);
+  e.target.value = '';
+  setupRemix();
+});
+$('#btn-remix').addEventListener('click', () => runRemix(false));
+$('#btn-remix-again').addEventListener('click', () => runRemix(true));
+$('#btn-remix-stop').addEventListener('click', () => remixCtl && remixCtl.abort());
+// keep an idea: the preview goes onto this set's reference photos to design from
+$('#btn-remix-save').addEventListener('click', async () => {
+  if (!remixLast) return;
+  const cv = $('#remix-preview');
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height + 70;
+  const g = out.getContext('2d');
+  g.fillStyle = '#f7f3f1'; g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(cv, 0, 0);
+  g.fillStyle = '#2b2626'; g.font = '600 22px system-ui, sans-serif'; g.textAlign = 'center';
+  g.fillText(`Idea: ${remixLast.name}`, out.width / 2, cv.height + 42);
+  const blob = await canvasToBlob(out, 'image/png');
+  const rec = await importPhoto(new File([blob], 'remix-idea.png', { type: 'image/png' }));
+  rec.idea = true; // a Claude idea, not inspo: never sent back to Claude as a reference
+  await db.put('photos', rec);
+  meta.board.push(rec.id);
+  cloud.pushPhoto(rec).catch(() => {});
+  markDirty();
+  renderBoard();
+  $('#btn-remix-save').hidden = true;
+  setupRemix();
+  toast('Saved to this set’s reference photos');
+});
+async function runRemix(again) {
+  if (!remixApi) return;
+  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea).slice(-remixApi.maxImages);
+  if (!recs.length) return;
+  if (!again) remixHistory = [];
+  remixCtl = new AbortController();
+  const btns = ['#btn-remix', '#btn-remix-again'];
+  btns.forEach((b) => ($(b).disabled = true));
+  $('#btn-remix-stop').hidden = false;
+  $('#remix-out').hidden = false;
+  $('#remix-name').textContent = 'Looking at your inspo…';
+  $('#remix-preview').hidden = true;
+  $('#remix-swatches').innerHTML = '';
+  $('#btn-remix-save').hidden = true;
+  $('#remix-idea').textContent = 'This can take up to a minute.';
+  $('#remix-nails').innerHTML = '';
+  try {
+    const raw = await remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory }), {
+      images: recs.map((r) => r.blob), signal: remixCtl.signal, cache: again ? false : undefined,
+    });
+    const plan = normaliseRemix(raw);
+    remixHistory.push(`${plan.name} (${plan.nails.map((n) => n.look).join(', ')})`);
+    // an idea to look at, never painted onto her nails: a preview of the five nails
+    const seed = Math.floor(Math.random() * 1e6);
+    const cv = $('#remix-preview');
+    const g = cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
+    const top = 545 - ({ short: 255, medium: 330, long: 420, xlong: 510 })[editor.length];
+    const sc = Math.min((cv.height - 16) / (545 + 30 - top), (cv.width / 5) / (HALF * 2 + 40));
+    plan.nails.forEach((n, finger) => {
+      const nail = new NailState();
+      paintLook(nail, finger, n.look, plan.pal, { shape: editor.shape, length: editor.length, seed: seed + finger, texture: n.texture, finish: n.finish, gems: n.gems });
+      const cx = (cv.width / 5) * (finger + 0.5);
+      g.setTransform(sc, 0, 0, sc, cx - 120 * sc, 8 - top * sc);
+      drawNail(g, nail, editor.shape, editor.length, { finger, skin: PRESSON, px: 1 / sc });
+    });
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    cv.hidden = false;
+    remixLast = plan;
+    $('#remix-name').textContent = plan.name;
+    $('#remix-idea').textContent = plan.idea;
+    const sw = $('#remix-swatches');
+    sw.innerHTML = '';
+    for (const hex of [...new Set(['base', 'light', 'dark', 'aura', 'metal', 'outline'].map((k) => plan.pal[k]))]) {
+      const b = document.createElement('button');
+      b.className = 'remix-sw';
+      b.style.background = hex;
+      b.setAttribute('aria-label', `Paint with ${hex}`);
+      b.addEventListener('click', () => { setColour(hex); toast(`Colour ${hex.toUpperCase()} ready to paint with`); });
+      sw.append(b);
+    }
+    const ol = $('#remix-nails');
+    ol.innerHTML = '';
+    plan.nails.forEach((n, i) => {
+      const look = LOOKS.find((l) => l.id === n.look).label;
+      const extra = [n.texture ? (EFFECTS.find((e) => e.id === n.texture.effect) || {}).label : '', n.finish === 'matte' ? 'matte' : ''].filter(Boolean).join(', ');
+      ol.append(Object.assign(document.createElement('li'), { textContent: `${FINGERS[i]}: ${look}${extra ? ` (${extra})` : ''}${n.note ? ` — ${n.note}` : ''}` }));
+    });
+    $('#btn-remix-save').hidden = false;
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'cancelled') { $('#remix-out').hidden = !remixHistory.length; }
+    else if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'].includes(code)) { remixApi = false; $('#remix').hidden = true; }
+    else {
+      $('#remix-name').textContent = 'No remix this time';
+      $('#remix-idea').textContent = REMIX_ERR[code] || REMIX_ERR.upstream_error;
+    }
+  } finally {
+    btns.forEach((b) => ($(b).disabled = false));
+    $('#btn-remix-stop').hidden = true;
+    remixCtl = null;
+  }
 }
 $('#btn-looks').addEventListener('click', openLooks);
 $('#looks-scope').addEventListener('click', (e) => {
@@ -1323,6 +1461,12 @@ $('#btn-copy-plan').addEventListener('click', async () => {
 // ====================================================================== export
 let exportBlob = null;
 let exportFormat = 'sheet';
+/** The most common distinct colours in the painted nails (for mood board cards when no gels were picked). */
+function nailColours() {
+  const counts = new Map();
+  for (const h of ['R', 'L']) for (const n of editor.hands[h]) for (const l of n.layers) for (const op of l.ops) if (op.colour) counts.set(op.colour, (counts.get(op.colour) || 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([hex]) => hex).filter((hex) => /^#[0-9a-f]{6}$/i.test(hex)).slice(0, 4);
+}
 async function exportImage(format = exportFormat) {
   exportFormat = format;
   if ($('#sheet-export').hidden) closeSheets();
@@ -1335,7 +1479,16 @@ async function exportImage(format = exportFormat) {
     const g = gels.find((x) => x.hex === hex);
     return { hex, name: g ? g.name : '' };
   });
-  const c = format === 'sheet' ? renderExport(editor, meta, colours) : renderSocial(editor, meta, format);
+  let c;
+  if (format === 'sheet') c = renderExport(editor, meta, colours);
+  else if (format === 'mood') {
+    const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
+    const imgs = (await Promise.all(recs.slice(-6).map((r) => createImageBitmap(r.blob).catch(() => null)))).filter(Boolean);
+    // colour cards: the set's colours, most used first; fall back to colours sampled from the nails
+    const painted = nailColours().map((hex) => { const g = gels.find((x) => x.hex.toLowerCase() === hex.toLowerCase()); return { hex, name: g ? g.name : '' }; });
+    const cards = painted.length ? painted : colours;
+    c = renderMood(editor, meta, imgs, cards);
+  } else c = renderSocial(editor, meta, format);
   exportBlob = await canvasToBlob(c, 'image/png');
   const url = URL.createObjectURL(exportBlob);
   const img = $('#export-img');
