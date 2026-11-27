@@ -1,1 +1,31 @@
-# Nail-concepts
+# Nail Concepts
+
+A browser-based design tool for planning nail sets before appointments. It is built mobile-first for touch, and scales up to tablets with a stylus (Apple Pencil pressure and palm rejection supported).
+
+## Features
+
+- **Nail chart**: a full hand (thumb to pinky) or a large single nail for detail work. Left and right hands are both supported.
+- **Shapes and lengths**: almond, coffin, square, squoval, oval and stiletto, in short, medium, long and extra long.
+- **Tools**: brush (pressure-sensitive with a stylus), eraser, fill (stays inside the nail outline), undo and redo.
+- **Shapes**: dots, lines, French tip, half moon, hearts and stars.
+- **Effects**: chrome, glitter and cat eye, applied to the whole nail or painted on. Glossy or matte finish for each nail.
+- **Apply to all nails**: copy one nail to the rest of the hand or all 10 nails, and mirror a hand onto the other.
+- **Reference photos**: each set has its own photos from the camera roll or camera. You can sample colours from them, or crop part of a photo and place it on a nail, then move, scale, rotate, change its opacity and clip it to the nail shape.
+- **Gel library**: name colours after your actual gel shades (brand · shade · code).
+- **Saved sets**: each set has a design name, client, appointment date and notes. Browse, search, duplicate and edit them. Work saves automatically to the device.
+- **Design sheet export**: a client-ready image with both hands, details, the colours used and your notes, ready to share or save.
+
+Pinch to zoom, drag with two fingers to pan, and use the reset button to fit the view again. With a stylus, one finger also pans.
+
+## Running it
+
+It is a static site with no build step. It needs to be served over HTTP(S), not opened as a local file:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+To use it on a phone or iPad, host it on any static host. With GitHub Pages: open the repository **Settings → Pages**, choose "Deploy from a branch", then pick the branch and `/ (root)`. Open the site in Safari and use **Share → Add to Home Screen**, and it runs full-screen and works offline.
+
+Designs are stored on the device in the browser (IndexedDB). They do not sync between devices, so export design sheets you want to keep elsewhere.

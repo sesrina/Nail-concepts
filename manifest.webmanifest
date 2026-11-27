@@ -1,0 +1,16 @@
+{
+  "name": "Nail Concepts",
+  "short_name": "Nail Concepts",
+  "description": "Sketch and plan nail sets before appointments.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f3f0",
+  "theme_color": "#f6f3f0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

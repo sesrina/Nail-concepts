@@ -1,0 +1,788 @@
+import { Editor } from './editor.js';
+import { SHAPES, LENGTHS, FINGERS, nailPath, NW, NH, HALF } from './nails.js';
+import { db, uid, requestPersistence } from './store.js';
+import { renderExport, renderThumb } from './exporter.js';
+import { importPhoto, photoURL, PhotoViewer } from './photos.js';
+import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const editor = new Editor($('#canvas'));
+window.nailEditor = editor; // handy for debugging
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), notes: '', board: [], colours: [], created: Date.now() });
+
+let meta = newMeta();
+let gels = [];
+let prevTool = 'brush';
+
+// ====================================================================== UI sync
+function syncUI() {
+  const t = editor.tool;
+  $$('#toolbar [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+  $$('#options [data-for]').forEach((el) => {
+    el.hidden = !el.dataset.for.split(' ').includes(t);
+  });
+  if (t === 'photo') {
+    $('#photo-none').hidden = !!editor.selected;
+    $('#photo-edit').hidden = !editor.selected;
+  }
+  if (t === 'shape') {
+    const k = editor.shapeKind;
+    $('#row-size').hidden = k === 'french' || k === 'halfmoon';
+    $('#shape-hint').textContent = {
+      dot: 'Tap to place a dot; drag to position it before releasing.',
+      line: 'Drag to draw a straight line.',
+      french: 'Tap or drag on the nail to set the smile line.',
+      halfmoon: 'Tap or drag on the nail to set the moon height.',
+      heart: 'Tap to stamp, or drag outwards to set the size.',
+      star: 'Tap to stamp, or drag outwards to set the size.',
+    }[k];
+  }
+  $$('#row-shapes [data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === editor.shapeKind));
+  $$('#row-effects [data-effect]').forEach((b) => b.classList.toggle('on', b.dataset.effect === editor.effect));
+  $$('#seg-finish [data-finish]').forEach((b) => b.classList.toggle('on', b.dataset.finish === editor.currentNail.finish));
+  $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === editor.mode));
+  $$('#seg-hand [data-hand]').forEach((b) => b.classList.toggle('on', b.dataset.hand === editor.hand));
+  const shape = SHAPES.find((s) => s.id === editor.shape);
+  const len = LENGTHS.find((l) => l.id === editor.length);
+  $('#shape-label').textContent = `${shape.label} · ${len.label}`;
+  $('#finger-pill').textContent = `${editor.hand === 'R' ? 'Right' : 'Left'} ${FINGERS[editor.finger].toLowerCase()}`;
+  $('#nail-nav').hidden = editor.mode !== 'single';
+  $('#finger-pill').hidden = editor.mode !== 'single';
+  $('#size').value = editor.size;
+  $('#size-out').textContent = Math.round(editor.size);
+  const dot = $('#size-dot');
+  dot.style.setProperty('--d', Math.max(3, Math.min(40, editor.size * 0.9)) + 'px');
+  dot.style.setProperty('--c', t === 'eraser' ? '#d9c3ca' : editor.colour);
+  $('#colour-swatch').style.setProperty('--c', editor.colour);
+  $('#strength').value = editor.strength;
+  syncItemSliders();
+}
+
+function syncHistory() {
+  $('#btn-undo').disabled = !editor.canUndo;
+  $('#btn-redo').disabled = !editor.canRedo;
+}
+
+function syncMeta() {
+  $('#set-name').textContent = meta.name || 'Untitled set';
+  const sub = [meta.client, meta.date ? formatDate(meta.date) : ''].filter(Boolean).join(' · ');
+  $('#set-sub').textContent = sub || 'Add client & appointment';
+}
+
+function formatDate(d) {
+  try {
+    return new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch (_) { return d; }
+}
+
+editor.addEventListener('state', syncUI);
+editor.addEventListener('itemselect', () => {
+  if (editor.tool === 'photo') {
+    $('#photo-none').hidden = !!editor.selected;
+    $('#photo-edit').hidden = !editor.selected;
+  }
+  syncItemSliders();
+});
+editor.addEventListener('history', syncHistory);
+editor.addEventListener('change', () => markDirty());
+editor.addEventListener('used', (e) => {
+  const hex = e.detail;
+  if (meta.colours.includes(hex)) return;
+  meta.colours.push(hex);
+  if (meta.colours.length > 24) meta.colours.shift();
+  markDirty();
+});
+
+// ====================================================================== tools
+$('#toolbar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tool]');
+  if (!b) return;
+  editor.setTool(b.dataset.tool);
+  savePrefs();
+});
+
+$('#size').addEventListener('input', (e) => {
+  editor.size = +e.target.value;
+  syncUI();
+  savePrefs();
+});
+$('#strength').addEventListener('input', (e) => { editor.strength = +e.target.value; savePrefs(); });
+
+$('#row-shapes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-shape]');
+  if (!b) return;
+  editor.shapeKind = b.dataset.shape;
+  syncUI();
+  savePrefs();
+});
+$('#row-effects').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-effect]');
+  if (!b) return;
+  editor.effect = b.dataset.effect;
+  syncUI();
+  savePrefs();
+});
+$('#seg-finish').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-finish]');
+  if (b) editor.setFinish(b.dataset.finish);
+});
+$('#btn-finish-all').addEventListener('click', () => {
+  editor.setFinish(editor.currentNail.finish, true);
+  toast(`Finish set to ${editor.currentNail.finish} on all nails`);
+});
+
+$('#seg-mode').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (b) editor.setMode(b.dataset.mode);
+});
+$('#seg-hand').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-hand]');
+  if (b) editor.setHand(b.dataset.hand);
+});
+$('#nail-nav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-step]');
+  if (b) editor.selectFinger((editor.finger + +b.dataset.step + 5) % 5);
+});
+$('#btn-fit').addEventListener('click', () => editor.fit());
+$('#btn-undo').addEventListener('click', () => editor.undo());
+$('#btn-redo').addEventListener('click', () => editor.redo());
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    e.shiftKey ? editor.redo() : editor.undo();
+  } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    editor.redo();
+  }
+});
+
+// dropper on the canvas
+const bubble = $('#dropper-bubble');
+editor.addEventListener('dropper', (e) => {
+  const d = e.detail;
+  if (!d || !d.colour) { bubble.hidden = true; return; }
+  bubble.hidden = false;
+  bubble.style.background = d.colour;
+  bubble.style.transform = `translate(${d.x + 18}px, ${d.y - 90}px)`;
+});
+editor.addEventListener('picked', (e) => {
+  bubble.hidden = true;
+  setColour(e.detail);
+  editor.setTool(prevTool === 'dropper' ? 'brush' : prevTool);
+  toast('Colour sampled', 'Add to library', () => { openSheet('sheet-colour'); showGelForm(); });
+});
+$('#btn-dropper-cancel').addEventListener('click', () => editor.setTool(prevTool === 'dropper' ? 'brush' : prevTool));
+
+// photo item controls
+function baseScale(it) { return (HALF * 2) / it.w; }
+function syncItemSliders() {
+  const sel = editor.selected;
+  if (!sel) return;
+  const it = sel.item;
+  $('#item-scale').value = Math.log2(it.scale / baseScale(it));
+  let deg = ((it.rot * 180) / Math.PI) % 360;
+  if (deg > 180) deg -= 360;
+  if (deg < -180) deg += 360;
+  $('#item-rot').value = deg;
+  $('#item-opacity').value = it.opacity;
+  $('#item-clip').classList.toggle('on', it.clip);
+}
+$('#item-scale').addEventListener('input', (e) => {
+  const it = editor.selected && editor.selected.item;
+  if (it) editor.setItemProp('scale', baseScale(it) * 2 ** +e.target.value);
+});
+$('#item-rot').addEventListener('input', (e) => editor.setItemProp('rot', (+e.target.value * Math.PI) / 180));
+$('#item-opacity').addEventListener('input', (e) => editor.setItemProp('opacity', +e.target.value));
+for (const id of ['#item-scale', '#item-rot', '#item-opacity']) $(id).addEventListener('change', () => editor.commitItemProp());
+$('#item-clip').addEventListener('click', () => editor.toggleItemClip());
+$('#item-flip').addEventListener('click', () => editor.flipItem());
+$('#item-flatten').addEventListener('click', () => { editor.flattenItem(); toast('Photo merged into the nail layer'); });
+$('#item-delete').addEventListener('click', () => editor.deleteItem());
+$('#item-done').addEventListener('click', () => editor.deselect());
+
+// ====================================================================== sheets
+function openSheet(id) {
+  $$('.sheet').forEach((s) => (s.hidden = s.id !== id));
+  $('#backdrop').hidden = false;
+  const s = $('#' + id);
+  s.scrollTop = 0;
+  if (id === 'sheet-colour') syncPicker();
+  if (id === 'sheet-shape') syncShapeSheet();
+  if (id === 'sheet-details') syncDetails();
+  if (id === 'sheet-board') renderBoard();
+}
+function closeSheets() {
+  $$('.sheet').forEach((s) => (s.hidden = true));
+  $('#backdrop').hidden = true;
+  $('#gel-form').hidden = true;
+}
+$('#backdrop').addEventListener('click', closeSheets);
+$$('[data-close]').forEach((b) => b.addEventListener('click', closeSheets));
+
+$('#btn-colour').addEventListener('click', () => openSheet('sheet-colour'));
+$('#btn-shape').addEventListener('click', () => openSheet('sheet-shape'));
+$('#btn-details').addEventListener('click', () => openSheet('sheet-details'));
+$('#btn-more').addEventListener('click', () => openSheet('sheet-more'));
+$('#btn-open-board').addEventListener('click', () => openSheet('sheet-board'));
+
+$('#sheet-more').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  switch (act) {
+    case 'copy': openSheet('sheet-copy'); break;
+    case 'mirror':
+      closeSheets();
+      editor.mirrorToOtherHand();
+      toast(`Mirrored to ${editor.hand === 'R' ? 'left' : 'right'} hand`, 'View', () => editor.setHand(editor.hand === 'R' ? 'L' : 'R'));
+      break;
+    case 'board': openSheet('sheet-board'); break;
+    case 'export': exportImage(); break;
+    case 'details': openSheet('sheet-details'); break;
+    case 'duplicate': closeSheets(); await duplicateSet(meta.id); break;
+    case 'new': closeSheets(); await newSet(); break;
+    case 'clear': closeSheets(); editor.clearNail(); toast('Nail cleared', 'Undo', () => editor.undo()); break;
+  }
+});
+$('#sheet-copy').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  closeSheets();
+  editor.copyToAll(b.dataset.copy === 'both');
+  toast(b.dataset.copy === 'both' ? 'Applied to all 10 nails' : 'Applied to all nails on this hand', 'Undo', () => editor.undo());
+});
+
+// shape sheet
+function buildShapeSheet() {
+  const grid = $('#shape-grid');
+  for (const s of SHAPES) {
+    const b = document.createElement('button');
+    b.dataset.shape = s.id;
+    const c = document.createElement('canvas');
+    c.width = 108;
+    c.height = 184;
+    b.append(c, Object.assign(document.createElement('span'), { textContent: s.label }));
+    grid.append(b);
+  }
+  grid.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-shape]');
+    if (!b) return;
+    editor.setShape(b.dataset.shape);
+    syncShapeSheet();
+  });
+  const seg = $('#seg-length');
+  for (const l of LENGTHS) {
+    const b = document.createElement('button');
+    b.dataset.length = l.id;
+    b.textContent = l.label;
+    seg.append(b);
+  }
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-length]');
+    if (!b) return;
+    editor.setLength(b.dataset.length);
+    syncShapeSheet();
+  });
+}
+function syncShapeSheet() {
+  $$('#shape-grid [data-shape]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.shape === editor.shape);
+    const c = b.querySelector('canvas');
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    const s = Math.min(c.width / NW, c.height / NH) * 0.98;
+    g.setTransform(s, 0, 0, s, (c.width - NW * s) / 2, (c.height - NH * s) / 2);
+    const p = nailPath(b.dataset.shape, editor.length);
+    g.fillStyle = b.dataset.shape === editor.shape ? '#8f4357' : '#d9cfcb';
+    g.fill(p);
+  });
+  $$('#seg-length [data-length]').forEach((b) => b.classList.toggle('on', b.dataset.length === editor.length));
+}
+
+// details sheet
+function syncDetails() {
+  $('#f-name').value = meta.name;
+  $('#f-client').value = meta.client;
+  $('#f-date').value = meta.date || '';
+  $('#f-notes').value = meta.notes;
+}
+for (const [id, key] of [['#f-name', 'name'], ['#f-client', 'client'], ['#f-date', 'date'], ['#f-notes', 'notes']]) {
+  $(id).addEventListener('input', (e) => {
+    meta[key] = e.target.value;
+    syncMeta();
+    markDirty();
+  });
+}
+
+// ====================================================================== colour picker
+let hsv = { h: 340, s: 0.4, v: 0.95 };
+const svEl = $('#sv'), svCanvas = $('#sv canvas'), hueEl = $('#hue');
+
+function setColour(hex, fromPicker = false) {
+  editor.colour = normaliseHex(hex);
+  if (!fromPicker) hsv = rgbToHsv(hexToRgb(editor.colour));
+  syncUI();
+  syncPicker();
+  savePrefs();
+}
+
+function drawSV() {
+  const r = svCanvas.getBoundingClientRect();
+  if (!r.width) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  svCanvas.width = r.width * dpr;
+  svCanvas.height = r.height * dpr;
+  const g = svCanvas.getContext('2d');
+  const W = svCanvas.width, H = svCanvas.height;
+  g.fillStyle = rgbToHex(hsvToRgb({ h: hsv.h, s: 1, v: 1 }));
+  g.fillRect(0, 0, W, H);
+  const wg = g.createLinearGradient(0, 0, W, 0);
+  wg.addColorStop(0, '#fff');
+  wg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = wg;
+  g.fillRect(0, 0, W, H);
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, 'rgba(0,0,0,0)');
+  bg.addColorStop(1, '#000');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+}
+
+function syncPicker() {
+  if ($('#sheet-colour').hidden) return;
+  drawSV();
+  const k = $('#sv-knob');
+  k.style.left = hsv.s * 100 + '%';
+  k.style.top = (1 - hsv.v) * 100 + '%';
+  k.style.setProperty('--c', editor.colour);
+  const hk = $('#hue-knob');
+  hk.style.left = (hsv.h / 360) * 100 + '%';
+  hk.style.setProperty('--c', rgbToHex(hsvToRgb({ h: hsv.h, s: 1, v: 1 })));
+  $('#picker-preview').style.setProperty('--c', editor.colour);
+  $('#gel-form-swatch').style.setProperty('--c', editor.colour);
+  if (document.activeElement !== $('#hex')) $('#hex').value = editor.colour.toUpperCase();
+  $$('#starter button').forEach((b) => b.classList.toggle('on', b.dataset.hex === editor.colour));
+}
+
+function dragOn(el, fn) {
+  el.addEventListener('pointerdown', (e) => {
+    el.setPointerCapture(e.pointerId);
+    fn(e);
+    const move = (ev) => fn(ev);
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
+}
+dragOn(svEl, (e) => {
+  const r = svEl.getBoundingClientRect();
+  hsv.s = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  hsv.v = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+  setColour(rgbToHex(hsvToRgb(hsv)), true);
+});
+dragOn(hueEl, (e) => {
+  const r = hueEl.getBoundingClientRect();
+  hsv.h = Math.max(0, Math.min(359.9, ((e.clientX - r.left) / r.width) * 360));
+  setColour(rgbToHex(hsvToRgb(hsv)), true);
+});
+$('#hex').addEventListener('input', (e) => {
+  const v = e.target.value.trim();
+  if (isHex(v) && v.replace('#', '').length === 6) setColour(v.startsWith('#') ? v : '#' + v);
+});
+$('#hex').addEventListener('blur', () => ($('#hex').value = editor.colour.toUpperCase()));
+
+function buildStarter() {
+  const wrap = $('#starter');
+  for (const hex of STARTER_SWATCHES) {
+    const b = document.createElement('button');
+    b.dataset.hex = hex;
+    b.style.setProperty('--c', hex);
+    b.setAttribute('aria-label', hex);
+    wrap.append(b);
+  }
+  wrap.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hex]');
+    if (b) setColour(b.dataset.hex);
+  });
+}
+
+$('#btn-pick-canvas').addEventListener('click', () => {
+  closeSheets();
+  prevTool = editor.tool;
+  editor.setTool('dropper');
+});
+
+// gels palette
+let editingGel = null;
+function showGelForm(gel = null) {
+  editingGel = gel;
+  $('#gel-form').hidden = false;
+  $('#gel-name').value = gel ? gel.name : '';
+  if (gel) setColour(gel.hex);
+  $('#gel-form button[type=submit]').textContent = gel ? 'Update' : 'Save';
+  setTimeout(() => $('#gel-name').focus(), 50);
+}
+$('#btn-save-gel').addEventListener('click', () => showGelForm());
+$('#gel-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#gel-name').value.trim() || editor.colour.toUpperCase();
+  if (editingGel) {
+    editingGel.name = name;
+    editingGel.hex = editor.colour;
+  } else {
+    gels.unshift({ id: uid(), name, hex: editor.colour });
+  }
+  editingGel = null;
+  $('#gel-form').hidden = true;
+  $('#gel-name').blur();
+  await db.put('kv', gels, 'gels');
+  renderGels();
+});
+function renderGels() {
+  const ul = $('#gels');
+  ul.innerHTML = '';
+  $('#gels-empty').hidden = gels.length > 0;
+  for (const g of gels) {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <button class="use"><span class="swatch"></span><span><span class="n"></span><small></small></span></button>
+      <button class="icon-btn edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></button>
+      <button class="icon-btn del" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>`;
+    li.querySelector('.swatch').style.setProperty('--c', g.hex);
+    li.querySelector('.n').textContent = g.name;
+    li.querySelector('small').textContent = g.hex.toUpperCase();
+    li.querySelector('.use').addEventListener('click', () => { setColour(g.hex); closeSheets(); toast(g.name); });
+    li.querySelector('.edit').addEventListener('click', () => showGelForm(g));
+    li.querySelector('.del').addEventListener('click', async () => {
+      if (!confirm(`Remove "${g.name}" from your gel library?`)) return;
+      gels = gels.filter((x) => x !== g);
+      await db.put('kv', gels, 'gels');
+      renderGels();
+    });
+    ul.append(li);
+  }
+}
+
+// ====================================================================== inspo board + viewer
+const viewer = new PhotoViewer($('#viewer'));
+let viewerRec = null;
+
+async function renderBoard() {
+  const grid = $('#board-grid');
+  grid.innerHTML = '';
+  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
+  $('#board-empty').hidden = recs.length > 0;
+  for (const rec of recs) {
+    const b = document.createElement('button');
+    const img = document.createElement('img');
+    img.src = photoURL(rec);
+    img.alt = 'Inspo photo';
+    b.append(img);
+    b.addEventListener('click', () => openViewer(rec));
+    grid.append(b);
+  }
+}
+
+async function addFiles(files) {
+  if (!files || !files.length) return;
+  toast('Adding photos…');
+  let added = 0;
+  for (const f of files) {
+    try {
+      const rec = await importPhoto(f);
+      meta.board.push(rec.id);
+      added++;
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+  markDirty();
+  renderBoard();
+  toast(added ? `${added} photo${added > 1 ? 's' : ''} added` : 'That photo could not be read');
+}
+$('#file-library').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+$('#file-camera').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+
+async function openViewer(rec) {
+  viewerRec = rec;
+  $('#v-picked').hidden = true;
+  await viewer.open(rec, {
+    onPick: (hex) => {
+      setColour(hex);
+      $('#v-picked').hidden = false;
+      $('#v-picked-swatch').style.setProperty('--c', hex);
+      $('#v-picked-hex').textContent = hex.toUpperCase();
+    },
+  });
+}
+$('#v-close').addEventListener('click', () => viewer.close());
+$$('#viewer [data-vmode]').forEach((b) => b.addEventListener('click', () => viewer.setMode(b.dataset.vmode)));
+$('#v-save-gel').addEventListener('click', () => {
+  viewer.close();
+  openSheet('sheet-colour');
+  showGelForm();
+});
+$('#v-place').addEventListener('click', async () => {
+  const { blob, img } = await viewer.cropBlob();
+  viewer.close();
+  closeSheets();
+  editor.addPhotoItem(blob, img);
+  toast(`Placed on ${FINGERS[editor.finger].toLowerCase()} — drag to move, corner handle to scale/rotate`);
+});
+$('#v-delete').addEventListener('click', () => {
+  if (!viewerRec || !confirm('Remove this photo from the set’s references?')) return;
+  meta.board = meta.board.filter((id) => id !== viewerRec.id);
+  viewer.close();
+  markDirty();
+  renderBoard();
+});
+
+// ====================================================================== export
+let exportBlob = null;
+async function exportImage() {
+  closeSheets();
+  toast('Preparing design sheet…');
+  const colours = meta.colours.map((hex) => {
+    const g = gels.find((x) => x.hex === hex);
+    return { hex, name: g ? g.name : '' };
+  });
+  const c = renderExport(editor, meta, colours);
+  exportBlob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const url = URL.createObjectURL(exportBlob);
+  const img = $('#export-img');
+  if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.src = url;
+  const a = $('#btn-download');
+  a.href = url;
+  a.download = fileName();
+  const canShare = navigator.canShare && navigator.canShare({ files: [new File([exportBlob], fileName(), { type: 'image/png' })] });
+  $('#btn-share').hidden = !canShare;
+  hideToast();
+  openSheet('sheet-export');
+}
+function fileName() {
+  const base = [meta.name || 'nail-set', meta.client].filter(Boolean).join('-');
+  return base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
+}
+$('#btn-share').addEventListener('click', async () => {
+  if (!exportBlob) return;
+  try {
+    await navigator.share({ files: [new File([exportBlob], fileName(), { type: 'image/png' })], title: meta.name || 'Nail set' });
+  } catch (_) { /* cancelled */ }
+});
+
+// ====================================================================== saving
+let saveTimer = 0;
+let saveChain = Promise.resolve();
+let dirty = false;
+const status = $('#save-status');
+
+function markDirty() {
+  dirty = true;
+  status.textContent = 'Saving…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => flush(), 900);
+}
+
+function flush() {
+  clearTimeout(saveTimer);
+  if (!dirty) return saveChain;
+  dirty = false;
+  const snapshotMeta = { ...meta, board: [...meta.board], colours: [...meta.colours] };
+  saveChain = saveChain.then(async () => {
+    try {
+      const design = await editor.serialise();
+      const thumb = await new Promise((r) => renderThumb(editor).toBlob(r, 'image/jpeg', 0.85));
+      await db.put('sets', { ...snapshotMeta, design, thumb, updated: Date.now() });
+      await db.put('kv', snapshotMeta.id, 'currentSet');
+      status.textContent = 'Saved';
+    } catch (err) {
+      console.error(err);
+      status.textContent = 'Not saved — storage full?';
+    }
+  });
+  return saveChain;
+}
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+window.addEventListener('pagehide', () => flush());
+
+let prefsTimer = 0;
+function savePrefs() {
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => {
+    db.put('kv', {
+      colour: editor.colour, size: editor.size, tool: editor.tool === 'dropper' ? 'brush' : editor.tool,
+      shapeKind: editor.shapeKind, effect: editor.effect, strength: editor.strength,
+    }, 'prefs');
+  }, 400);
+}
+
+async function openSet(rec) {
+  await flush();
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], created: rec.created || Date.now() };
+  await editor.load(rec.design);
+  dirty = false;
+  status.textContent = '';
+  syncMeta();
+  syncUI();
+  await db.put('kv', meta.id, 'currentSet');
+}
+
+async function newSet() {
+  await flush();
+  meta = newMeta();
+  const keepShape = { shape: editor.shape, length: editor.length };
+  await editor.load(keepShape);
+  editor.setMode('hand');
+  dirty = false;
+  status.textContent = '';
+  syncMeta();
+  syncUI();
+  openSheet('sheet-details');
+}
+
+async function duplicateSet(id) {
+  await flush();
+  const rec = await db.get('sets', id);
+  if (!rec) { toast('Make a change first, then duplicate'); return; }
+  const copy = { ...rec, id: uid(), name: (rec.name || 'Untitled set') + ' (copy)', created: Date.now(), updated: Date.now(), board: [...(rec.board || [])] };
+  await db.put('sets', copy);
+  await openSet(copy);
+  toast('Duplicated. Now editing the copy.');
+}
+
+async function deleteSet(id) {
+  const all = await db.all('sets');
+  const rec = all.find((r) => r.id === id);
+  if (!rec) return;
+  await db.del('sets', id);
+  // remove inspo photos no other set uses
+  const stillUsed = new Set(all.filter((r) => r.id !== id).flatMap((r) => r.board || []));
+  for (const pid of rec.board || []) if (!stillUsed.has(pid)) await db.del('photos', pid);
+  if (id === meta.id) {
+    dirty = false;
+    meta = newMeta();
+    await editor.load({ shape: editor.shape, length: editor.length });
+    syncMeta();
+  }
+}
+
+// ====================================================================== gallery
+const thumbURLs = [];
+async function renderGallery() {
+  await flush();
+  thumbURLs.splice(0).forEach((u) => URL.revokeObjectURL(u));
+  const q = $('#g-search').value.trim().toLowerCase();
+  const all = (await db.all('sets')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  $('#g-count').textContent = `${all.length} saved set${all.length === 1 ? '' : 's'}`;
+  const list = q ? all.filter((r) => [r.name, r.client, r.notes].join(' ').toLowerCase().includes(q)) : all;
+  const grid = $('#g-grid');
+  grid.innerHTML = '';
+  $('#g-empty').hidden = list.length > 0;
+  $('#g-empty').textContent = all.length ? 'No sets match your search.' : 'No saved sets yet. Designs are saved here automatically as you work.';
+  for (const rec of list) {
+    const card = document.createElement('div');
+    card.className = 'card' + (rec.id === meta.id ? ' current' : '');
+    const url = rec.thumb ? URL.createObjectURL(rec.thumb) : '';
+    if (url) thumbURLs.push(url);
+    card.innerHTML = `
+      <button class="thumb"><img alt=""></button>
+      <div class="meta"><b></b><span class="c"></span></div>
+      <div class="card-actions">
+        <button class="icon-btn open" aria-label="Edit"><svg><use href="#i-edit"/></svg></button>
+        <button class="icon-btn dup" aria-label="Duplicate"><svg><use href="#i-dup"/></svg></button>
+        <button class="icon-btn del" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
+      </div>`;
+    if (url) card.querySelector('img').src = url;
+    card.querySelector('b').textContent = rec.name || 'Untitled set';
+    card.querySelector('.c').textContent = [rec.client, rec.date ? formatDate(rec.date) : ''].filter(Boolean).join(' · ') || ' ';
+    const open = async () => { await openSet(rec); closeGallery(); };
+    card.querySelector('.thumb').addEventListener('click', open);
+    card.querySelector('.open').addEventListener('click', open);
+    card.querySelector('.dup').addEventListener('click', async () => { await duplicateSet(rec.id); closeGallery(); });
+    card.querySelector('.del').addEventListener('click', async () => {
+      if (!confirm(`Delete "${rec.name || 'Untitled set'}"? This can't be undone.`)) return;
+      await deleteSet(rec.id);
+      renderGallery();
+    });
+    grid.append(card);
+  }
+}
+function openGallery() {
+  $('#gallery').hidden = false;
+  renderGallery();
+}
+function closeGallery() {
+  $('#gallery').hidden = true;
+}
+$('#btn-gallery').addEventListener('click', openGallery);
+$('#g-close').addEventListener('click', closeGallery);
+$('#g-new').addEventListener('click', async () => { closeGallery(); await newSet(); });
+$('#g-search').addEventListener('input', () => renderGallery());
+
+// ====================================================================== toast
+let toastTimer = 0;
+function toast(msg, actionLabel, action, ms = 3200) {
+  const t = $('#toast');
+  t.innerHTML = '';
+  t.append(Object.assign(document.createElement('span'), { textContent: msg }));
+  if (actionLabel) {
+    const b = document.createElement('button');
+    b.textContent = actionLabel;
+    b.addEventListener('click', () => { hideToast(); action(); });
+    t.append(b);
+  }
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, actionLabel ? ms + 1500 : ms);
+}
+function hideToast() { $('#toast').hidden = true; }
+
+// ====================================================================== start
+async function start() {
+  buildShapeSheet();
+  buildStarter();
+  requestPersistence();
+  try {
+    const [prefs, savedGels, currentId] = await Promise.all([db.get('kv', 'prefs'), db.get('kv', 'gels'), db.get('kv', 'currentSet')]);
+    if (prefs) {
+      Object.assign(editor, {
+        colour: prefs.colour || editor.colour, size: prefs.size || editor.size, shapeKind: prefs.shapeKind || editor.shapeKind,
+        effect: prefs.effect || editor.effect, strength: prefs.strength || editor.strength,
+      });
+      editor.tool = prefs.tool || 'brush';
+    }
+    gels = savedGels || [];
+    const rec = currentId ? await db.get('sets', currentId) : null;
+    if (rec) await openSet(rec);
+  } catch (err) {
+    console.error(err);
+    toast("Saving isn't available in this browser mode");
+  }
+  hsv = rgbToHsv(hexToRgb(editor.colour));
+  renderGels();
+  syncMeta();
+  syncUI();
+  syncHistory();
+}
+start();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
