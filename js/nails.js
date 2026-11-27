@@ -229,18 +229,18 @@ const fingerCache = new Map();
 export function fingerPath(wf = 1) {
   if (fingerCache.has(wf)) return fingerCache.get(wf);
   const p = new Path2D();
-  const w = HALF * wf + 7;
+  const w = HALF * wf + 5;
   const fx = w + 13;
   const y1 = STRESS_Y + 8;
   const end = BASE_Y + 120;
-  const wi = HALF * wf - 3, yi = STRESS_Y + 26;
+  const wi = HALF * wf - 3, yi = STRESS_Y + 62;
   p.moveTo(CX - wi, yi);
-  p.quadraticCurveTo(CX - w + 1, yi + 14, CX - w, y1 + 76);
-  p.bezierCurveTo(CX - w - 1, y1 + 96, CX - fx, y1 + 110, CX - fx, y1 + 190);
+  p.quadraticCurveTo(CX - w + 1, yi + 14, CX - w, y1 + 100);
+  p.bezierCurveTo(CX - w - 1, y1 + 120, CX - fx, y1 + 110, CX - fx, y1 + 190);
   p.lineTo(CX - fx, end);
   p.moveTo(CX + wi, yi);
-  p.quadraticCurveTo(CX + w - 1, yi + 14, CX + w, y1 + 76);
-  p.bezierCurveTo(CX + w + 1, y1 + 96, CX + fx, y1 + 110, CX + fx, y1 + 190);
+  p.quadraticCurveTo(CX + w - 1, yi + 14, CX + w, y1 + 100);
+  p.bezierCurveTo(CX + w + 1, y1 + 120, CX + fx, y1 + 110, CX + fx, y1 + 190);
   p.lineTo(CX + fx, end);
   fingerCache.set(wf, p);
   return p;
@@ -253,10 +253,10 @@ export function fingerPath(wf = 1) {
 const foldCache = new Map();
 export function foldPath(wf = 1) {
   if (foldCache.has(wf)) return foldCache.get(wf);
-  const w = HALF * wf, wb = BED_HALF * wf, off = 7;
+  const w = HALF * wf, wb = BED_HALF * wf, off = 5;
   const sideBottom = BASE_Y - 60;
   const p = new Path2D();
-  const yIn = STRESS_Y + 26, yOut = STRESS_Y + 84;
+  const yIn = STRESS_Y + 62, yOut = STRESS_Y + 108;
   p.moveTo(CX - w + 3, yIn);
   p.quadraticCurveTo(CX - w - off + 1, yIn + 14, CX - w - off, yOut);
   sideDown(p, CX, wb + off, w + off, sideBottom, yOut, -1);
