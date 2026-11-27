@@ -8,7 +8,7 @@ import { effectTexture, chromeLines, renderGlow } from './effects.js';
 import { makeArt, isStamp, isPattern } from './art.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS, LENGTHS } from './nails.js';
-import { hexToRgb, rgbToHex } from './colour.js';
+import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, darken } from './colour.js';
 import { uid, canvasToBlob } from './store.js';
 
 const W = NW * RES;
@@ -122,6 +122,10 @@ export class Editor extends EventTarget {
     this.size = 10;
     this.shapeKind = 'dot';
     this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | chrome | blend
+    this.bloomThick = 0.5; // gel thickness: how far drops spread
+    this.bloomDrop = 12; // drop radius, nail units
+    this.bloomPigment = 0.6; // 0 sheer/jelly … 1 pigmented with a darker centre
+    this.wet = null;
     this.mirrorDraw = false; // paint both halves of the nail at once
     this.frenchStyle = 'deepround'; // see FRENCH_STYLES
     this.fillMode = 'solid'; // solid | gradient | aura | edge | outline
@@ -200,12 +204,14 @@ export class Editor extends EventTarget {
 
   setMode(mode) {
     if (mode === this.mode) return;
+    this.cure();
     this.mode = mode;
     this.fit();
     this.emit('state');
   }
   setHand(hand) {
     if (hand === this.hand) return;
+    this.cure();
     this.hand = hand;
     this.deselect();
     this.fit();
@@ -271,6 +277,7 @@ export class Editor extends EventTarget {
     this.emit('state');
   }
   setTool(tool) {
+    if (tool !== this.tool) this.cure();
     if (tool !== 'photo' && tool !== 'shape') this.deselect();
     this.tool = tool;
     this.emit('state');
@@ -579,6 +586,12 @@ export class Editor extends EventTarget {
       }
       default: {
         // brush, eraser, effect
+        if (this.tool === 'brush' && this.brushType === 'bloom') {
+          this._wetFor(nail, entry.finger);
+          const b = this.addBloom(local.x, local.y, this.colour);
+          this.action = { ...base, type: 'bloom', entry, nail, added: [b], last: local };
+          return;
+        }
         if (this.tool === 'brush' && this.brushType === 'blend') {
           this.action = { ...base, type: 'blend', entry, nail, last: local, before: this._snapshot(nail) };
           return;
@@ -633,10 +646,6 @@ export class Editor extends EventTarget {
     const act = this.action;
     const g = act.erase || act.texture || act.chrome ? this.maskCtx : this.strokeCtx;
     let type = act.erase || act.chrome ? 'round' : this.brushType;
-    if (type === 'bloom') {
-      if (act.texture) type = 'round';
-      else return this._bloomDab(a, b, wb);
-    }
     if (type === 'airbrush' || type === 'sponge' || type === 'flat') {
       g.setTransform(RES, 0, 0, RES, 0, 0);
       const col = act.erase || act.texture ? '#ffffff' : this.colour;
@@ -733,6 +742,15 @@ export class Editor extends EventTarget {
         act.nail.changed();
         break;
       }
+      case 'bloom': {
+        // dragging lays a trail of drops, spaced so they merge as they spread
+        const l = this.toLocal(act.entry, p.x, p.y);
+        if (this.wet && Math.hypot(l.x - act.last.x, l.y - act.last.y) >= this.bloomDrop * 0.9) {
+          act.added.push(this.addBloom(l.x, l.y, this.colour));
+          act.last = l;
+        }
+        break;
+      }
       case 'stroke': {
         const l = this.toLocal(act.entry, p.x, p.y);
         let w = this._width(e);
@@ -789,62 +807,194 @@ export class Editor extends EventTarget {
     }
   }
 
-  /** Bloom brush (blooming gel): drops of colour that spread into soft, feathered spots. */
-  _bloomDab(a, b, w) {
-    const act = this.action;
-    if (!act.blooms) {
-      act.blooms = [];
-      const tick = () => {
-        if (this.action !== act) return;
-        this._renderBlooms(act, performance.now());
-        this.requestRender();
-        if (act.blooms.some((d) => performance.now() - d.t0 < 900)) requestAnimationFrame(tick);
-        else act.ticking = false;
-      };
-      act.tick = tick;
-    }
-    const r = Math.max(6, w * 1.8);
-    const last = act.blooms[act.blooms.length - 1];
-    const gap = last ? Math.hypot(b.x - last.x, b.y - last.y) : Infinity;
-    if (gap < r * 0.9) return;
-    act.blooms.push({ x: b.x, y: b.y, r: r * (0.85 + Math.random() * 0.3), t0: performance.now(), s: [0, 1, 2, 3].map(() => Math.random() * Math.PI * 2), col: this.colour });
-    if (!act.ticking) { act.ticking = true; requestAnimationFrame(act.tick); }
-  }
 
-  _renderBlooms(act, now) {
-    const g = this.strokeCtx;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, W, H);
-    g.setTransform(RES, 0, 0, RES, 0, 0);
-    for (const d of act.blooms) {
-      const t = Math.min(1, (now - d.t0) / 800);
-      const grow = 0.3 + 0.7 * (1 - Math.pow(1 - t, 3));
-      const R = d.r * grow;
-      const outline = (k) => {
-        g.beginPath();
-        for (let i = 0; i <= 64; i++) {
-          const th = (i / 64) * Math.PI * 2;
-          const rr = R * k * (1 + 0.11 * Math.sin(3 * th + d.s[0]) + 0.07 * Math.sin(5 * th + d.s[1]) + 0.045 * Math.sin(11 * th + d.s[2]) + 0.025 * Math.sin(19 * th + d.s[3]));
-          const x = d.x + Math.cos(th) * rr, y = d.y + Math.sin(th) * rr;
-          i ? g.lineTo(x, y) : g.moveTo(x, y);
-        }
-        g.closePath();
-      };
-      // feathered halo where the colour has crept outwards
-      g.fillStyle = d.col + '1a';
-      outline(1.14); g.fill();
-      g.fillStyle = d.col + '14';
-      outline(1.26); g.fill();
-      // the spot: lighter in the middle, pigment gathered at the edge like watercolour
-      const grad = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, R * 1.05);
-      grad.addColorStop(0, d.col + '8c');
-      grad.addColorStop(0.55, d.col + '7a');
-      grad.addColorStop(0.86, d.col + 'c4');
-      grad.addColorStop(1, d.col + '59');
-      g.fillStyle = grad;
-      outline(1); g.fill();
+  // ---------------------------------------------------------------- blooming gel
+  // Drops of colour sit in a wet (uncured) layer and keep spreading, with soft feathered edges,
+  // until you cure them: then they are painted into the nail's active layer, frozen at that size.
+  get wetActive() { return !!this.wet; }
+  _wetSize() {
+    if (!this.wetCanvas) {
+      this.wetCanvas = document.createElement('canvas');
+      this.wetCanvas.width = W / 2; // half resolution keeps the live spreading smooth on a phone
+      this.wetCanvas.height = H / 2;
     }
+    return this.wetCanvas;
+  }
+  _wetFor(nail, finger) {
+    if (this.wet && this.wet.nail !== nail) this.cure();
+    if (!this.wet) { this.wet = { nail, finger, blooms: [], extras: [] }; this.emit('wet'); }
+    return this.wet;
+  }
+  /** Adds one drop. opts: drop (radius in nail units), delay (ms), pigment, thick, outline (colour of a leopard rim). */
+  addBloom(x, y, colour, opts = {}) {
+    const w = this.wet;
+    if (!w) return null;
+    const b = {
+      x, y, c: colour, drop: opts.drop ?? this.bloomDrop, t0: performance.now() + (opts.delay || 0),
+      p: opts.pigment ?? this.bloomPigment, th: opts.thick ?? this.bloomThick, outline: opts.outline || null,
+      s: [0, 1, 2, 3].map(() => Math.random() * Math.PI * 2),
+    };
+    w.blooms.push(b);
+    this._wetTick();
+    return b;
+  }
+  _bloomR(b, now) {
+    const t = (now - b.t0) / 1000;
+    if (t <= 0) return 0;
+    const r0 = b.drop * 0.35, max = b.drop * (1 + b.th * 2.2), tau = 0.9 + b.th * 1.8;
+    return r0 + (max - r0) * (1 - Math.exp(-t / tau));
+  }
+  _bloomDone(b, now) { return (now - b.t0) / 1000 > 4 * (0.9 + b.th * 1.8); }
+  /** Draws the wet layer into g (already scaled to nail units). */
+  _drawWet(g, w, now) {
+    for (const b of w.blooms) {
+      const r = this._bloomR(b, now);
+      if (r <= 0) continue;
+      const p = b.p, feather = 0.25 + b.th * 0.4, R = r * (1 + feather);
+      const inner = darken(b.c, 0.28 * p);
+      // sheer gel collects a little more colour at the edge; pigmented colour is densest in the middle
+      const body = [[0, 0.36 + 0.58 * p, inner], [0.5, 0.38 + 0.44 * p, b.c], [0.82, 0.5 + 0.02 * p, b.c]];
+      for (let k = 0; k < 3; k++) {
+        const a = b.s[k], rr = r * (0.9 + 0.12 * Math.sin(b.s[3] + k * 2.1));
+        const x = b.x + Math.cos(a) * r * 0.1, y = b.y + Math.sin(a) * r * 0.1, RR = rr * (1 + feather);
+        const gr = g.createRadialGradient(x, y, 0, x, y, RR);
+        for (const [t, al, c] of body) {
+          const each = 1 - Math.pow(1 - al, 1 / 2.2);
+          gr.addColorStop((t * rr) / RR, c + Math.round(each * 255).toString(16).padStart(2, '0'));
+        }
+        gr.addColorStop(1, b.c + '00');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(x, y, RR, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (b.outline) {
+        // leopard: broken dark marks around the bloom, added after it has spread
+        g.strokeStyle = b.outline;
+        g.lineCap = 'round';
+        g.lineWidth = Math.max(3, r * 0.3);
+        const n = 2 + (b.s[3] > Math.PI ? 1 : 0);
+        for (let k = 0; k < n; k++) {
+          const a0 = b.s[0] + (k / n) * Math.PI * 2, span = (Math.PI * 2 / n) * (0.62 + 0.18 * Math.sin(b.s[1] + k));
+          g.beginPath();
+          g.ellipse(b.x, b.y, r * 1.08, r * 0.98, b.s[2], a0, a0 + span);
+          g.stroke();
+        }
+      }
+    }
+    for (const v of w.extras) {
+      // marble veins: a soft bleed with a fine line through it
+      for (const [lw, al] of [[v.w * 3, 0.22], [v.w, 0.8]]) {
+        g.strokeStyle = v.c + Math.round(al * 255).toString(16).padStart(2, '0');
+        g.lineWidth = lw;
+        g.lineCap = g.lineJoin = 'round';
+        g.beginPath();
+        v.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.stroke();
+      }
+    }
+  }
+  _renderWet(now = performance.now()) {
+    const w = this.wet;
+    const c = this._wetSize();
+    const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    if (!w) return;
+    g.setTransform(RES / 2, 0, 0, RES / 2, 0, 0);
+    this._drawWet(g, w, now);
+  }
+  _wetTick() {
+    if (this._wetRaf) return;
+    let last = 0;
+    const step = (now) => {
+      this._wetRaf = 0;
+      const w = this.wet;
+      if (!w) return;
+      if (now - last > 30) { // about 30 frames a second is plenty for a slow spread
+        last = now;
+        this._renderWet(now);
+        this.requestRender();
+      }
+      const spreading = w.blooms.some((b) => !this._bloomDone(b, now));
+      if (spreading !== w.spreading) { w.spreading = spreading; this.emit('wet'); }
+      if (spreading) this._wetRaf = requestAnimationFrame(step);
+      else { this._renderWet(now); this.requestRender(); }
+    };
+    this._wetRaf = requestAnimationFrame(step);
+  }
+  /** Cure: freezes the blooms at their current size and paints them into the nail. Returns false if nothing was wet. */
+  cure() {
+    const w = this.wet;
+    if (!w) return false;
+    const now = performance.now();
+    this.wet = null;
+    cancelAnimationFrame(this._wetRaf);
+    this._wetRaf = 0;
+    const shown = w.blooms.filter((b) => this._bloomR(b, now) > 0);
+    if (shown.length || w.extras.length) {
+      this._push([w.nail]);
+      const g = w.nail.ctx;
+      g.save();
+      g.setTransform(RES, 0, 0, RES, 0, 0);
+      this._drawWet(g, w, now);
+      g.restore();
+      for (const c of new Set([...shown.map((b) => b.c), ...w.extras.map((v) => v.c)])) {
+        w.nail.layer.record({ op: 'brush', colour: c, brush: 'bloom' });
+        this.emit('used', c);
+      }
+      this._changed(w.nail);
+    }
+    this._renderWet();
+    this.emit('wet');
+    this.requestRender();
+    return true;
+  }
+  /** Wipes uncured gel away (like wiping it off before curing). */
+  discardWet() {
+    if (!this.wet) return false;
+    this.wet = null;
+    cancelAnimationFrame(this._wetRaf);
+    this._wetRaf = 0;
+    this._renderWet();
+    this.emit('wet');
+    this.requestRender();
+    return true;
+  }
+  /** Ready-made blooming designs on the selected nail, using the current colour. */
+  bloomPreset(kind) {
+    const nail = this.currentNail, finger = this.finger;
+    const len = this.lengthOf(nail), top = nailTop(len), L = BASE_Y - top, hw = HALF * widthOf(finger);
+    const w = this._wetFor(nail, finger);
+    const c = this.colour;
+    const hue = (hex, dh) => { const h = rgbToHsv(hexToRgb(hex)); return rgbToHex(hsvToRgb({ h: (h.h + dh + 360) % 360, s: Math.max(0.35, h.s), v: Math.max(0.55, h.v) })); };
+    const add = (x, y, col, o) => this.addBloom(x, y, col, o);
+    const cy = top + L * 0.5;
+    if (kind === 'flower') {
+      for (let k = 0; k < 5; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+        add(CX + Math.cos(a) * hw * 0.5, cy + Math.sin(a) * hw * 0.55, c, { drop: hw * 0.17, delay: k * 220, thick: Math.min(this.bloomThick, 0.35) });
+      }
+      add(CX, cy, darken(c, 0.4), { drop: hw * 0.09, delay: 1400, pigment: 1, thick: 0.2 });
+    } else if (kind === 'leopard') {
+      const spots = [[-0.45, 0.22], [0.4, 0.3], [-0.1, 0.45], [0.45, 0.6], [-0.45, 0.68], [0.05, 0.84]];
+      spots.forEach(([u, v], k) => add(CX + u * hw, top + v * L, c, { drop: hw * (0.17 + Math.random() * 0.06), delay: k * 150, outline: '#2a1a10', thick: Math.min(this.bloomThick, 0.3) }));
+    } else if (kind === 'marble') {
+      for (let k = 0; k < 4; k++) add(CX + (k % 2 ? 0.3 : -0.25) * hw, top + L * (0.2 + k * 0.2), c, { drop: hw * 0.24, delay: k * 200, pigment: 0.3 });
+      const vein = (x0, dir) => {
+        const pts = [];
+        let x = x0, y = top - 10;
+        while (y < BASE_Y + 10) { pts.push([x, y]); x += dir * (6 + Math.random() * 10) + (Math.random() - 0.5) * 14; y += 26 + Math.random() * 20; }
+        return pts;
+      };
+      w.extras.push({ pts: vein(CX - hw * 0.6, 1), c: darken(c, 0.35), w: 1.6 }, { pts: vein(CX + hw * 0.5, -0.6), c: darken(c, 0.2), w: 1.1 });
+    } else if (kind === 'tiedye') {
+      const cols = [c, hue(c, 70), hue(c, -70)];
+      for (const [vy, d0] of [[0.33, 0], [0.72, 400]]) {
+        [0.55, 0.4, 0.26, 0.13].forEach((s, k) => add(CX, top + L * vy, cols[k % 3], { drop: hw * s * 0.8, delay: d0 + k * 650, pigment: 0.85, thick: 0.3 }));
+      }
+    }
+    this.emit('wet');
   }
 
   _afterMove() {
@@ -1040,6 +1190,9 @@ export class Editor extends EventTarget {
     this.action = null;
     if (!act) return;
     switch (act.type) {
+      case 'bloom':
+        this.emit('wet');
+        break;
       case 'pan':
         if (!act.moved && this.mode === 'hand') {
           // a tap off the nails does nothing else
@@ -1103,7 +1256,6 @@ export class Editor extends EventTarget {
           act.nail.layer.record({ op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour, whole: true });
           this.emit('used', this.colour);
         } else {
-          if (act.blooms) this._renderBlooms(act, Infinity);
           if (!act.erase) act.nail.layer.record(act.texture ? { op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour } : { op: 'brush', colour: this.colour, brush: this.brushType });
           if (!act.erase) this.emit('used', this.colour);
           this._push([act.nail]);
@@ -1159,6 +1311,11 @@ export class Editor extends EventTarget {
     clearTimeout(this._lpTimer);
     if (!act) return;
     if (act.type === 'blend' && act.before) this._restore(act.before);
+    if (act.type === 'bloom' && this.wet) {
+      // a second finger landed (pinch or undo tap): take back the drops this touch made
+      this.wet.blooms = this.wet.blooms.filter((b) => !act.added.includes(b));
+      if (!this.wet.blooms.length && !this.wet.extras.length) this.discardWet(); else this._renderWet();
+    }
     if ((act.type === 'item-move' || act.type === 'item-xform' || act.type === 'item-create') && act.before) this._restore(act.before);
     if (act.type === 'item-create') this.selected = null;
     if (act.type === 'pan') this.view = act.view;
@@ -1629,8 +1786,8 @@ export class Editor extends EventTarget {
   }
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
-  undo() { this._swap(this.undoStack, this.redoStack); }
-  redo() { this._swap(this.redoStack, this.undoStack); }
+  undo() { if (this.discardWet()) return; this._swap(this.undoStack, this.redoStack); }
+  redo() { this.cure(); this._swap(this.redoStack, this.undoStack); }
   _swap(from, to) {
     const e = from.pop();
     if (!e) return;
@@ -1684,6 +1841,7 @@ export class Editor extends EventTarget {
         if (act.type === 'stroke') live = { canvas: act.erase ? this.mask : this.stroke, alpha: act.alpha, erase: act.erase };
         else if (act.type === 'shape' || act.type === 'glow' || act.type === 'gradient') live = { canvas: this.stroke, alpha: 1 };
       }
+      if (!live && this.wet && this.wet.nail === nail) live = { canvas: this._wetSize(), alpha: 1 };
       drawNail(ctx, nail, this.shape, this.length, {
         finger: e.finger,
         skin: skinHex(this.skin),
@@ -1715,6 +1873,7 @@ export class Editor extends EventTarget {
 
   // ---------------------------------------------------------------- serialisation
   async serialise() {
+    // wet (uncured) gel isn't saved until it's cured; leaving the app cures it (see main.js)
     const out = {};
     for (const h of ['R', 'L']) {
       out[h] = [];

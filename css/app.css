@@ -526,6 +526,17 @@ a.pill-btn { text-decoration: none; }
   .topbar { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 }
 #gcal-hint { margin-bottom: 18px; }
+.bloom-panel { display: flex; flex-direction: column; gap: 6px; }
+.bl-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 64px; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.bl-row input { width: 100%; min-height: 32px; }
+.bl-row output { font-size: 12px; text-align: right; color: var(--ink); }
+.bl-cure { display: flex; align-items: center; gap: 10px; }
+.bl-cure .pill-btn { flex: none; gap: 6px; }
+.bl-cure svg { width: 20px; height: 20px; }
+.bl-cure .pill-btn[disabled] { opacity: .45; }
+.bl-status { font-size: 13px; color: var(--ink-soft); }
+.bl-status.wet { color: var(--accent); font-weight: 600; }
+.bl-howto ol { margin: 6px 0 4px; padding-left: 20px; font-size: 13.5px; }
 .chip.accent { background: var(--ink); color: #fff; }
 .chip.accent svg { stroke: #fff; }
 .looks-h { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); margin: 18px 0 8px; }

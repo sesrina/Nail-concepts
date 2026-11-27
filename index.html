@@ -115,13 +115,39 @@
       <button data-brush="airbrush">Airbrush</button>
       <button data-brush="flat">Flat</button>
       <button data-brush="sponge">Sponge</button>
-      <button data-brush="bloom">Bloom</button>
+      <button data-brush="bloom">Blooming gel</button>
       <button data-brush="chrome">Chrome 3D</button>
       <button data-brush="blend">Blend</button>
       <button class="pick-chip" data-pick><svg><use href="#i-dropper"/></svg>Pick colour</button>
       <button id="btn-mirror-draw" class="toggle"><svg><use href="#i-mirror"/></svg>Mirror</button>
     </div>
     <p class="hint" data-for="brush" id="brush-hint"></p>
+    <div class="bloom-panel" id="bloom-panel" hidden>
+      <label class="bl-row"><span>Gel thickness</span><input type="range" id="bl-thick" min="0" max="1" step="0.01" aria-label="Gel thickness: how far the colour spreads"><output id="bl-thick-out"></output></label>
+      <label class="bl-row"><span>Drop size</span><input type="range" id="bl-drop" min="3" max="30" step="0.5" aria-label="Drop size"><output id="bl-drop-out"></output></label>
+      <label class="bl-row"><span>Colour</span><input type="range" id="bl-pig" min="0" max="1" step="0.01" aria-label="Colour type, from sheer jelly to pigmented"><output id="bl-pig-out"></output></label>
+      <div class="bl-cure">
+        <button class="pill-btn big primary" id="btn-cure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Cure</button>
+        <span class="bl-status" id="bl-status"></span>
+      </div>
+      <div class="opt-row chips" id="bl-presets">
+        <button data-bpreset="flower">Watercolour flower</button>
+        <button data-bpreset="leopard">Leopard spots</button>
+        <button data-bpreset="marble">Marble</button>
+        <button data-bpreset="tiedye">Tie-dye</button>
+      </div>
+      <details class="howto bl-howto">
+        <summary>How blooming gel works</summary>
+        <ol>
+          <li>Paint your base colour and cure it.</li>
+          <li>Brush on a thin layer of blooming gel and leave it <strong>uncured</strong>.</li>
+          <li>Drop your colour onto the wet blooming gel with a dotting tool or detail brush.</li>
+          <li>Let it bloom for 5–30 seconds. A thicker layer of blooming gel spreads further.</li>
+          <li>Cure to freeze it at the size you like.</li>
+          <li>Finish with a matte or glossy top coat.</li>
+        </ol>
+      </details>
+    </div>
     <div class="opt-row" data-for="brush eraser shape effect fill" id="row-size">
       <span class="size-dot" id="size-dot"></span>
       <input type="range" id="size" min="1" max="60" step="0.5" value="10" aria-label="Size">

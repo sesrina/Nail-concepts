@@ -77,6 +77,10 @@ function syncUI() {
   $$('#row-brushes [data-brush]').forEach((b) => b.classList.toggle('on', b.dataset.brush === editor.brushType));
   $('#btn-mirror-draw').classList.toggle('on', editor.mirrorDraw);
   $('#brush-hint').textContent = BRUSH_HINT[editor.brushType];
+  const blooming = t === 'brush' && editor.brushType === 'bloom';
+  $('#bloom-panel').hidden = !blooming;
+  if (blooming) $('#row-size').hidden = true;
+  syncBloom();
   $$('#seg-fill [data-fill]').forEach((b) => b.classList.toggle('on', b.dataset.fill === editor.fillMode));
   $('#grad-to-row').hidden = editor.fillMode !== 'gradient';
   $('#colour2-swatch').style.setProperty('--c', editor.colour2);
@@ -217,13 +221,40 @@ const BRUSH_HINT = {
   airbrush: 'Airbrush: soft colour that builds up. Hold still to spray a soft dot; go over an area to deepen it.',
   flat: 'Flat: a chisel stroke for smile lines, one-stroke petals and sharp edges.',
   sponge: 'Sponge: speckled colour for ombré and textured looks.',
-  bloom: 'Bloom: like blooming gel. Each drop spreads into a soft, watercolour spot. Hold still to let it spread; tap or drag to drop more.',
+  bloom: 'Blooming gel: tap or drag to drop colour. It keeps spreading with soft edges, like on real uncured gel, until you tap Cure. Drop more colours to let them mix.',
   chrome: 'Chrome 3D: raised liquid-metal lines for swirls, webs, flames and outlines. Silver or grey gives mirror chrome; pick gold, rose or any colour for tinted metal.',
   blend: 'Blend: smudges paint that is already on the layer, to soften edges or blend two colours.',
 };
+// ---- blooming gel panel
+function syncBloom() {
+  $('#bl-thick').value = editor.bloomThick;
+  $('#bl-thick-out').textContent = editor.bloomThick < 0.34 ? 'Thin' : editor.bloomThick < 0.67 ? 'Medium' : 'Thick';
+  $('#bl-drop').value = editor.bloomDrop;
+  $('#bl-drop-out').textContent = editor.bloomDrop < 7 ? 'Small' : editor.bloomDrop < 15 ? 'Medium' : 'Large';
+  $('#bl-pig').value = editor.bloomPigment;
+  $('#bl-pig-out').textContent = editor.bloomPigment < 0.34 ? 'Sheer' : editor.bloomPigment < 0.67 ? 'Jelly' : 'Pigmented';
+  const w = editor.wet;
+  $('#btn-cure').disabled = !w;
+  const st = $('#bl-status');
+  st.textContent = !w ? 'Nothing wet' : w.spreading ? 'Wet · spreading…' : 'Wet · fully spread';
+  st.classList.toggle('wet', !!w);
+}
+editor.addEventListener('wet', syncBloom);
+for (const [id, key] of [['#bl-thick', 'bloomThick'], ['#bl-drop', 'bloomDrop'], ['#bl-pig', 'bloomPigment']]) {
+  $(id).addEventListener('input', (e) => { editor[key] = +e.target.value; syncBloom(); savePrefs(); });
+}
+$('#btn-cure').addEventListener('click', () => { if (editor.cure()) toast('Cured: the bloom is frozen into the nail', 'Undo', () => editor.undo()); });
+$('#bl-presets').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bpreset]');
+  if (!b) return;
+  editor.bloomPreset(b.dataset.bpreset);
+  toast('Blooming… tap Cure when you like the size');
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) editor.cure(); });
+window.addEventListener('pagehide', () => editor.cure());
 $('#row-brushes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-brush]');
-  if (b) { editor.brushType = b.dataset.brush; syncUI(); savePrefs(); return; }
+  if (b) { if (b.dataset.brush !== 'bloom') editor.cure(); editor.brushType = b.dataset.brush; syncUI(); savePrefs(); return; }
   if (e.target.closest('#btn-mirror-draw')) { editor.mirrorDraw = !editor.mirrorDraw; syncUI(); toast(editor.mirrorDraw ? 'Mirror on: paint one side, both sides appear' : 'Mirror off'); }
 });
 // fill: solid or gradient
@@ -271,7 +302,13 @@ for (const st of CAT_STYLES) {
   b.textContent = st.label;
   $('#row-cat-styles').append(b);
 }
+{
+  const b = Object.assign(document.createElement('button'), { textContent: 'Blooming gel' });
+  b.dataset.gotoBloom = '1';
+  $('#row-effects').append(b);
+}
 $('#row-effects').addEventListener('click', (e) => {
+  if (e.target.closest('[data-goto-bloom]')) { editor.brushType = 'bloom'; editor.setTool('brush'); syncUI(); savePrefs(); return; }
   const b = e.target.closest('[data-effect]');
   if (!b) return;
   editor.effect = b.dataset.effect;
@@ -1679,7 +1716,7 @@ function savePrefs() {
   prefsTimer = setTimeout(() => {
     db.put('kv', {
       colour: editor.colour, size: editor.size, tool: editor.tool === 'dropper' ? 'brush' : editor.tool,
-      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength, frenchStyle: editor.frenchStyle,
+      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength, frenchStyle: editor.frenchStyle, bloomThick: editor.bloomThick, bloomDrop: editor.bloomDrop, bloomPigment: editor.bloomPigment,
     }, 'prefs');
   }, 400);
 }
@@ -1863,6 +1900,7 @@ async function start() {
         effect: EFFECTS.some((x) => x.id === prefs.effect) ? prefs.effect : editor.effect, effectStyle: prefs.effectStyle || editor.effectStyle, strength: prefs.strength || editor.strength,
       });
       editor.tool = prefs.tool || 'brush';
+      for (const k of ['bloomThick', 'bloomDrop', 'bloomPigment']) if (typeof prefs[k] === 'number') editor[k] = prefs[k];
       if (prefs.frenchStyle !== 'natural' && FRENCH_STYLES.some((x) => x.id === prefs.frenchStyle)) editor.frenchStyle = prefs.frenchStyle;
     }
     gels = savedGels || [];
