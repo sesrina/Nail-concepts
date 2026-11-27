@@ -6,6 +6,7 @@ import { importPhoto, photoURL, PhotoViewer } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { drawNail } from './render.js';
+import { EFFECTS, CAT_STYLES } from './effects.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -18,7 +19,8 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), notes: '', board: [], colours: [], created: Date.now() });
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), notes: '', board: [], colours: [], sizes: emptySizes(), created: Date.now() });
+function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
 let gels = [];
@@ -49,6 +51,8 @@ function syncUI() {
   }
   $$('#row-shapes [data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === editor.shapeKind));
   $$('#row-effects [data-effect]').forEach((b) => b.classList.toggle('on', b.dataset.effect === editor.effect));
+  $$('#row-cat-styles [data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === editor.effectStyle));
+  if (t === 'effect') $('#row-cat-styles').hidden = editor.effect !== 'cateye';
   $$('#seg-finish [data-finish]').forEach((b) => b.classList.toggle('on', b.dataset.finish === editor.currentNail.finish));
   $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === editor.mode));
   $$('#seg-hand [data-hand]').forEach((b) => b.classList.toggle('on', b.dataset.hand === editor.hand));
@@ -75,6 +79,8 @@ function syncHistory() {
 }
 
 function syncMeta() {
+  editor.sizes = meta.sizes;
+  editor.requestRender();
   $('#set-name').textContent = meta.name || 'Untitled set';
   const sub = [meta.client, meta.date ? formatDate(meta.date) : ''].filter(Boolean).join(' · ');
   $('#set-sub').textContent = sub || 'Add client & appointment';
@@ -126,10 +132,29 @@ $('#row-shapes').addEventListener('click', (e) => {
   syncUI();
   savePrefs();
 });
+for (const fx of EFFECTS) {
+  const b = document.createElement('button');
+  b.dataset.effect = fx.id;
+  b.textContent = fx.label;
+  $('#row-effects').append(b);
+}
+for (const st of CAT_STYLES) {
+  const b = document.createElement('button');
+  b.dataset.style = st.id;
+  b.textContent = st.label;
+  $('#row-cat-styles').append(b);
+}
 $('#row-effects').addEventListener('click', (e) => {
   const b = e.target.closest('[data-effect]');
   if (!b) return;
   editor.effect = b.dataset.effect;
+  syncUI();
+  savePrefs();
+});
+$('#row-cat-styles').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-style]');
+  if (!b) return;
+  editor.effectStyle = b.dataset.style;
   syncUI();
   savePrefs();
 });
@@ -359,7 +384,16 @@ function syncDetails() {
   $('#f-client').value = meta.client;
   $('#f-date').value = meta.date || '';
   $('#f-notes').value = meta.notes;
+  $$('#f-sizes input').forEach((inp) => (inp.value = meta.sizes[inp.dataset.h][+inp.dataset.f] || ''));
 }
+$('#f-sizes').addEventListener('input', (e) => {
+  const inp = e.target.closest('input');
+  if (!inp) return;
+  inp.value = inp.value.replace(/[^0-9]/g, '');
+  meta.sizes[inp.dataset.h][+inp.dataset.f] = inp.value;
+  syncMeta();
+  markDirty();
+});
 for (const [id, key] of [['#f-name', 'name'], ['#f-client', 'client'], ['#f-date', 'date'], ['#f-notes', 'notes']]) {
   $(id).addEventListener('input', (e) => {
     meta[key] = e.target.value;
@@ -796,7 +830,7 @@ function flush() {
   clearTimeout(saveTimer);
   if (!dirty) return saveChain;
   dirty = false;
-  const snapshotMeta = { ...meta, board: [...meta.board], colours: [...meta.colours] };
+  const snapshotMeta = { ...meta, board: [...meta.board], colours: [...meta.colours], sizes: { R: [...meta.sizes.R], L: [...meta.sizes.L] } };
   saveChain = saveChain.then(async () => {
     try {
       const design = await editor.serialise();
@@ -822,14 +856,14 @@ function savePrefs() {
   prefsTimer = setTimeout(() => {
     db.put('kv', {
       colour: editor.colour, size: editor.size, tool: editor.tool === 'dropper' ? 'brush' : editor.tool,
-      shapeKind: editor.shapeKind, effect: editor.effect, strength: editor.strength,
+      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength,
     }, 'prefs');
   }, 400);
 }
 
 async function openSet(rec) {
   await flush();
-  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], created: rec.created || Date.now() };
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), created: rec.created || Date.now() };
   await editor.load(rec.design);
   dirty = false;
   status.textContent = '';
@@ -886,7 +920,7 @@ const cloud = new Cloud({
   remoteSet: async (rec) => {
     // another device changed a set: show it if it's open and has no unsaved local edits
     if (rec.id === meta.id && !dirty) {
-      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], created: rec.created || Date.now() };
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), created: rec.created || Date.now() };
       await editor.load(rec.design);
       syncMeta();
       syncUI();
@@ -1003,7 +1037,7 @@ async function start() {
     if (prefs) {
       Object.assign(editor, {
         colour: prefs.colour || editor.colour, size: prefs.size || editor.size, shapeKind: prefs.shapeKind || editor.shapeKind,
-        effect: prefs.effect || editor.effect, strength: prefs.strength || editor.strength,
+        effect: EFFECTS.some((x) => x.id === prefs.effect) ? prefs.effect : editor.effect, effectStyle: prefs.effectStyle || editor.effectStyle, strength: prefs.strength || editor.strength,
       });
       editor.tool = prefs.tool || 'brush';
     }

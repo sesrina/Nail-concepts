@@ -1,5 +1,5 @@
 // Rendering hands to images: the client design sheet export and gallery thumbnails.
-import { handLayout, layoutBounds, FINGERS, SHAPES, LENGTHS, skinHex } from './nails.js';
+import { handLayout, layoutBounds, FINGERS, SHAPES, LENGTHS, BASE_Y, skinHex } from './nails.js';
 import { drawNail, drawLabel, drawFinger } from './render.js';
 import { isLight } from './colour.js';
 
@@ -10,9 +10,10 @@ const SOFT = '#7d7370';
 const LINE = '#e6dfdb';
 const ACCENT = '#8f4357';
 
-function drawHand(ctx, editor, hand, rect, labels = true) {
+function drawHand(ctx, editor, hand, rect, labels = true, sizes = null) {
   const layout = handLayout(hand);
-  const b = layoutBounds(layout, editor.length);
+  const presson = editor.skin === 'presson';
+  const b = layoutBounds(layout, editor.length, presson ? BASE_Y + 95 : BASE_Y + 190);
   const bw = b.maxX - b.minX, bh = b.maxY - b.minY;
   const s = Math.min(rect.w / bw, rect.h / bh);
   const ox = rect.x + (rect.w - bw * s) / 2 - b.minX * s;
@@ -24,7 +25,8 @@ function drawHand(ctx, editor, hand, rect, labels = true) {
     ctx.setTransform(base.multiply(e.matrix));
     drawFinger(ctx, px, e.finger, skinHex(editor.skin));
     drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px, finger: e.finger, skin: skinHex(editor.skin) });
-    if (labels) drawLabel(ctx, FINGERS[e.finger], 30 / Math.hypot(e.matrix.a, e.matrix.b), false);
+    const sz = sizes && sizes[e.finger];
+    if (labels) drawLabel(ctx, FINGERS[e.finger] + (sz ? ' · ' + sz : ''), 30 / Math.hypot(e.matrix.a, e.matrix.b), false, presson ? BASE_Y + 40 : BASE_Y + 150);
   }
   ctx.restore();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -123,7 +125,7 @@ export function renderExport(editor, meta, colours = []) {
     ctx.fill();
     ctx.strokeStyle = LINE;
     ctx.stroke();
-    drawHand(ctx, editor, h, { x: M + 40, y: y + 50, w: W - M * 2 - 80, h: handH - 60 });
+    drawHand(ctx, editor, h, { x: M + 40, y: y + 50, w: W - M * 2 - 80, h: handH - 60 }, true, meta.sizes && meta.sizes[h]);
     y += handH + 70;
   }
 

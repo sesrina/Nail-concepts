@@ -35,6 +35,7 @@ export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
 
 /** Skin tones for the preview hand. 'none' shows the line-art practice template. */
 export const SKIN_TONES = [
+  { id: 'presson', label: 'Press-on', hex: null },
   { id: 'none', label: 'Template', hex: null },
   { id: 'porcelain', label: 'Porcelain', hex: '#f6dccd' },
   { id: 'light', label: 'Light', hex: '#eec3a8' },
@@ -43,7 +44,7 @@ export const SKIN_TONES = [
   { id: 'brown', label: 'Brown', hex: '#8d5a3b' },
   { id: 'deep', label: 'Deep', hex: '#5e3a27' },
 ];
-export const skinHex = (id) => (SKIN_TONES.find((t) => t.id === id) || {}).hex || null;
+export const skinHex = (id) => (id === 'presson' ? 'presson' : (SKIN_TONES.find((t) => t.id === id) || {}).hex || null);
 
 // Natural nail proportions per finger (thumb to pinky), from caliper studies of adult nails:
 // the thumb is wider than it is long, the index is about square, the little finger is narrower.
@@ -348,13 +349,13 @@ export function singleLayout(finger) {
 }
 
 /** World-space bounding box of the nails in a layout (with some finger showing). */
-export function layoutBounds(layout, length) {
+export function layoutBounds(layout, length, bottom = BASE_Y + 190) {
   const top = nailTop(length);
   const pts = [
     [CX - HALF * 1.1 - 24, top - 16],
     [CX + HALF * 1.1 + 24, top - 16],
-    [CX - HALF * 1.1 - 24, BASE_Y + 190],
-    [CX + HALF * 1.1 + 24, BASE_Y + 190],
+    [CX - HALF * 1.1 - 24, bottom],
+    [CX + HALF * 1.1 + 24, bottom],
   ];
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const { matrix } of layout) {

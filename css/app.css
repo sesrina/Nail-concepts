@@ -156,6 +156,8 @@ h3 { font-size: 11.5px; margin: 20px 0 10px; color: var(--ink-soft); font-weight
 }
 .chips button svg { width: 20px; height: 20px; }
 .chips button.on { background: var(--ink); color: #fff; box-shadow: none; }
+#row-cat-styles button { min-height: 36px; font-size: 13.5px; padding: 0 12px; }
+#row-cat-styles button.on { background: var(--accent); }
 .chips button.primary { background: var(--accent); color: #fff; box-shadow: none; }
 .size-dot { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
 .size-dot::after { content: ""; width: var(--d, 10px); height: var(--d, 10px); border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
@@ -243,6 +245,12 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 }
 .field input:focus, .field textarea:focus, .gel-form input:focus, .g-search input:focus, .picker-row input:focus { border-color: var(--accent); }
 .field textarea { resize: vertical; }
+
+/* press-on sizes */
+.sizes { display: grid; grid-template-columns: 48px repeat(5, 1fr); gap: 6px; align-items: center; }
+.sizes b { text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.sizes em { font-style: normal; font-size: 13px; color: var(--ink-soft); }
+.field .sizes input { min-height: 44px; padding: 8px 4px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* colour picker */
 .picker { display: flex; flex-direction: column; gap: 14px; }

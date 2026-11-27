@@ -8,7 +8,8 @@ A browser-based design tool for planning nail sets before appointments. It is bu
 - **Shapes and lengths**: almond, coffin, square, squoval, oval and stiletto, in short, medium, long and extra long.
 - **Tools**: brush (pressure-sensitive with a stylus), eraser, fill (stays inside the nail outline), undo and redo.
 - **Shapes**: dots, lines, French tip, half moon, hearts and stars.
-- **Effects**: chrome, glitter and cat eye, applied to the whole nail or painted on. Glossy or matte finish for each nail.
+- **Effects**: realistic cat eye (classic, vertical, French, velvet, double and aura styles), mirror chrome, glazed pearl, holographic, glitter, shimmer and jelly, applied to the whole nail or painted on. Glossy or matte finish for each nail.
+- **Press-on view**: free-standing press-on tips (the default), with press-on sizes per finger shown under each tip and on the design sheet.
 - **Apply to all nails**: copy one nail to the rest of the hand or all 10 nails, and mirror a hand onto the other.
 - **Reference photos**: each set has its own photos from the camera roll or camera. You can sample colours from them, or crop part of a photo and place it on a nail, then move, scale, rotate, change its opacity and clip it to the nail shape.
 - **Gel library**: name colours after your actual gel shades (brand · shade · code).

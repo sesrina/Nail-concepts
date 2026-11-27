@@ -69,7 +69,8 @@ export class Editor extends EventTarget {
 
     this.shape = 'almond';
     this.length = 'medium';
-    this.skin = 'light';
+    this.skin = 'presson';
+    this.sizes = null; // press-on sizes per hand, shown under the nails
     this.hands = newHands();
     this.hand = 'R';
     this.mode = 'hand';
@@ -79,7 +80,8 @@ export class Editor extends EventTarget {
     this.colour = '#c9707f';
     this.size = 10;
     this.shapeKind = 'dot';
-    this.effect = 'glitter';
+    this.effect = 'cateye';
+    this.effectStyle = 'classic';
     this.strength = 1;
 
     this.view = { s: 1, tx: 0, ty: 0 };
@@ -132,16 +134,17 @@ export class Editor extends EventTarget {
   }
 
   fit() {
-    const b = layoutBounds(this.layout, this.length);
+    const b = layoutBounds(this.layout, this.length, this.skin === 'presson' ? BASE_Y + 95 : BASE_Y + 190);
     const pad = this.mode === 'hand' ? 18 : 28;
     const bw = b.maxX - b.minX, bh = b.maxY - b.minY;
-    const s = Math.min((this.cw - pad * 2) / bw, (this.ch - pad * 2) / bh);
+    const padTop = 60; // keep the shape chip and view buttons clear of the nails
+    const s = Math.min((this.cw - pad * 2) / bw, (this.ch - padTop - pad) / bh);
     this.fitScale = s;
     this.userZoomed = false;
     this.view = {
       s,
       tx: (this.cw - bw * s) / 2 - b.minX * s,
-      ty: (this.ch - bh * s) / 2 - b.minY * s,
+      ty: padTop + (this.ch - padTop - pad - bh * s) / 2 - b.minY * s,
     };
     this.requestRender();
     this.emit('view');
@@ -187,7 +190,7 @@ export class Editor extends EventTarget {
   }
   setSkin(skin) {
     this.skin = skin;
-    this.requestRender();
+    this.fit();
     this.emit('change');
     this.emit('state');
   }
@@ -440,7 +443,7 @@ export class Editor extends EventTarget {
       default: {
         // brush, eraser, effect
         const erase = this.tool === 'eraser';
-        const texture = this.tool === 'effect' ? effectTexture(this.effect, this.colour) : null;
+        const texture = this.tool === 'effect' ? effectTexture(this.effect, this.colour, { style: this.effectStyle, top: nailTop(this.length) }) : null;
         this.strokeCtx.clearRect(0, 0, W, H);
         this.maskCtx.clearRect(0, 0, W, H);
         this.action = {
@@ -992,7 +995,8 @@ export class Editor extends EventTarget {
         selected: this.mode === 'hand' && e.finger === this.finger,
         selectedItem: this.tool === 'photo' && this.selected && this.selected.nail === nail ? this.selected.item : null,
       });
-      drawLabel(ctx, FINGERS[e.finger], Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger);
+      const size = this.sizes && this.sizes[this.hand] && this.sizes[this.hand][e.finger];
+      drawLabel(ctx, FINGERS[e.finger] + (size !== undefined && size !== '' && size !== null ? ' · ' + size : ''), Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger, this.skin === 'presson' ? BASE_Y + 40 : BASE_Y + 150);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }

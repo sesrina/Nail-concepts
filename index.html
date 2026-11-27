@@ -108,11 +108,8 @@
     </div>
     <p class="hint" data-for="shape" id="shape-hint"></p>
 
-    <div class="opt-row chips" data-for="effect" id="row-effects">
-      <button data-effect="chrome">Chrome</button>
-      <button data-effect="glitter">Glitter</button>
-      <button data-effect="cateye">Cat eye</button>
-    </div>
+    <div class="opt-row chips" data-for="effect" id="row-effects"></div>
+    <div class="opt-row chips" data-for="effect" id="row-cat-styles"></div>
     <div class="opt-row" data-for="effect">
       <label class="lbl">Strength</label>
       <input type="range" id="strength" min="0.15" max="1" step="0.05" value="1" aria-label="Effect strength">
@@ -210,6 +207,15 @@
   <label class="field"><span>Design name</span><input id="f-name" autocomplete="off" placeholder="e.g. Lilac chrome, coffin"></label>
   <label class="field"><span>Client</span><input id="f-client" autocomplete="off" placeholder="Client name"></label>
   <label class="field"><span>Appointment date</span><input id="f-date" type="date"></label>
+  <div class="field">
+    <span>Press-on sizes</span>
+    <div class="sizes" id="f-sizes">
+      <i></i><b>T</b><b>I</b><b>M</b><b>R</b><b>P</b>
+      <em>Right</em><input data-h="R" data-f="0" inputmode="numeric" maxlength="2" aria-label="Right thumb size"><input data-h="R" data-f="1" inputmode="numeric" maxlength="2" aria-label="Right index size"><input data-h="R" data-f="2" inputmode="numeric" maxlength="2" aria-label="Right middle size"><input data-h="R" data-f="3" inputmode="numeric" maxlength="2" aria-label="Right ring size"><input data-h="R" data-f="4" inputmode="numeric" maxlength="2" aria-label="Right pinky size">
+      <em>Left</em><input data-h="L" data-f="0" inputmode="numeric" maxlength="2" aria-label="Left thumb size"><input data-h="L" data-f="1" inputmode="numeric" maxlength="2" aria-label="Left index size"><input data-h="L" data-f="2" inputmode="numeric" maxlength="2" aria-label="Left middle size"><input data-h="L" data-f="3" inputmode="numeric" maxlength="2" aria-label="Left ring size"><input data-h="L" data-f="4" inputmode="numeric" maxlength="2" aria-label="Left pinky size">
+    </div>
+    <small class="hint">Sizes usually run 0 (largest, about 18 mm) to 9 or more, about 1 mm apart. Measure sidewall to sidewall across the widest part of the nail; between sizes, go up one.</small>
+  </div>
   <label class="field"><span>Notes</span><textarea id="f-notes" rows="4" placeholder="Products, prep, structure, timings, aftercare…"></textarea></label>
   <p class="hint">Changes save automatically.</p>
 </div>

@@ -3,6 +3,9 @@ import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, BED_HALF, LUNULA, widthOf, nai
 import { drawFinish } from './effects.js';
 import { mix, lighten, darken, hexToRgb } from './colour.js';
 
+/** Pseudo skin value meaning "show press-on tips with no hand". */
+export const PRESSON = 'presson';
+
 let scratch = null;
 function scratchCanvas() {
   if (!scratch) {
@@ -13,13 +16,13 @@ function scratchCanvas() {
   return scratch;
 }
 
-export function drawLabel(ctx, text, size, active) {
+export function drawLabel(ctx, text, size, active, y = BASE_Y + 150) {
   ctx.save();
   ctx.font = `${active ? 600 : 500} ${size}px "Inter", system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillStyle = active ? '#8f4357' : '#8a807c';
-  ctx.fillText(text.toUpperCase(), CX, BASE_Y + 150);
+  ctx.fillText(text.toUpperCase(), CX, y);
   ctx.restore();
 }
 
@@ -119,6 +122,7 @@ function fingerSprite(wf, skin) {
  * template), plus the skin folds framing the plate. px = one screen pixel in local units.
  */
 export function drawFinger(ctx, px = 1, finger = 2, skin = null) {
+  if (skin === PRESSON) return; // press-on tips float free, no hand
   const wf = widthOf(finger);
   const t = tones(skin);
   ctx.save();
@@ -168,59 +172,76 @@ export function drawItem(ctx, it) {
  */
 export function drawNail(ctx, nail, shape, length, opts = {}) {
   shape = nail.shape || shape; // a feature nail can override the set's shape
-  const t = tones(opts.skin || null);
+  const presson = opts.skin === PRESSON;
+  const t = tones(presson ? null : opts.skin || null);
   const finger = opts.finger == null ? 2 : opts.finger;
   const wf = widthOf(finger);
   const path = nailPath(shape, length, wf);
   const top = nailTop(length);
   const px = opts.px || 1;
 
-  // ---- natural nail, drawn from cuticle to free edge (shows wherever there's no paint)
-  // free edge: off-white, slightly translucent-looking
-  ctx.fillStyle = t.free;
-  ctx.fill(path);
-  ctx.save();
-  ctx.clip(path);
-  const bedTop = STRESS_Y - 44;
-  // nail bed: pink, a touch deeper towards the cuticle
-  const bed = ctx.createLinearGradient(0, bedTop, 0, BASE_Y);
-  bed.addColorStop(0, t.bed0);
-  bed.addColorStop(1, t.bed1);
-  ctx.fillStyle = bed;
-  ctx.beginPath();
-  smileCurve(ctx, wf);
-  ctx.lineTo(NW + 20, NH + 20);
-  ctx.lineTo(-20, NH + 20);
-  ctx.closePath();
-  ctx.fill();
-  // onychodermal band: a thin, slightly deeper band just inside the smile line
-  ctx.beginPath();
-  smileCurve(ctx, wf);
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = t.band;
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.translate(0, -4.5);
-  ctx.stroke();
-  ctx.translate(0, 4.5);
-  // lunula: the visible part of the matrix, a pale half moon at the cuticle
-  const lun = LUNULA[finger] * (BASE_Y - STRESS_Y);
-  if (lun > 3) {
-    const g = ctx.createLinearGradient(0, BASE_Y - lun - 14, 0, BASE_Y - lun + 6);
-    g.addColorStop(0, 'rgba(255, 252, 250, 0)');
-    g.addColorStop(1, 'rgba(255, 252, 250, 0.62)');
-    ctx.fillStyle = g;
+  if (presson) {
+    // a blank press-on tip: milky-clear, resting on the table with a soft shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(60, 40, 40, 0.22)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+    const tip = ctx.createLinearGradient(0, top, 0, BASE_Y);
+    tip.addColorStop(0, '#fdfcfb');
+    tip.addColorStop(1, '#f6f1ef');
+    ctx.fillStyle = tip;
+    ctx.fill(path);
+    ctx.restore();
+    ctx.save();
+    ctx.clip(path);
+  } else {
+    // ---- natural nail, drawn from cuticle to free edge (shows wherever there's no paint)
+    // free edge: off-white, slightly translucent-looking
+    ctx.fillStyle = t.free;
+    ctx.fill(path);
+    ctx.save();
+    ctx.clip(path);
+    const bedTop = STRESS_Y - 44;
+    // nail bed: pink, a touch deeper towards the cuticle
+    const bed = ctx.createLinearGradient(0, bedTop, 0, BASE_Y);
+    bed.addColorStop(0, t.bed0);
+    bed.addColorStop(1, t.bed1);
+    ctx.fillStyle = bed;
     ctx.beginPath();
-    ctx.ellipse(CX, BASE_Y + 4, BED_HALF * wf * 0.95, lun + 10, 0, Math.PI, 0);
+    smileCurve(ctx, wf);
+    ctx.lineTo(NW + 20, NH + 20);
+    ctx.lineTo(-20, NH + 20);
+    ctx.closePath();
     ctx.fill();
+    // onychodermal band: a thin, slightly deeper band just inside the smile line
+    ctx.beginPath();
+    smileCurve(ctx, wf);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = t.band;
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.translate(0, -4.5);
+    ctx.stroke();
+    ctx.translate(0, 4.5);
+    // lunula: the visible part of the matrix, a pale half moon at the cuticle
+    const lun = LUNULA[finger] * (BASE_Y - STRESS_Y);
+    if (lun > 3) {
+      const g = ctx.createLinearGradient(0, BASE_Y - lun - 14, 0, BASE_Y - lun + 6);
+      g.addColorStop(0, 'rgba(255, 252, 250, 0)');
+      g.addColorStop(1, 'rgba(255, 252, 250, 0.62)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(CX, BASE_Y + 4, BED_HALF * wf * 0.95, lun + 10, 0, Math.PI, 0);
+      ctx.fill();
+    }
+    // eponychium shadow where the cuticle meets the plate
+    const ep = ctx.createLinearGradient(0, BASE_Y - 22, 0, BASE_Y + 4);
+    ep.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    ep.addColorStop(1, t.epi);
+    ctx.fillStyle = ep;
+    ctx.fillRect(0, BASE_Y - 22, NW, 30);
   }
-  // eponychium shadow where the cuticle meets the plate
-  const ep = ctx.createLinearGradient(0, BASE_Y - 22, 0, BASE_Y + 4);
-  ep.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  ep.addColorStop(1, t.epi);
-  ctx.fillStyle = ep;
-  ctx.fillRect(0, BASE_Y - 22, NW, 30);
   const live = opts.live;
   if (live && live.erase) {
     const s = scratchCanvas();
@@ -251,6 +272,7 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   ctx.fillRect(0, 0, NW, NH);
   if (nail.hasContent()) drawFinish(ctx, nail.finish, top);
   else if (opts.skin) {
+    // bare natural nails and blank press-on tips still catch the light
     // a bare natural nail still has a soft sheen
     ctx.globalAlpha = 0.45;
     drawFinish(ctx, 'glossy', top);
@@ -261,8 +283,16 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   for (const it of nail.items) if (!it.clip) drawItem(ctx, it);
 
   if (opts.outline !== false) {
+    if (presson) {
+      ctx.save();
+      ctx.clip(path);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.stroke(path);
+      ctx.restore();
+    }
     ctx.lineWidth = Math.max(1.2 * px, 0.8);
-    ctx.strokeStyle = t.line;
+    ctx.strokeStyle = presson ? 'rgba(120, 104, 100, 0.55)' : t.line;
     ctx.stroke(path);
   }
 
