@@ -72,9 +72,13 @@ function fingerSprite(wf, skin) {
   const fx = HALF * wf + 20;
   const p = new Path2D();
   p.moveTo(CX - fx, SPR_Y1);
-  p.lineTo(CX - fx, STRESS_Y + 160);
-  p.bezierCurveTo(CX - fx, STRESS_Y + 40, CX - fx * 0.62, STRESS_Y - 40, CX, STRESS_Y - 40);
-  p.bezierCurveTo(CX + fx * 0.62, STRESS_Y - 40, CX + fx, STRESS_Y + 40, CX + fx, STRESS_Y + 160);
+  // the fingertip stays tucked under the nail: the skin starts at the sidewalls by the
+  // stress points and widens gently down the finger, so nothing bulges past the plate
+  const w0 = HALF * wf + 7;
+  p.lineTo(CX - fx, STRESS_Y + 190);
+  p.bezierCurveTo(CX - fx, STRESS_Y + 110, CX - w0 - 2, STRESS_Y + 78, CX - w0, STRESS_Y + 8);
+  p.lineTo(CX + w0, STRESS_Y + 8);
+  p.bezierCurveTo(CX + w0 + 2, STRESS_Y + 78, CX + fx, STRESS_Y + 110, CX + fx, STRESS_Y + 190);
   p.lineTo(CX + fx, SPR_Y1);
   p.closePath();
   g.fillStyle = skin;

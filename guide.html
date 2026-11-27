@@ -576,7 +576,8 @@ footer a { color: var(--accent); }
   }
   function fingerD(wf) {
     var fx = HALF * wf + 20;
-    return P().M(CX - fx, BASE + 140).L(CX - fx, STRESS + 160).C(CX - fx, STRESS + 40, CX - fx * 0.62, STRESS - 40, CX, STRESS - 40).C(CX + fx * 0.62, STRESS - 40, CX + fx, STRESS + 40, CX + fx, STRESS + 160).L(CX + fx, BASE + 140).Z().d();
+    var w0 = HALF * wf + 7;
+    return P().M(CX - fx, BASE + 140).L(CX - fx, STRESS + 190).C(CX - fx, STRESS + 110, CX - w0 - 2, STRESS + 78, CX - w0, STRESS + 8).L(CX + w0, STRESS + 8).C(CX + w0 + 2, STRESS + 78, CX + fx, STRESS + 110, CX + fx, STRESS + 190).L(CX + fx, BASE + 140).Z().d();
   }
   function foldD(wf) {
     var w = HALF * wf, wb = BED * wf, o = 7, sb = BASE - 60;
