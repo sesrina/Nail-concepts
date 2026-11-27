@@ -8,6 +8,7 @@ import { effectTexture } from './effects.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS } from './nails.js';
 import { hexToRgb, rgbToHex } from './colour.js';
+import { uid } from './store.js';
 
 const W = NW * RES;
 const H = NH * RES;
@@ -28,10 +29,12 @@ export class NailState {
     this.finish = 'glossy';
     this.shape = null; // overrides the set's shape for a feature nail
     this.blob = null; // cached PNG of the paint layer
+    this.key = uid(); // identifies this exact paint layer; changes with every edit (used for sync)
     this._content = false;
   }
   changed() {
     this.blob = null;
+    this.key = uid();
     this._content = undefined;
   }
   clear() {
@@ -767,7 +770,7 @@ export class Editor extends EventTarget {
     const top = nailTop(this.length);
     const w = img.width, h = img.height;
     const scale = Math.max((HALF * 2) / w, (BASE_Y - top) / h);
-    const it = { blob, img, w, h, x: CX, y: (top + BASE_Y) / 2 - 10, scale, rot: 0, opacity: 1, clip: true, flip: false };
+    const it = { key: uid(), blob, img, w, h, x: CX, y: (top + BASE_Y) / 2 - 10, scale, rot: 0, opacity: 1, clip: true, flip: false };
     this._push([nail]);
     nail.items.push(it);
     this.selected = { nail, item: it };
@@ -1003,6 +1006,7 @@ export class Editor extends EventTarget {
         if (!n.blob) n.blob = await new Promise((res) => n.canvas.toBlob(res, 'image/png'));
         out[h].push({
           paint: n.blob,
+          paintKey: n.key,
           finish: n.finish,
           shape: n.shape,
           items: n.items.map(({ img, ...rest }) => rest),
@@ -1029,12 +1033,13 @@ export class Editor extends EventTarget {
               n.ctx.drawImage(bmp, 0, 0, W, H);
               n._content = undefined;
               n.blob = src.paint;
+              if (src.paintKey) n.key = src.paintKey;
             } catch (_) {}
           }
           for (const it of src.items || []) {
             try {
               const img = await createImageBitmap(it.blob);
-              n.items.push({ ...it, img });
+              n.items.push({ ...it, img, key: it.key || uid() });
             } catch (_) {}
           }
         }

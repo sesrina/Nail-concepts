@@ -342,8 +342,17 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 .drop-hint { position: fixed; inset: 0; z-index: 70; background: rgba(43, 38, 38, .55); display: grid; place-items: center; pointer-events: none; }
 .drop-hint div { background: var(--panel); border: 2px dashed var(--accent); border-radius: 14px; padding: 28px 32px; font-weight: 600; max-width: 80vw; text-align: center; }
 
+/* in-app confirmation */
+.confirm { position: fixed; inset: 0; z-index: 80; background: rgba(30, 20, 20, .4); display: grid; place-items: center; padding: 24px; }
+.confirm-box { background: var(--panel); border-radius: 16px; padding: 20px; width: min(360px, 100%); box-shadow: 0 12px 40px rgba(30,20,20,.25); }
+.confirm-box p { margin: 0 0 18px; font-size: 16px; line-height: 1.45; }
+.confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.confirm-actions .pill-btn { flex: 1; }
+.pill-btn.danger { background: var(--danger); color: #fff; box-shadow: none; }
+.hint.center { text-align: center; margin: -6px 0 12px; }
+
 /* export */
-.export-preview { width: 100%; max-height: 52dvh; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); margin: 6px 0 14px; display: block; }
+.export-preview { -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; width: 100%; max-height: 52dvh; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); margin: 6px 0 14px; display: block; }
 a.pill-btn { text-decoration: none; }
 
 /* ---------- viewer ---------- */

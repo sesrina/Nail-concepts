@@ -31,4 +31,4 @@ python3 -m http.server 8000
 
 To use it on a phone or iPad, host it on any static host. With GitHub Pages: open the repository **Settings → Pages**, choose "Deploy from a branch", then pick the branch and `/ (root)`. Open the site in Safari and use **Share → Add to Home Screen**, and it runs full-screen and works offline.
 
-Designs are stored on the device in the browser (IndexedDB). They do not sync between devices, so export design sheets you want to keep elsewhere.
+Designs are stored on the device in the browser (IndexedDB). When the app is opened as a Claude artifact, sets, gels and reference photos also sync to your Claude account (`js/cloud.js`), so they follow you between phone and iPad. Hosted elsewhere, everything stays on the device.

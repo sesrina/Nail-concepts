@@ -260,6 +260,7 @@
 <div class="sheet" id="sheet-export" hidden>
   <div class="sheet-head"><h2>Design sheet</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
   <img class="export-preview" id="export-img" alt="Preview of the exported set">
+  <p class="hint center">Tip: press and hold the image to save it to Photos.</p>
   <div class="opt-row two">
     <button class="pill-btn big primary" id="btn-share"><svg><use href="#i-share"/></svg>Share</button>
     <a class="pill-btn big" id="btn-download" download="nail-set.png">Save image</a>
@@ -325,6 +326,16 @@
   <div class="g-search"><input type="search" id="g-search" placeholder="Search designs, clients or notes"></div>
   <div class="g-grid" id="g-grid"></div>
   <p class="empty" id="g-empty" hidden>No saved sets yet.</p>
+</div>
+
+<div class="confirm" id="confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
+  <div class="confirm-box">
+    <p id="confirm-msg"></p>
+    <div class="confirm-actions">
+      <button class="pill-btn" id="confirm-cancel">Cancel</button>
+      <button class="pill-btn danger" id="confirm-ok">Delete</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast" hidden></div>

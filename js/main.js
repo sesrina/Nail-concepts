@@ -4,6 +4,7 @@ import { db, uid, requestPersistence } from './store.js';
 import { renderExport, renderThumb } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer } from './photos.js';
 import { analyse } from './balance.js';
+import { Cloud } from './cloud.js';
 import { drawNail } from './render.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
@@ -494,6 +495,7 @@ $('#gel-form').addEventListener('submit', async (e) => {
   $('#gel-form').hidden = true;
   $('#gel-name').blur();
   await db.put('kv', gels, 'gels');
+  cloud.saveGels(gels);
   renderGels();
 });
 function renderGels() {
@@ -512,9 +514,10 @@ function renderGels() {
     li.querySelector('.use').addEventListener('click', () => { setColour(g.hex); closeSheets(); toast(g.name); });
     li.querySelector('.edit').addEventListener('click', () => showGelForm(g));
     li.querySelector('.del').addEventListener('click', async () => {
-      if (!confirm(`Remove "${g.name}" from your gel library?`)) return;
+      if (!(await askConfirm(`Remove "${g.name}" from your gel library?`, 'Remove'))) return;
       gels = gels.filter((x) => x !== g);
       await db.put('kv', gels, 'gels');
+      cloud.saveGels(gels);
       renderGels();
     });
     ul.append(li);
@@ -528,7 +531,12 @@ let viewerRec = null;
 async function renderBoard() {
   const grid = $('#board-grid');
   grid.innerHTML = '';
-  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
+  let recs = await Promise.all(meta.board.map((id) => db.get('photos', id)));
+  if (recs.some((r) => !r) && cloud.ready) {
+    await Promise.all(meta.board.map((id, i) => (recs[i] ? null : cloud.ensurePhoto(id).catch(() => {}))));
+    recs = await Promise.all(meta.board.map((id) => db.get('photos', id)));
+  }
+  recs = recs.filter(Boolean);
   $('#board-empty').hidden = recs.length > 0;
   for (const rec of recs) {
     const b = document.createElement('button');
@@ -549,6 +557,7 @@ async function addFiles(files) {
     try {
       const rec = await importPhoto(f);
       meta.board.push(rec.id);
+      cloud.pushPhoto(rec).catch(() => {});
       added++;
     } catch (err) {
       console.warn(err);
@@ -632,8 +641,8 @@ $('#v-place').addEventListener('click', async () => {
   editor.addPhotoItem(blob, img);
   toast(`Placed on ${FINGERS[editor.finger].toLowerCase()} — drag to move, corner handle to scale/rotate`);
 });
-$('#v-delete').addEventListener('click', () => {
-  if (!viewerRec || !confirm('Remove this photo from the set’s references?')) return;
+$('#v-delete').addEventListener('click', async () => {
+  if (!viewerRec || !(await askConfirm('Remove this photo from the set’s references?', 'Remove'))) return;
   meta.board = meta.board.filter((id) => id !== viewerRec.id);
   viewer.close();
   markDirty();
@@ -756,11 +765,18 @@ function fileName() {
   const base = [meta.name || 'nail-set', meta.client].filter(Boolean).join('-');
   return base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
 }
+$('#btn-download').addEventListener('click', async (e) => {
+  if (!cloud.downloads || !exportBlob) return; // a normal browser download
+  e.preventDefault();
+  if (await cloud.save(fileName(), exportBlob)) toast('Image saved');
+});
 $('#btn-share').addEventListener('click', async () => {
   if (!exportBlob) return;
   try {
     await navigator.share({ files: [new File([exportBlob], fileName(), { type: 'image/png' })], title: meta.name || 'Nail set' });
-  } catch (_) { /* cancelled */ }
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') toast('Sharing isn’t available here. Press and hold the image to save it.');
+  }
 });
 
 // ====================================================================== saving
@@ -788,6 +804,7 @@ function flush() {
       await db.put('sets', { ...snapshotMeta, design, thumb, updated: Date.now() });
       await db.put('kv', snapshotMeta.id, 'currentSet');
       status.textContent = 'Saved';
+      cloud.schedulePush(snapshotMeta.id);
     } catch (err) {
       console.error(err);
       status.textContent = 'Not saved — storage full?';
@@ -840,18 +857,21 @@ async function duplicateSet(id) {
   if (!rec) { toast('Make a change first, then duplicate'); return; }
   const copy = { ...rec, id: uid(), name: (rec.name || 'Untitled set') + ' (copy)', created: Date.now(), updated: Date.now(), board: [...(rec.board || [])] };
   await db.put('sets', copy);
+  cloud.schedulePush(copy.id);
   await openSet(copy);
   toast('Duplicated. Now editing the copy.');
 }
 
-async function deleteSet(id) {
+async function deleteSet(id, sync = true) {
   const all = await db.all('sets');
   const rec = all.find((r) => r.id === id);
   if (!rec) return;
   await db.del('sets', id);
   // remove inspo photos no other set uses
   const stillUsed = new Set(all.filter((r) => r.id !== id).flatMap((r) => r.board || []));
-  for (const pid of rec.board || []) if (!stillUsed.has(pid)) await db.del('photos', pid);
+  const gone = (rec.board || []).filter((pid) => !stillUsed.has(pid));
+  for (const pid of gone) await db.del('photos', pid);
+  if (sync) cloud.deleteSet(id, gone);
   if (id === meta.id) {
     dirty = false;
     meta = newMeta();
@@ -859,6 +879,29 @@ async function deleteSet(id) {
     syncMeta();
   }
 }
+
+// ====================================================================== account sync
+const cloud = new Cloud({
+  status: (text) => { status.textContent = text; },
+  remoteSet: async (rec) => {
+    // another device changed a set: show it if it's open and has no unsaved local edits
+    if (rec.id === meta.id && !dirty) {
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], created: rec.created || Date.now() };
+      await editor.load(rec.design);
+      syncMeta();
+      syncUI();
+    }
+    if (!$('#gallery').hidden) renderGallery();
+  },
+  remoteDelete: async (id) => {
+    await deleteSet(id, false);
+    if (!$('#gallery').hidden) renderGallery();
+  },
+  gels: (list) => {
+    gels = list;
+    renderGels();
+  },
+});
 
 // ====================================================================== gallery
 const thumbURLs = [];
@@ -894,7 +937,7 @@ async function renderGallery() {
     card.querySelector('.open').addEventListener('click', open);
     card.querySelector('.dup').addEventListener('click', async () => { await duplicateSet(rec.id); closeGallery(); });
     card.querySelector('.del').addEventListener('click', async () => {
-      if (!confirm(`Delete "${rec.name || 'Untitled set'}"? This can't be undone.`)) return;
+      if (!(await askConfirm(`Delete "${rec.name || 'Untitled set'}"? This can't be undone.`, 'Delete'))) return;
       await deleteSet(rec.id);
       renderGallery();
     });
@@ -912,6 +955,25 @@ $('#btn-gallery').addEventListener('click', openGallery);
 $('#g-close').addEventListener('click', closeGallery);
 $('#g-new').addEventListener('click', async () => { closeGallery(); await newSet(); });
 $('#g-search').addEventListener('input', () => renderGallery());
+
+// ====================================================================== confirmation
+function askConfirm(message, okLabel = 'Delete') {
+  return new Promise((resolve) => {
+    const box = $('#confirm');
+    $('#confirm-msg').textContent = message;
+    $('#confirm-ok').textContent = okLabel;
+    box.hidden = false;
+    const done = (v) => {
+      box.hidden = true;
+      $('#confirm-ok').onclick = $('#confirm-cancel').onclick = box.onclick = null;
+      resolve(v);
+    };
+    $('#confirm-ok').onclick = () => done(true);
+    $('#confirm-cancel').onclick = () => done(false);
+    box.onclick = (e) => { if (e.target === box) done(false); };
+    $('#confirm-cancel').focus();
+  });
+}
 
 // ====================================================================== toast
 let toastTimer = 0;
@@ -957,6 +1019,9 @@ async function start() {
   syncMeta();
   syncUI();
   syncHistory();
+  cloud.init().then((on) => {
+    if (on && cloud.downloads) $('#btn-share').hidden = true;
+  });
 }
 start();
 
