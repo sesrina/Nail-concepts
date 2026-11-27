@@ -13,6 +13,9 @@ A browser-based design tool for planning nail sets before appointments. It is bu
 - **Reference photos**: each set has its own photos from the camera roll or camera. You can sample colours from them, or crop part of a photo and place it on a nail, then move, scale, rotate, change its opacity and clip it to the nail shape.
 - **Gel library**: name colours after your actual gel shades (brand · shade · code).
 - **Saved sets**: each set has a design name, client, appointment date and notes. Browse, search, duplicate and edit them. Work saves automatically to the device.
+- **Balance check**: measures the visual weight of each nail and the colour proportions across the set, then gives feedback on balance, focal point, rhythm, colour and unity.
+- **Design guide**: an illustrated guide to balancing a set (`guide.html`), linked from each balance note.
+- **Pinterest and other inspiration**: import from Photos (several at once), paste a copied image, or drag images in on iPad.
 - **Design sheet export**: a client-ready image with both hands, details, the colours used and your notes, ready to share or save.
 
 Pinch to zoom, drag with two fingers to pan, and use the reset button to fit the view again. With a stylus, one finger also pans.

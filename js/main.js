@@ -3,6 +3,8 @@ import { SHAPES, LENGTHS, FINGERS, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence } from './store.js';
 import { renderExport, renderThumb } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer } from './photos.js';
+import { analyse } from './balance.js';
+import { drawNail } from './render.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -239,6 +241,8 @@ $('#sheet-more').addEventListener('click', async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   switch (act) {
+    case 'balance': runBalance(); break;
+    case 'guide': closeSheets(); openGuide(); break;
     case 'copy': openSheet('sheet-copy'); break;
     case 'mirror':
       closeSheets();
@@ -516,6 +520,51 @@ async function addFiles(files) {
   toast(added ? `${added} photo${added > 1 ? 's' : ''} added` : 'That photo could not be read');
 }
 $('#file-library').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+$('#btn-paste').addEventListener('click', async () => {
+  if (navigator.clipboard && navigator.clipboard.read) {
+    try {
+      const files = [];
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) files.push(new File([await item.getType(type)], 'pasted-image', { type }));
+      }
+      if (files.length) return addFiles(files);
+      return toast('No image on the clipboard. Copy an image first.');
+    } catch (_) { /* denied or unsupported: fall through */ }
+  }
+  toast('Paste isn’t available here. Save the image to Photos, then tap Photos.');
+});
+document.addEventListener('paste', (e) => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  const files = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  e.preventDefault();
+  if ($('#sheet-board').hidden) openSheet('sheet-board');
+  addFiles(files);
+});
+let dragDepth = 0;
+const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list');
+document.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('#drop-hint').hidden = false; });
+document.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop-hint').hidden = true; } });
+document.addEventListener('drop', async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  $('#drop-hint').hidden = true;
+  if ($('#sheet-board').hidden) openSheet('sheet-board');
+  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+  if (files.length) return addFiles(files);
+  const url = (e.dataTransfer.getData('text/uri-list') || '').split('\n').find((l) => /^https?:/.test(l));
+  if (!url) return;
+  try {
+    const blob = await (await fetch(url, { mode: 'cors' })).blob();
+    if (!blob.type.startsWith('image/')) throw new Error('not an image');
+    addFiles([new File([blob], 'dropped-image', { type: blob.type })]);
+  } catch (_) {
+    toast('That link can’t be imported directly. Save the image to Photos first.');
+  }
+});
 $('#file-camera').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
 
 async function openViewer(rec) {
@@ -551,6 +600,95 @@ $('#v-delete').addEventListener('click', () => {
   markDirty();
   renderBoard();
 });
+
+// ====================================================================== balance check + guide
+const TOPIC_LABEL = { focal: 'Focal point', balance: 'Balance', rhythm: 'Rhythm', colour: 'Colour', unity: 'Unity', scale: 'Scale' };
+const LEVEL_LABEL = { consider: 'Consider', tip: 'Tip', good: 'Good', info: 'Info' };
+
+function miniNail(nail) {
+  const c = document.createElement('canvas');
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  c.width = 40 * dpr;
+  c.height = 80 * dpr;
+  const g = c.getContext('2d');
+  const s = Math.min((40 * dpr) / NW, (80 * dpr) / (NH - 40));
+  g.setTransform(s, 0, 0, s, (40 * dpr - NW * s) / 2, 80 * dpr - (NH - 5) * s);
+  drawNail(g, nail, editor.shape, editor.length, { px: 1 / s });
+  return c;
+}
+
+function runBalance() {
+  openSheet('sheet-balance');
+  const res = analyse(editor, gels);
+  $('#bal-empty').hidden = !res.empty;
+  $('#bal-body').hidden = res.empty;
+  if (res.empty) return;
+
+  const hands = $('#bal-hands');
+  hands.innerHTML = '';
+  for (const h of ['R', 'L']) {
+    const w = res.hands[h];
+    if (!res[h].some((m) => m.painted > 0)) continue;
+    const median = [...w].sort((a, b) => a - b)[2];
+    const box = document.createElement('div');
+    box.className = 'bal-hand';
+    box.innerHTML = `<span>${h === 'R' ? 'Right' : 'Left'} hand</span><div class="bal-row"></div>`;
+    const row = box.querySelector('.bal-row');
+    editor.hands[h].forEach((nail, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'bal-nail' + (w[i] > median + 0.16 ? ' hero' : '');
+      cell.append(miniNail(nail));
+      const meter = document.createElement('div');
+      meter.className = 'meter';
+      meter.innerHTML = `<i style="width:${Math.round(Math.max(0.04, w[i]) * 100)}%"></i>`;
+      meter.title = `Visual weight ${Math.round(w[i] * 100)}`;
+      cell.append(meter, Object.assign(document.createElement('small'), { textContent: FINGERS[i] }));
+      row.append(cell);
+    });
+    hands.append(box);
+  }
+
+  const ratio = $('#bal-ratio');
+  ratio.innerHTML = '';
+  const pal = $('#bal-palette');
+  pal.innerHTML = '';
+  for (const p of res.palette) {
+    const seg = document.createElement('span');
+    seg.style.flex = String(p.share);
+    seg.style.background = p.hex;
+    ratio.append(seg);
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="swatch"></span><b></b><span></span>`;
+    li.querySelector('.swatch').style.setProperty('--c', p.hex);
+    li.querySelector('b').textContent = Math.round(p.share * 100) + '%';
+    li.querySelector('span:last-child').textContent = p.name || p.hex.toUpperCase();
+    pal.append(li);
+  }
+  $('#bal-harmony').textContent = res.harmony ? `Colour scheme: ${res.harmony.name} (${res.harmony.note}).` : '';
+
+  const list = $('#bal-findings');
+  list.innerHTML = '';
+  for (const f of res.findings) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="lvl ${f.level}"></span><span><span class="t"></span> <a href="#"></a></span>`;
+    li.querySelector('.lvl').textContent = LEVEL_LABEL[f.level];
+    li.querySelector('.t').textContent = f.text;
+    const a = li.querySelector('a');
+    a.textContent = `${TOPIC_LABEL[f.topic] || 'Guide'} →`;
+    a.addEventListener('click', (e) => { e.preventDefault(); openGuide(f.topic); });
+    list.append(li);
+  }
+}
+$('#btn-balance').addEventListener('click', runBalance);
+$('#btn-open-guide').addEventListener('click', () => openGuide());
+
+function openGuide(topic) {
+  closeSheets();
+  const frame = $('#guide-frame');
+  frame.src = 'guide.html?app' + (topic ? '#' + topic : '');
+  $('#guide-view').hidden = false;
+}
+$('#guide-close').addEventListener('click', () => { $('#guide-view').hidden = true; });
 
 // ====================================================================== export
 let exportBlob = null;

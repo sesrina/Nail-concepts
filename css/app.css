@@ -289,6 +289,49 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 .board-grid button { aspect-ratio: 1; border-radius: 8px; overflow: hidden; padding: 0; background: var(--bg-2); }
 .board-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+/* balance check */
+#bal-hands { display: flex; flex-direction: column; gap: 14px; }
+.bal-hand { border: 1px solid var(--line); border-radius: 12px; padding: 10px 10px 12px; }
+.bal-hand > span { font-size: 11.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+.bal-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; align-items: end; }
+.bal-nail { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.bal-nail canvas { width: 40px; height: 80px; }
+.bal-nail .meter { width: 100%; max-width: 52px; height: 5px; border-radius: 3px; background: var(--bg-2); overflow: hidden; }
+.bal-nail .meter i { display: block; height: 100%; background: var(--ink-soft); border-radius: 3px; }
+.bal-nail.hero .meter i { background: var(--accent); }
+.bal-nail small { font-size: 10.5px; color: var(--ink-soft); letter-spacing: .04em; }
+.bal-ratio { display: flex; height: 30px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.bal-ratio span { min-width: 2px; }
+.bal-pal { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.bal-pal li { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.bal-pal li .swatch { width: 22px; height: 22px; border-radius: 6px; }
+.bal-pal li span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bal-pal b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bal-findings { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.bal-findings li { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px; background: var(--bg); font-size: 14px; line-height: 1.45; }
+.bal-findings li .lvl { flex: none; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 4px 6px; border-radius: 5px; margin-top: 1px; }
+.lvl.consider { background: #f4e2e6; color: var(--accent); }
+.lvl.tip { background: #ece7e3; color: var(--ink-soft); }
+.lvl.good { background: #e2ede4; color: #3f6b4a; }
+.lvl.info { background: #e6e9ef; color: #4a5568; }
+.bal-findings a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.pill-btn.full { width: 100%; margin-top: 8px; }
+
+/* guide */
+.guide-view { position: fixed; inset: 0; z-index: 35; background: var(--bg); display: grid; grid-template-rows: auto 1fr; padding-top: var(--safe-t); }
+.guide-view > .topbar, .guide-view iframe { grid-area: auto; }
+.guide-view iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+
+/* reference photo import */
+.opt-row.three > * { flex: 1; padding: 0 8px; }
+.howto { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; }
+.howto summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; font-size: 14.5px; cursor: pointer; }
+.howto ol { margin: 0 0 14px; padding-left: 1.2em; font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
+.howto li { margin-bottom: 8px; }
+.howto strong { color: var(--ink); font-weight: 600; }
+.drop-hint { position: fixed; inset: 0; z-index: 70; background: rgba(43, 38, 38, .55); display: grid; place-items: center; pointer-events: none; }
+.drop-hint div { background: var(--panel); border: 2px dashed var(--accent); border-radius: 14px; padding: 28px 32px; font-weight: 600; max-width: 80vw; text-align: center; }
+
 /* export */
 .export-preview { width: 100%; max-height: 52dvh; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); margin: 6px 0 14px; display: block; }
 a.pill-btn { text-decoration: none; }

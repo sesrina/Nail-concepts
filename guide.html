@@ -1,0 +1,357 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Balancing a Nail Set</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column (~66ch) with full-width diagram plates; studio palette shared with the app. */
+:root {
+  --bg: #f6f3f0;
+  --paper: #ffffff;
+  --ink: #2b2626;
+  --soft: #6f6562;
+  --line: #e3dcd7;
+  --accent: #8f4357;
+  --good: #4f7a5a;
+  --bare: #efe5e2;
+  --bare-edge: #b9aeab;
+  --display: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1919; --paper: #262222; --ink: #efe8e5; --soft: #b3a8a4; --line: #3b3434;
+    --accent: #d98ea1; --good: #8fc29b; --bare: #3a3333; --bare-edge: #6c605d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1919; --paper: #262222; --ink: #efe8e5; --soft: #b3a8a4; --line: #3b3434;
+  --accent: #d98ea1; --good: #8fc29b; --bare: #3a3333; --bare-edge: #6c605d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 16px/1.65 var(--text);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 720px; margin: 0 auto; }
+header.intro { padding-block: 48px 28px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.eyebrow { font: 600 11.5px/1 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+h1 { font: 500 clamp(40px, 9vw, 60px)/1.02 var(--display); margin: 0 0 16px; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font: 500 clamp(30px, 6vw, 38px)/1.1 var(--display); margin: 0 0 12px; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--text); margin: 24px 0 6px; }
+p { margin: 0 0 14px; max-width: 66ch; }
+.lede { font-size: 18px; color: var(--soft); }
+section { padding-block: 40px 8px; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
+.num { font: 500 13px/1 var(--text); color: var(--soft); letter-spacing: .1em; display: block; margin-bottom: 10px; }
+ul, ol { padding-left: 1.2em; margin: 0 0 14px; max-width: 66ch; }
+li { margin-bottom: 6px; }
+strong { font-weight: 600; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.toc a { font: 500 13.5px/1 var(--text); color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 9px 12px; }
+.toc a:hover, .toc a:focus-visible { border-color: var(--ink); outline: none; }
+
+/* diagram plates */
+.plates { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 18px 0 20px; }
+.plate { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; min-width: 0; }
+.plate svg { display: block; width: 100%; height: auto; }
+.cap { display: flex; gap: 8px; align-items: baseline; margin-top: 8px; font-size: 13.5px; line-height: 1.45; color: var(--soft); }
+.tag { flex: none; font: 600 10.5px/1 var(--text); letter-spacing: .1em; text-transform: uppercase; padding: 5px 7px; border-radius: 6px; }
+.tag.yes { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.tag.no { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tag.info { color: var(--soft); background: color-mix(in srgb, var(--soft) 14%, transparent); }
+.lbl { fill: var(--soft); font: 500 7px var(--text); letter-spacing: .08em; text-transform: uppercase; }
+.bar-bg { fill: var(--line); }
+.bar { fill: var(--accent); }
+
+.callout { background: var(--paper); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 14px 16px; margin: 18px 0; }
+.callout p:last-child { margin: 0; }
+.ratio { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 10px 0 6px; border: 1px solid var(--line); }
+.ratio span { display: grid; place-items: center; font: 600 12px var(--text); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.tablewrap { overflow-x: auto; margin: 14px 0 18px; }
+th, td { text-align: left; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 11.5px var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+.checks { list-style: none; padding: 0; }
+.checks li { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.checks b { display: block; }
+footer { padding-top: 28px; font-size: 13.5px; color: var(--soft); }
+footer a { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <p class="eyebrow">Design guide · Nail Concepts</p>
+    <h1>Balancing a nail set</h1>
+    <p class="lede">The composition rules taught in art and design classes, translated to ten small canvases. Use it to plan sets that look intentional from across the room and still reward a close look.</p>
+    <nav class="toc" aria-label="Contents">
+      <a href="#weight">Visual weight</a><a href="#balance">Balance</a><a href="#focal">Focal point</a><a href="#rhythm">Rhythm</a>
+      <a href="#colour">Colour</a><a href="#scale">Scale &amp; placement</a><a href="#unity">Unity</a><a href="#recipes">Layouts</a><a href="#checks">Final checks</a>
+    </nav>
+  </header>
+
+  <section id="set">
+    <span class="num">00</span>
+    <h2>Think of the set as one picture</h2>
+    <p>Art classes teach you to judge the whole canvas before the details. A nail set works the same way, except the canvas is split into five pieces per hand. People read a hand as one image: the eye takes in the row of nails, finds the strongest nail, then moves along the others.</p>
+    <p>A few facts about that canvas shape every decision below:</p>
+    <ul>
+      <li><strong>The middle finger is the visual centre</strong> of each hand. Weight is judged left and right of it.</li>
+      <li><strong>The thumb sits apart.</strong> It is the largest nail but is often turned sideways in photos and in conversation, so it reads as a separate, supporting piece.</li>
+      <li><strong>The ring finger is the traditional accent.</strong> Clients expect it, so it feels "right" without explanation. You can break that convention, but do it on purpose.</li>
+      <li><strong>Two hands are seen together</strong> when clients take photos (hands side by side, or one hand holding a cup). Plan both.</li>
+    </ul>
+    <div class="plates"><div class="plate" data-hand="R" data-nails="#f2dcd3,#f2dcd3,#f2dcd3,#f2dcd3|dots|#8f4357,#f2dcd3" data-labels="1"></div></div>
+  </section>
+
+  <section id="weight">
+    <span class="num">01</span>
+    <h2>Visual weight</h2>
+    <p>Everything you put on a nail has <strong>visual weight</strong>: how strongly it pulls the eye. Balance is about distributing that weight, so you have to be able to judge it. These make a nail feel heavier:</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Heavier</th><th>Lighter</th></tr></thead>
+      <tbody>
+        <tr><td>Dark or highly saturated colour</td><td>Sheer, milky or nude tones</td></tr>
+        <tr><td>Strong contrast (black on white, white on burgundy)</td><td>Tone-on-tone, close values</td></tr>
+        <tr><td>Dense detail, small busy patterns</td><td>One simple motif, open space</td></tr>
+        <tr><td>Reflective or textured finishes: chrome, glitter, cat eye, 3D charms</td><td>Matte or plain gloss</td></tr>
+        <tr><td>Full coverage</td><td>Partial coverage: French, half moon, micro dots</td></tr>
+        <tr><td>Bigger nails (thumb, middle)</td><td>Smaller nails (pinky)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f2dcd3,#e8aab2,#8c1c2c,#8c1c2c|glitter|#d4af6a,#111111" data-bars="0.12,0.3,0.62,0.85,0.7"><p class="cap"><span class="tag info">Weight</span>The bars show how much each nail pulls the eye. Glitter on a dark base is the heaviest; a sheer nude barely registers.</p></div>
+    </div>
+    <p>A quick way to train your eye: squint at the set, or look at a photo in black and white. The nails you still notice are the heavy ones.</p>
+  </section>
+
+  <section id="balance">
+    <span class="num">02</span>
+    <h2>Balance</h2>
+    <p>Design classes describe three kinds of balance. Two of them matter for nails.</p>
+    <h3>Symmetrical balance</h3>
+    <p>Mirror the hand around the middle finger: index matches ring, thumb matches pinky. It feels calm, classic and bridal. The risk is that it can feel static, which is why many symmetrical sets still put a small accent in the centre.</p>
+    <h3>Asymmetrical balance</h3>
+    <p>Different nails, equal weight on each side. One heavy accent can be balanced by two lighter nails on the other side, the way a small dark shape balances a large pale one in a painting. This is where most interesting sets live.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f6efe9|french|#ffffff,#f6efe9|dots|#b98670,#b98670,#f6efe9|dots|#b98670,#f6efe9|french|#ffffff"><p class="cap"><span class="tag yes">Balanced</span>Symmetrical: thumb mirrors pinky, index mirrors ring, the middle anchors.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f4d4d6,#f4d4d6|line|#5a1622,#f4d4d6,#5a1622|heart|#f4d4d6,#f4d4d6|dots|#5a1622"><p class="cap"><span class="tag yes">Balanced</span>Asymmetrical: the dark ring accent is answered by detail on the index and pinky.</p></div>
+      <div class="plate" data-hand="R" data-nails="#5a1622|glitter|#d4af6a,#5a1622|chrome|#b9a7cf,#5a1622,#f4d4d6,#f4d4d6"><p class="cap"><span class="tag no">Leaning</span>All the weight sits on the thumb side. The hand looks tipped over.</p></div>
+    </div>
+    <h3>Balancing two hands</h3>
+    <ul>
+      <li><strong>Mirror</strong>: the left hand is a reflection of the right. Safest for clients who want a cohesive photo with both hands together.</li>
+      <li><strong>Echo</strong>: same palette and motifs, but the hero nail and details move. It looks more hand-painted and less stamped.</li>
+      <li><strong>Continue</strong>: the design runs across both hands (a gradient from left pinky to right pinky, or a line that flows across all ten). Check the total weight of each hand is similar.</li>
+    </ul>
+  </section>
+
+  <section id="focal">
+    <span class="num">03</span>
+    <h2>Focal point and emphasis</h2>
+    <p>Every strong composition has somewhere for the eye to land first. In a set that is the <strong>hero nail</strong>. Emphasis comes from contrast: the hero is darker, brighter, shinier, more detailed or more textured than the nails around it.</p>
+    <p>The common mistake is giving every nail a statement. When everything is emphasised, nothing is, and the set reads as noise. A useful structure per hand:</p>
+    <ul>
+      <li><strong>One hero</strong>: the most detailed or highest-contrast nail.</li>
+      <li><strong>One or two supporting nails</strong>: a simpler echo of the hero (a single line, a few dots, the same chrome without the art).</li>
+      <li><strong>The rest are rest</strong>: plain colour that lets the hero breathe.</li>
+    </ul>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#e7dff0,#e7dff0|dots|#8e7cd6,#e7dff0,#b9a7cf|chrome|#e7dff0,#e7dff0"><p class="cap"><span class="tag yes">One hero</span>Chrome ring nail leads, the dotted index supports, the rest stay quiet.</p></div>
+      <div class="plate" data-hand="R" data-nails="#8e7cd6|glitter|#ffffff,#e7dff0|heart|#c9707f,#111111|line|#ffffff,#b9a7cf|chrome|#e7dff0,#a3b8c9|dots|#ffffff"><p class="cap"><span class="tag no">Competing</span>Five statements. Each nail is nice alone, but there is nowhere to look first.</p></div>
+    </div>
+    <div class="callout"><p><strong>Rule of thumb:</strong> on short nails, use one hero per hand. On long nails, there is room for two, ideally on non-adjacent fingers (index and ring, or thumb and ring).</p></div>
+  </section>
+
+  <section id="rhythm">
+    <span class="num">04</span>
+    <h2>Rhythm and repetition</h2>
+    <p>Rhythm is how the eye travels from nail to nail. Design teaching names several kinds of rhythm, and each gives a set a different mood.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff"><p class="cap"><span class="tag info">Regular</span>The same treatment on every nail. Calm, polished, professional.</p></div>
+      <div class="plate" data-hand="R" data-nails="#111111,#f6efe9|dots|#111111,#111111,#f6efe9|dots|#111111,#111111"><p class="cap"><span class="tag info">Alternating</span>A–B–A–B–A. Playful but ordered. It works best with only two treatments.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f4d4d6,#e8aab2,#c9707f,#b3203a,#5a1622"><p class="cap"><span class="tag info">Progressive</span>A step change across the fingers: a gradient, or dots that grow. It leads the eye in one direction.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357"><p class="cap"><span class="tag info">Flowing</span>Lines or waves that seem to continue from one nail to the next. Organic and modern.</p></div>
+    </div>
+    <p>Regular spacing feels calm; irregular spacing feels energetic. Choose the rhythm to match the client's brief before you choose motifs.</p>
+  </section>
+
+  <section id="colour">
+    <span class="num">05</span>
+    <h2>Colour</h2>
+    <h3>Value first, hue second</h3>
+    <p>Value means how light or dark a colour is. It does most of the work: a design reads from a distance only if its parts have different values. Two different hues with the same value (a mid pink next to a mid lilac) blur together from across a table. If fine detail disappears, change the value of the detail colour, not its hue.</p>
+    <h3>Proportion</h3>
+    <p>A palette feels settled when one colour clearly leads. Interior designers use a 60-30-10 split as a starting point: a main colour, a supporting colour and a small accent. On nails, the main colour is usually the base on most nails, the supporting colour carries the art, and the accent is the pop on the hero nail. Treat the numbers as a guide, not a law.</p>
+    <div class="ratio" role="img" aria-label="Example proportion: 60 percent nude, 30 percent rose, 10 percent gold">
+      <span style="flex:60;background:#f2dcd3;color:#5a3a33">Main · 60%</span>
+      <span style="flex:30;background:#c9707f;color:#fff">Support · 30%</span>
+      <span style="flex:10;background:#d4af6a;color:#3a2c12">10%</span>
+    </div>
+    <p style="font-size:13.5px;color:var(--soft)">When every colour gets an equal share, none of them leads, and the set can look undecided.</p>
+    <h3>Harmony</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Scheme</th><th>What it is</th><th>Feels</th></tr></thead>
+      <tbody>
+        <tr><td>Monochrome</td><td>One hue in several values (blush, rose, berry)</td><td>Elegant, safe, easy to balance</td></tr>
+        <tr><td>Analogous</td><td>Neighbours on the colour wheel (pink, coral, peach)</td><td>Soft, cohesive, seasonal</td></tr>
+        <tr><td>Complementary</td><td>Opposites (sage and blush, navy and gold)</td><td>High energy. Let one side lead and use the other as the accent</td></tr>
+        <tr><td>Neutral plus pop</td><td>Nudes, whites and greys with one saturated colour</td><td>Modern and wearable, and the pop is the obvious focal point</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Temperature and the client</h3>
+    <p>Warm colours (reds, corals, golds) advance; cool colours (blues, lilacs, silver) recede. Many artists match the base temperature to the client's skin undertone and jewellery (warm golds or cool silvers), then use the opposite temperature for small accents. Hold the shade against the client's hand before committing. It is the only reliable test.</p>
+  </section>
+
+  <section id="scale">
+    <span class="num">06</span>
+    <h2>Scale and placement</h2>
+    <p>Proportion is the size of the parts relative to the whole. A motif that suits a long coffin swamps a short squoval.</p>
+    <ul>
+      <li><strong>Size motifs to the nail.</strong> On short nails, use fewer, smaller elements and keep them clear of the edges. Long and extra-long nails can carry bigger, elongated designs.</li>
+      <li><strong>Use the thirds.</strong> Divide the nail into thirds lengthwise. Motifs placed on a third line, slightly off centre, look more natural than motifs dead in the middle.</li>
+      <li><strong>Vertical lines lengthen</strong>, horizontal bands shorten. Use this to flatter short nail beds or wide nails.</li>
+      <li><strong>Respect the shape.</strong> Almond and stiletto narrow to a point, so keep dense detail in the wider lower two thirds, or use the taper to lead the eye to the tip. Coffin and square give you a flat free edge that suits French and bold tips.</li>
+      <li><strong>Leave negative space.</strong> Bare or sheer areas are part of the design. They give the eye a rest and make the detail look deliberate.</li>
+    </ul>
+    <div class="plates">
+      <div class="plate" data-hand="single" data-nails="#f6efe9|bigheart|#b3203a" data-short="1"><p class="cap"><span class="tag no">Crowded</span>The motif fills a short nail edge to edge.</p></div>
+      <div class="plate" data-hand="single" data-nails="#f6efe9|heart|#b3203a" data-short="1"><p class="cap"><span class="tag yes">Fitted</span>Smaller and placed on the lower third, with space around it.</p></div>
+    </div>
+  </section>
+
+  <section id="unity">
+    <span class="num">07</span>
+    <h2>Unity and variety</h2>
+    <p>Art teachers pair these two: unity makes a piece feel like one thing, and variety keeps it interesting. A set with no variety is flat; a set with no unity looks like ten different appointments.</p>
+    <p>The working method: <strong>change one thing at a time.</strong> If the hero nail has a new motif, keep it in the set's palette. If it introduces a new colour, repeat that colour somewhere else, even as a single dot or a thin line on another nail. Each nail should share at least one element with the others: colour, motif, finish, line direction or base.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#a3b8c9,#f6efe9|dots|#a3b8c9,#f6efe9,#d4af6a|chrome|#f6efe9,#f6efe9|line|#d4af6a"><p class="cap"><span class="tag yes">Tied in</span>The gold of the hero nail returns as a line on the pinky; the blue thumb returns as dots.</p></div>
+      <div class="plate" data-hand="R" data-nails="#a3b8c9,#f6efe9|dots|#a3b8c9,#f6efe9,#b3203a|glitter|#111111,#f6efe9"><p class="cap"><span class="tag no">Disconnected</span>The red glitter ring shares nothing with the rest, so it looks like a mistake rather than an accent.</p></div>
+    </div>
+  </section>
+
+  <section id="recipes">
+    <span class="num">08</span>
+    <h2>Layouts that work</h2>
+    <p>Reliable starting structures. Sketch one in the app, then adjust weight until the balance check is happy.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f2dcd3,#f2dcd3,#f2dcd3,#c9707f|dots|#ffffff,#f2dcd3"><p class="cap"><span class="tag info">Classic accent</span>Plain set, one ring statement. Quick, timeless, good for first-time clients.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f6efe9,#f6efe9|heart|#c9707f,#f6efe9,#f6efe9|heart|#c9707f,#f6efe9"><p class="cap"><span class="tag info">Paired accents</span>Index and ring share the art; the middle anchors between them.</p></div>
+      <div class="plate" data-hand="R" data-nails="#e8aab2|french|#ffffff,#e8aab2,#e8aab2|french|#ffffff,#e8aab2,#e8aab2|french|#ffffff"><p class="cap"><span class="tag info">Alternating</span>Two treatments, odd and even fingers. Symmetrical by nature.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f6efe9,#f4d4d6,#e8aab2,#c9707f,#8c1c2c"><p class="cap"><span class="tag info">Skittle gradient</span>One hue stepping darker towards the pinky. Mirror it on the other hand.</p></div>
+      <div class="plate" data-hand="R" data-nails="#111111|line|#d4af6a,#f6efe9,#f6efe9|moon|#111111,#f6efe9,#f6efe9|dots|#111111"><p class="cap"><span class="tag info">Statement thumb</span>The thumb carries the art; it is big enough to take it without unbalancing the row.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357"><p class="cap"><span class="tag info">Full set</span>Same art on every nail. It needs a simple motif and close values, or it gets loud.</p></div>
+    </div>
+  </section>
+
+  <section id="checks">
+    <span class="num">09</span>
+    <h2>Final checks before the appointment</h2>
+    <ul class="checks">
+      <li><b>The squint test</b>Blur your eyes or step back from the screen. One nail should still stand out per hand. If none do, add contrast to the hero. If several do, simplify.</li>
+      <li><b>The black-and-white test</b>Screenshot the design and view it in greyscale. If the art disappears, its value is too close to the base.</li>
+      <li><b>The cover test</b>Cover the hero nail with your finger. The rest of the hand should look calm but finished, not empty.</li>
+      <li><b>The tie-in test</b>For each nail, name one thing it shares with another nail. If you can't, add a link.</li>
+      <li><b>The two-hands test</b>Look at both hands side by side, the way the client will photograph them. Check that neither hand looks heavier overall.</li>
+      <li><b>The practicality test</b>Check the time and products. A balanced set the client can afford and wear for three weeks beats a perfect one that lifts.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>Principles adapted from standard art and design teaching on balance, emphasis, proportion, rhythm and unity (for example <a href="https://extension.okstate.edu/fact-sheets/principles-of-design-understanding-the-basics.html" target="_blank" rel="noopener">Oklahoma State Extension</a>, <a href="https://www.adobe.com/learn/express/web/graphic-design-basics" target="_blank" rel="noopener">Adobe's design basics</a> and <a href="https://dribbble.com/resources/principles-of-design" target="_blank" rel="noopener">Dribbble's principles of design</a>), plus common nail practice such as limiting dimensional accents to two or three fingers (<a href="https://www.glamnetic.com/blogs/news/best-3d-nail-designs" target="_blank" rel="noopener">Glamnetic</a>) and sizing embellishments to nail length.</p>
+  </footer>
+</div>
+
+<script>
+// Draws the hand diagrams from each plate's data attributes.
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+  var SCALE = [1.12, 0.93, 1.0, 0.93, 0.76];
+  var DY = [10, 2, 0, 2, 7];
+  var uid = 0;
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function nailPath(w, h) {
+    // almond-ish outline in a w x h box, cuticle at the bottom
+    return 'M0,' + (h - 6) + ' L0,' + (h * 0.42) + ' C0,' + (h * 0.16) + ' ' + (w * 0.3) + ',0 ' + (w / 2) + ',0 C' + (w * 0.7) + ',0 ' + w + ',' + (h * 0.16) + ' ' + w + ',' + (h * 0.42) +
+      ' L' + w + ',' + (h - 6) + ' Q' + (w / 2) + ',' + (h + 4) + ' 0,' + (h - 6) + ' Z';
+  }
+  function rand(seed) { return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+  function art(g, type, col, w, h, defs) {
+    if (!type) return;
+    if (type === 'french') el('path', { d: 'M-4,' + (h * 0.3) + ' Q' + (w / 2) + ',' + (h * 0.08) + ' ' + (w + 4) + ',' + (h * 0.3) + ' L' + (w + 4) + ',-4 L-4,-4 Z', fill: col }, g);
+    else if (type === 'moon') el('ellipse', { cx: w / 2, cy: h, rx: w * 0.42, ry: h * 0.26, fill: col }, g);
+    else if (type === 'dots') [[0.5, 0.35], [0.5, 0.55], [0.5, 0.75]].forEach(function (p) { el('circle', { cx: w * p[0], cy: h * p[1], r: w * 0.07, fill: col }, g); });
+    else if (type === 'line') el('line', { x1: w * 0.1, y1: h * 0.75, x2: w * 0.9, y2: h * 0.3, stroke: col, 'stroke-width': w * 0.06, 'stroke-linecap': 'round' }, g);
+    else if (type === 'stripe') el('rect', { x: w * 0.44, y: 0, width: w * 0.12, height: h, fill: col }, g);
+    else if (type === 'heart' || type === 'bigheart') {
+      var r = type === 'bigheart' ? w * 0.48 : w * 0.18, cx = w / 2, cy = type === 'bigheart' ? h * 0.5 : h * 0.64;
+      el('path', { d: 'M' + cx + ',' + (cy + r) + ' C' + (cx - r * 1.6) + ',' + (cy + r * 0.05) + ' ' + (cx - r * 0.95) + ',' + (cy - r * 1.3) + ' ' + cx + ',' + (cy - r * 0.5) + ' C' + (cx + r * 0.95) + ',' + (cy - r * 1.3) + ' ' + (cx + r * 1.6) + ',' + (cy + r * 0.05) + ' ' + cx + ',' + (cy + r) + ' Z', fill: col }, g);
+    } else if (type === 'glitter') {
+      var rnd = rand(7 + w);
+      for (var i = 0; i < 70; i++) el('circle', { cx: rnd() * w, cy: rnd() * h, r: 0.35 + rnd() * 0.9, fill: i % 3 ? col : '#ffffff', opacity: 0.6 + rnd() * 0.4 }, g);
+    } else if (type === 'chrome') {
+      var id = 'chr' + (uid++);
+      var lg = el('linearGradient', { id: id, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+      [['0', '#ffffff'], ['0.35', col], ['0.55', '#ffffff'], ['0.8', col], ['1', '#6f6a78']].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': s[1] }, lg); });
+      el('rect', { x: 0, y: 0, width: w, height: h, fill: 'url(#' + id + ')' }, g);
+    } else if (type === 'swirl') {
+      el('path', { d: 'M-2,' + (h * 0.7) + ' C' + (w * 0.3) + ',' + (h * 0.45) + ' ' + (w * 0.6) + ',' + (h * 0.85) + ' ' + (w + 2) + ',' + (h * 0.5), fill: 'none', stroke: col, 'stroke-width': w * 0.07, 'stroke-linecap': 'round' }, g);
+    }
+  }
+  function draw(plate) {
+    var specs = plate.dataset.nails.split(',');
+    var single = plate.dataset.hand === 'single';
+    var bars = plate.dataset.bars ? plate.dataset.bars.split(',').map(Number) : null;
+    var labels = plate.dataset.labels === '1';
+    var short = plate.dataset.short === '1';
+    var W = single ? 120 : 230, H = single ? 110 : (bars || labels ? 112 : 96);
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+    var defs = el('defs', {}, svg);
+    var desc = [];
+    var count = single ? 1 : 5;
+    for (var i = 0; i < count; i++) {
+      var s = single ? 1.6 : SCALE[i];
+      var w = 26 * s, h = (short ? 34 : 52) * s;
+      var cx = single ? W / 2 : 24 + i * 45.5;
+      var baseY = single ? 92 : 76 + DY[i];
+      var x = cx - w / 2, y = baseY - h;
+      var parts = (specs[i] || specs[0]).split('|');
+      var g = el('g', { transform: 'translate(' + x + ',' + y + ')' }, svg);
+      var cid = 'clip' + (uid++);
+      var cp = el('clipPath', { id: cid }, defs);
+      el('path', { d: nailPath(w, h) }, cp);
+      el('path', { d: nailPath(w, h), fill: parts[0] }, g);
+      var inner = el('g', { 'clip-path': 'url(#' + cid + ')' }, g);
+      art(inner, parts[1], parts[2] || '#ffffff', w, h, defs);
+      el('path', { d: nailPath(w, h), fill: 'none', stroke: 'var(--bare-edge)', 'stroke-width': 0.6 }, g);
+      el('path', { d: 'M' + (w * 0.2) + ',' + (h * 0.3) + ' L' + (w * 0.2) + ',' + (h * 0.7), stroke: '#ffffff', 'stroke-opacity': 0.45, 'stroke-width': w * 0.07, 'stroke-linecap': 'round' }, g);
+      if (!single && (labels || bars)) {
+        var t = el('text', { x: cx, y: H - (bars ? 16 : 4), 'text-anchor': 'middle', class: 'lbl' }, svg);
+        t.textContent = FINGERS[i];
+      }
+      if (bars) {
+        el('rect', { x: cx - 16, y: H - 9, width: 32, height: 4, rx: 2, class: 'bar-bg' }, svg);
+        el('rect', { x: cx - 16, y: H - 9, width: 32 * bars[i], height: 4, rx: 2, class: 'bar' }, svg);
+      }
+      desc.push((single ? 'Nail' : FINGERS[i]) + ': ' + (parts[1] ? parts[1] + ' on ' : 'plain ') + parts[0]);
+    }
+    svg.setAttribute('aria-label', desc.join('; '));
+    plate.insertBefore(svg, plate.firstChild);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.plate[data-nails]'), draw);
+  // inside the app the guide follows the app's light theme
+  if (/[?&]app\b/.test(location.search)) document.documentElement.setAttribute('data-theme', 'light');
+})();
+</script>
