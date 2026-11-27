@@ -26,6 +26,14 @@ export const LENGTHS = [
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
 
+// Natural nail proportions per finger (thumb to pinky), from caliper studies of adult nails:
+// the thumb is wider than it is long, the index is about square, the little finger is narrower.
+/** Width multiplier for each finger's nail relative to its length. */
+export const WIDTH = [1.1, 1.02, 1, 0.98, 0.95];
+/** Visible lunula height as a share of the nail bed: largest on the thumb, often hidden on the pinky. */
+export const LUNULA = [0.27, 0.18, 0.14, 0.1, 0.05];
+export const widthOf = (finger) => (finger == null ? 1 : WIDTH[finger] || 1);
+
 const pathCache = new Map();
 
 export function lengthUnits(length) {
@@ -38,22 +46,22 @@ export function nailTop(length) {
 }
 
 /** Where the nail leaves the fingertip (the "stress point"), in local units. */
-export const STRESS_Y = BASE_Y - 190;
+export const STRESS_Y = BASE_Y - 180;
 /** Half-width of the nail bed at the cuticle. */
-export const BED_HALF = 70;
+export const BED_HALF = 78;
 
 /**
  * Outline of a nail as a Path2D in local units, drawn like a practice-sheet template:
  * a rounded cuticle, sides that widen gently up to the stress point, then the free-edge shape.
  */
-export function nailPath(shape, length) {
-  const key = shape + '|' + length;
+export function nailPath(shape, length, wf = 1) {
+  const key = shape + '|' + length + '|' + wf;
   if (pathCache.has(key)) return pathCache.get(key);
   const L = lengthUnits(length);
   const y0 = BASE_Y;
   const top = y0 - L;
-  const w = HALF;
-  const wb = BED_HALF;
+  const w = HALF * wf;
+  const wb = BED_HALF * wf;
   const cx = CX;
   const sideBottom = y0 - 60;
   const ys = STRESS_Y;
@@ -72,13 +80,10 @@ export function nailPath(shape, length) {
 
   const p = new Path2D();
   p.moveTo(cx - wb, sideBottom);
-  // left side: widen from the cuticle to full width
-  if (tipStart < ys) {
-    p.quadraticCurveTo(cx - w, sideBottom - 30, cx - w, ys);
-    p.lineTo(cx - w, tipStart);
-  } else {
-    p.quadraticCurveTo(cx - w, (sideBottom + tipStart) / 2 + 10, cx - w, tipStart);
-  }
+  // left side: nearly parallel, widening gently from the cuticle to the stress point
+  const sideEnd = Math.max(tipStart, ys);
+  sideUp(p, cx, wb, w, sideBottom, sideEnd, -1);
+  if (tipStart < ys) p.lineTo(cx - w, tipStart);
 
   // free edge
   switch (shape) {
@@ -130,34 +135,66 @@ export function nailPath(shape, length) {
   }
 
   // right side back down, then the rounded cuticle
-  if (tipStart < ys) {
-    p.lineTo(cx + w, ys);
-    p.quadraticCurveTo(cx + w, sideBottom - 30, cx + wb, sideBottom);
-  } else {
-    p.quadraticCurveTo(cx + w, (sideBottom + tipStart) / 2 + 10, cx + wb, sideBottom);
-  }
-  p.bezierCurveTo(cx + wb, y0 + 20, cx - wb, y0 + 20, cx - wb, sideBottom);
+  if (tipStart < ys) p.lineTo(cx + w, ys);
+  sideDown(p, cx, wb, w, sideBottom, sideEnd, 1);
+  p.bezierCurveTo(cx + wb, y0 + 22, cx - wb, y0 + 22, cx - wb, sideBottom);
   p.closePath();
   pathCache.set(key, p);
   return p;
 }
 
+// Side of the plate between the cuticle (y = sb, half-width wb) and y = yEnd (half-width w).
+function sideUp(p, cx, wb, w, sb, yEnd, sign) {
+  const h = sb - yEnd;
+  p.bezierCurveTo(cx + sign * (wb + (w - wb) * 0.75), sb - h * 0.3, cx + sign * w, sb - h * 0.65, cx + sign * w, yEnd);
+}
+function sideDown(p, cx, wb, w, sb, yEnd, sign) {
+  const h = sb - yEnd;
+  p.bezierCurveTo(cx + sign * w, sb - h * 0.65, cx + sign * (wb + (w - wb) * 0.75), sb - h * 0.3, cx + sign * wb, sb);
+}
+
 /** Finger sidewall lines: leave the nail near the stress point, flare out and run down (open at the bottom). */
-let fingerPathCache = null;
-export function fingerPath() {
-  if (fingerPathCache) return fingerPathCache;
+const fingerCache = new Map();
+export function fingerPath(wf = 1) {
+  if (fingerCache.has(wf)) return fingerCache.get(wf);
   const p = new Path2D();
-  const fx = HALF + 18;
-  const y1 = STRESS_Y + 20;
+  const w = HALF * wf + 7;
+  const fx = w + 13;
+  const y1 = STRESS_Y + 8;
   const end = BASE_Y + 120;
-  p.moveTo(CX - HALF, y1);
-  p.bezierCurveTo(CX - HALF - 2, y1 + 70, CX - fx, y1 + 110, CX - fx, y1 + 190);
+  p.moveTo(CX - w, y1);
+  p.bezierCurveTo(CX - w - 2, y1 + 70, CX - fx, y1 + 110, CX - fx, y1 + 190);
   p.lineTo(CX - fx, end);
-  p.moveTo(CX + HALF, y1);
-  p.bezierCurveTo(CX + HALF + 2, y1 + 70, CX + fx, y1 + 110, CX + fx, y1 + 190);
+  p.moveTo(CX + w, y1);
+  p.bezierCurveTo(CX + w + 2, y1 + 70, CX + fx, y1 + 110, CX + fx, y1 + 190);
   p.lineTo(CX + fx, end);
-  fingerPathCache = p;
+  fingerCache.set(wf, p);
   return p;
+}
+
+/**
+ * Skin folds framing the nail plate: the proximal nail fold (the skin ridge just behind the
+ * cuticle) and the lateral nail folds (sidewalls) hugging the plate up to the stress points.
+ */
+const foldCache = new Map();
+export function foldPath(wf = 1) {
+  if (foldCache.has(wf)) return foldCache.get(wf);
+  const w = HALF * wf, wb = BED_HALF * wf, off = 7;
+  const sideBottom = BASE_Y - 60;
+  const p = new Path2D();
+  p.moveTo(CX - w - off, STRESS_Y + 8);
+  sideDown(p, CX, wb + off, w + off, sideBottom, STRESS_Y + 8, -1);
+  p.bezierCurveTo(CX - wb - off, BASE_Y + 40, CX + wb + off, BASE_Y + 40, CX + wb + off, sideBottom);
+  sideUp(p, CX, wb + off, w + off, sideBottom, STRESS_Y + 8, 1);
+  foldCache.set(wf, p);
+  return p;
+}
+
+/** The smile line: the curved distal edge of the pink nail bed, meeting the sides at the stress points. */
+export function smileCurve(ctx, wf = 1) {
+  const w = HALF * wf;
+  ctx.moveTo(CX - w - 4, STRESS_Y + 10);
+  ctx.quadraticCurveTo(CX, STRESS_Y - 44, CX + w + 4, STRESS_Y + 10);
 }
 
 /** French tip region: everything above a smile line whose centre sits at y. */
@@ -210,7 +247,7 @@ export function starPath(x, y, r) {
 }
 
 // Hand layout, right hand palm-down: thumb on the left.
-const SCALE = [1.06, 0.95, 1.0, 0.95, 0.84];
+const SCALE = [1.12, 0.95, 1.0, 0.95, 0.84];
 const X = [0, 232, 458, 684, 896];
 const DY = [0, 0, 0, 0, 0];
 const ROT = [0, 0, 0, 0, 0];
@@ -244,10 +281,10 @@ export function singleLayout(finger) {
 export function layoutBounds(layout, length) {
   const top = nailTop(length);
   const pts = [
-    [CX - HALF - 24, top - 16],
-    [CX + HALF + 24, top - 16],
-    [CX - HALF - 24, BASE_Y + 125],
-    [CX + HALF + 24, BASE_Y + 125],
+    [CX - HALF * 1.1 - 24, top - 16],
+    [CX + HALF * 1.1 + 24, top - 16],
+    [CX - HALF * 1.1 - 24, BASE_Y + 125],
+    [CX + HALF * 1.1 + 24, BASE_Y + 125],
   ];
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const { matrix } of layout) {

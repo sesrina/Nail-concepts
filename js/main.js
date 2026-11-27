@@ -605,7 +605,7 @@ $('#v-delete').addEventListener('click', () => {
 const TOPIC_LABEL = { focal: 'Focal point', balance: 'Balance', rhythm: 'Rhythm', colour: 'Colour', unity: 'Unity', scale: 'Scale' };
 const LEVEL_LABEL = { consider: 'Consider', tip: 'Tip', good: 'Good', info: 'Info' };
 
-function miniNail(nail) {
+function miniNail(nail, finger) {
   const c = document.createElement('canvas');
   const dpr = Math.min(devicePixelRatio || 1, 2);
   c.width = 40 * dpr;
@@ -613,7 +613,7 @@ function miniNail(nail) {
   const g = c.getContext('2d');
   const s = Math.min((40 * dpr) / NW, (80 * dpr) / (NH - 40));
   g.setTransform(s, 0, 0, s, (40 * dpr - NW * s) / 2, 80 * dpr - (NH - 5) * s);
-  drawNail(g, nail, editor.shape, editor.length, { px: 1 / s });
+  drawNail(g, nail, editor.shape, editor.length, { px: 1 / s, finger });
   return c;
 }
 
@@ -637,7 +637,7 @@ function runBalance() {
     editor.hands[h].forEach((nail, i) => {
       const cell = document.createElement('div');
       cell.className = 'bal-nail' + (w[i] > median + 0.16 ? ' hero' : '');
-      cell.append(miniNail(nail));
+      cell.append(miniNail(nail, i));
       const meter = document.createElement('div');
       meter.className = 'meter';
       meter.innerHTML = `<i style="width:${Math.round(Math.max(0.04, w[i]) * 100)}%"></i>`;

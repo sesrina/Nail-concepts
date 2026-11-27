@@ -64,6 +64,15 @@ strong { font-weight: 600; }
 .tag.yes { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
 .tag.no { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .tag.info { color: var(--soft); background: color-mix(in srgb, var(--soft) 14%, transparent); }
+.anat text { fill: var(--ink); font: 500 9px var(--text); }
+.anat .ld { stroke: var(--soft); stroke-width: .6; fill: none; }
+.anat .dot { fill: var(--accent); }
+.anat .plate { fill: #fbf9f8; stroke: #625855; stroke-width: 1; }
+.anat .bed { fill: #f4d9d3; }
+.anat .band { stroke: #e2a096; stroke-opacity: .6; stroke-width: 4; fill: none; }
+.anat .lun { fill: #fffaf8; opacity: .75; }
+.anat .fold { fill: #f3e0d8; stroke: #625855; stroke-opacity: .35; stroke-width: .7; }
+.anat .finger { stroke: #625855; stroke-width: 1; fill: none; }
 .lbl { fill: var(--soft); font: 500 7px var(--text); letter-spacing: .08em; text-transform: uppercase; }
 .bar-bg { fill: var(--line); }
 .bar { fill: var(--accent); }
@@ -91,7 +100,7 @@ footer a { color: var(--accent); }
     <p class="lede">The composition rules taught in art and design classes, translated to ten small canvases. Use it to plan sets that look intentional from across the room and still reward a close look.</p>
     <nav class="toc" aria-label="Contents">
       <a href="#weight">Visual weight</a><a href="#balance">Balance</a><a href="#focal">Focal point</a><a href="#rhythm">Rhythm</a>
-      <a href="#colour">Colour</a><a href="#scale">Scale &amp; placement</a><a href="#unity">Unity</a><a href="#recipes">Layouts</a><a href="#checks">Final checks</a>
+      <a href="#colour">Colour</a><a href="#scale">Scale &amp; placement</a><a href="#unity">Unity</a><a href="#recipes">Layouts</a><a href="#checks">Final checks</a><a href="#anatomy">Nail anatomy</a>
     </nav>
   </header>
 
@@ -263,8 +272,60 @@ footer a { color: var(--accent); }
     </ul>
   </section>
 
+  <section id="anatomy">
+    <span class="num">10</span>
+    <h2>Reference: the natural nail</h2>
+    <p>The templates in the app follow the anatomy of a real nail, seen from above. Knowing the parts helps you place designs so they work with the client's own nail rather than against it.</p>
+    <div class="plate">
+      <svg class="anat" viewBox="0 0 360 300" role="img" aria-label="Labelled diagram of a natural fingernail seen from above">
+        <defs><clipPath id="pl"><path d="M128,212 C122,182 120,162 120,140 L120,76 Q120,60 136,60 L224,60 Q240,60 240,76 L240,140 C240,162 238,182 232,212 C232,264 128,264 128,212 Z"/></clipPath></defs>
+        <path class="finger" d="M112,146 C110,190 100,200 100,232 L100,300 M248,146 C250,190 260,200 260,232 L260,300"/>
+        <path class="fold" d="M112,142 C112,166 114,186 120,214 C118,276 242,276 240,214 C246,186 248,166 248,142"/>
+        <path class="plate" d="M128,212 C122,182 120,162 120,140 L120,76 Q120,60 136,60 L224,60 Q240,60 240,76 L240,140 C240,162 238,182 232,212 C232,264 128,264 128,212 Z"/>
+        <g clip-path="url(#pl)">
+          <path class="bed" d="M110,148 Q180,108 250,148 L250,270 L110,270 Z"/>
+          <path class="band" d="M110,148 Q180,108 250,148"/>
+          <ellipse class="lun" cx="180" cy="254" rx="46" ry="34"/>
+        </g>
+        <path class="plate" style="fill:none" d="M128,212 C122,182 120,162 120,140 L120,76 Q120,60 136,60 L224,60 Q240,60 240,76 L240,140 C240,162 238,182 232,212 C232,264 128,264 128,212 Z"/>
+        <g>
+          <path class="ld" d="M102,80 H134"/><circle class="dot" cx="134" cy="80" r="1.8"/><text x="98" y="83" text-anchor="end">Free edge</text>
+          <path class="ld" d="M102,112 L178,127"/><circle class="dot" cx="178" cy="127" r="1.8"/><text x="98" y="115" text-anchor="end">Smile line</text>
+          <path class="ld" d="M102,140 H139"/><circle class="dot" cx="139" cy="139" r="1.8"/><text x="98" y="143" text-anchor="end">Onychodermal band</text>
+          <path class="ld" d="M102,182 H152"/><circle class="dot" cx="152" cy="182" r="1.8"/><text x="98" y="185" text-anchor="end">Nail bed</text>
+          <path class="ld" d="M102,232 L163,240"/><circle class="dot" cx="163" cy="240" r="1.8"/><text x="98" y="235" text-anchor="end">Lunula</text>
+          <path class="ld" d="M258,100 L226,128"/><circle class="dot" cx="226" cy="128" r="1.8"/><text x="262" y="103">Hyponychium</text><text x="262" y="114" style="fill:var(--soft)">under the free edge</text>
+          <path class="ld" d="M258,142 H241"/><circle class="dot" cx="241" cy="142" r="1.8"/><text x="262" y="145">Stress point</text>
+          <path class="ld" d="M258,178 H247"/><circle class="dot" cx="247" cy="178" r="1.8"/><text x="262" y="181">Lateral nail fold</text><text x="262" y="192" style="fill:var(--soft)">(sidewall)</text>
+          <path class="ld" d="M258,236 L216,249"/><circle class="dot" cx="216" cy="249" r="1.8"/><text x="262" y="239">Eponychium</text><text x="262" y="250" style="fill:var(--soft)">(cuticle)</text>
+          <path class="ld" d="M258,270 L200,268"/><circle class="dot" cx="200" cy="268" r="1.8"/><text x="262" y="273">Proximal nail fold</text>
+        </g>
+      </svg>
+    </div>
+    <h3>The parts, from cuticle to tip</h3>
+    <ul>
+      <li><strong>Proximal nail fold and eponychium (cuticle):</strong> the skin at the base. The eponychium is the thin edge that sticks to the plate.</li>
+      <li><strong>Lunula:</strong> the pale half moon is the only visible part of the matrix, where the nail grows from. It is usually largest on the thumb and shrinks towards the pinky, where it may not show at all. A long cuticle can hide it.</li>
+      <li><strong>Nail bed:</strong> the pink area under the plate, running from the lunula to the smile line. Together with the matrix it makes up the attached nail. The bed is roughly 75–85% of that length.</li>
+      <li><strong>Onychodermal band and smile line:</strong> a thin band, about 1–1.5 mm, where the bed ends. Its curved edge is the natural smile line, higher in the centre and dipping to meet the sides.</li>
+      <li><strong>Stress points:</strong> where the free edge leaves the sidewalls. It is the weakest point of an extension.</li>
+      <li><strong>Free edge and hyponychium:</strong> the part of the nail beyond the fingertip, with the protective skin seal underneath it.</li>
+      <li><strong>Lateral nail folds (sidewalls):</strong> the skin along each side. The plate curves down into them, called the C-curve.</li>
+    </ul>
+    <h3>Typical proportions</h3>
+    <p>Caliper studies of adult nails find the natural nail roughly as long as it is wide. The thumb is the widest and a little wider than it is long. The index is close to square. The little finger is the smallest and narrowest. One study reports averages of about 12.5 × 13.2 mm for the thumb, 10.5 × 10.1 mm for the index and 9.2 × 8.4 mm for the little finger. Every client differs, so look at their nail beds before you commit to a length.</p>
+    <h3>What it means for your designs</h3>
+    <ul>
+      <li><strong>Design to the smile line.</strong> Sheer and French work looks most natural when it follows the client's own smile line. On a short nail bed, setting the French line slightly deeper makes the bed look longer.</li>
+      <li><strong>Half moons should echo the lunula.</strong> Real lunulae are biggest on the thumb and shrink across the hand, so a half-moon design that does the same looks more natural than identical moons.</li>
+      <li><strong>Mind the stress points.</strong> Tapers for almond, stiletto and coffin start at or above the stress points. Heavy 3D work near them adds leverage where an extension is weakest.</li>
+      <li><strong>Keep key detail off the sidewalls.</strong> The C-curve tips the edges away from view, so art there gets squashed in photos. Keep the important part of a design in the centre of the nail.</li>
+      <li><strong>Leave a clean margin</strong> at the cuticle and sidewalls. Product flooded onto skin looks messy and lifts early.</li>
+    </ul>
+  </section>
+
   <footer>
-    <p>Principles adapted from standard art and design teaching on balance, emphasis, proportion, rhythm and unity (for example <a href="https://extension.okstate.edu/fact-sheets/principles-of-design-understanding-the-basics.html" target="_blank" rel="noopener">Oklahoma State Extension</a>, <a href="https://www.adobe.com/learn/express/web/graphic-design-basics" target="_blank" rel="noopener">Adobe's design basics</a> and <a href="https://dribbble.com/resources/principles-of-design" target="_blank" rel="noopener">Dribbble's principles of design</a>), plus common nail practice such as limiting dimensional accents to two or three fingers (<a href="https://www.glamnetic.com/blogs/news/best-3d-nail-designs" target="_blank" rel="noopener">Glamnetic</a>) and sizing embellishments to nail length.</p>
+    <p>Principles adapted from standard art and design teaching on balance, emphasis, proportion, rhythm and unity (for example <a href="https://extension.okstate.edu/fact-sheets/principles-of-design-understanding-the-basics.html" target="_blank" rel="noopener">Oklahoma State Extension</a>, <a href="https://www.adobe.com/learn/express/web/graphic-design-basics" target="_blank" rel="noopener">Adobe's design basics</a> and <a href="https://dribbble.com/resources/principles-of-design" target="_blank" rel="noopener">Dribbble's principles of design</a>), nail anatomy from <a href="https://my.clevelandclinic.org/health/body/nail-anatomy" target="_blank" rel="noopener">Cleveland Clinic</a>, <a href="https://www.ncbi.nlm.nih.gov/books/NBK539733/" target="_blank" rel="noopener">StatPearls</a> and <a href="https://pubmed.ncbi.nlm.nih.gov/24079579/" target="_blank" rel="noopener">de Berker (2013)</a>, nail measurements from <a href="https://www.researchgate.net/publication/284749698_Fingernail_Configuration" target="_blank" rel="noopener">fingernail configuration studies</a>, the lunula from <a href="https://en.wikipedia.org/wiki/Lunula_(anatomy)" target="_blank" rel="noopener">Wikipedia</a>, plus common nail practice such as limiting dimensional accents to two or three fingers (<a href="https://www.glamnetic.com/blogs/news/best-3d-nail-designs" target="_blank" rel="noopener">Glamnetic</a>) and sizing embellishments to nail length.</p>
   </footer>
 </div>
 

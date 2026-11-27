@@ -1,6 +1,6 @@
 // Balance check: measures each nail's visual weight and the set's colour proportions,
 // then turns them into feedback based on the design guide (guide.html).
-import { NW, NH, nailPath, FINGERS } from './nails.js';
+import { NW, NH, nailPath, FINGERS, widthOf } from './nails.js';
 import { drawItem } from './render.js';
 import { rgbToHex, rgbToHsv } from './colour.js';
 
@@ -9,14 +9,14 @@ const SW = Math.round(NW * S), SH = Math.round(NH * S);
 const BARE = { r: 239, g: 229, b: 226 };
 
 let maskCache = { key: '', data: null };
-function mask(shape, length) {
-  const key = shape + length;
+function mask(shape, length, finger) {
+  const key = shape + length + finger;
   if (maskCache.key === key) return maskCache.data;
   const c = document.createElement('canvas');
   c.width = SW; c.height = SH;
   const g = c.getContext('2d');
   g.setTransform(S, 0, 0, S, 0, 0);
-  g.fill(nailPath(shape, length));
+  g.fill(nailPath(shape, length, widthOf(finger)));
   maskCache = { key, data: g.getImageData(0, 0, SW, SH).data };
   return maskCache.data;
 }
@@ -24,18 +24,18 @@ function mask(shape, length) {
 const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 
 /** Measures one nail. Returns { weight, coverage, detail, contrast, buckets, light } */
-function measure(nail, shape, length) {
+function measure(nail, shape, length, finger) {
   const c = document.createElement('canvas');
   c.width = SW; c.height = SH;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(S, 0, 0, S, 0, 0);
   g.save();
-  g.clip(nailPath(shape, length));
+  g.clip(nailPath(shape, length, widthOf(finger)));
   g.drawImage(nail.canvas, 0, 0, NW, NH);
   for (const it of nail.items) if (it.clip) drawItem(g, it);
   g.restore();
   const d = g.getImageData(0, 0, SW, SH).data;
-  const m = mask(shape, length);
+  const m = mask(shape, length, finger);
 
   let inside = 0, painted = 0, contrastSum = 0, satSum = 0, edges = 0, pairs = 0, lightSum = 0;
   const buckets = new Map();
@@ -178,7 +178,7 @@ export function analyse(editor, gels = []) {
   const used = {};
   const allMeasures = [];
   for (const h of ['R', 'L']) {
-    const ms = editor.hands[h].map((n) => measure(n, editor.shape, editor.length));
+    const ms = editor.hands[h].map((n, i) => measure(n, editor.shape, editor.length, i));
     res.hands[h] = ms.map((m) => m.weight);
     used[h] = ms.some((m) => m.painted > 0);
     if (used[h]) allMeasures.push(...ms);

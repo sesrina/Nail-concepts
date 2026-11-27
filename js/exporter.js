@@ -22,8 +22,8 @@ function drawHand(ctx, editor, hand, rect, labels = true) {
   for (const e of layout) {
     const px = 1 / (s * Math.hypot(e.matrix.a, e.matrix.b));
     ctx.setTransform(base.multiply(e.matrix));
-    drawFinger(ctx, px);
-    drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px });
+    drawFinger(ctx, px, e.finger);
+    drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px, finger: e.finger });
     if (labels) drawLabel(ctx, FINGERS[e.finger], 30 / Math.hypot(e.matrix.a, e.matrix.b), false);
   }
   ctx.restore();

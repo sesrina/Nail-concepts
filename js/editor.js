@@ -1,6 +1,6 @@
 // The drawing surface: view transform, touch/stylus gestures, tools, history, and set data.
 import {
-  NW, NH, RES, CX, BASE_Y, HALF,
+  NW, NH, RES, CX, BASE_Y, HALF, widthOf,
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
   frenchPath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
@@ -196,13 +196,13 @@ export class Editor extends EventTarget {
 
   hitNail(x, y, tolUnits = 26) {
     const layout = this.layout;
-    const path = nailPath(this.shape, this.length);
     const h = this.hitCtx;
     // check the nail you're inside first, then close-to-edge
     for (const strict of [true, false]) {
       for (let i = layout.length - 1; i >= 0; i--) {
         const e = layout[i];
         const l = this.toLocal(e, x, y);
+        const path = nailPath(this.shape, this.length, widthOf(e.finger));
         if (h.isPointInPath(path, l.x, l.y)) return { entry: e, local: l };
         if (!strict) {
           h.lineWidth = tolUnits * 2;
@@ -581,7 +581,7 @@ export class Editor extends EventTarget {
         break;
       case 'fill':
         this._push([act.nail]);
-        this._floodFill(act.nail, act.local);
+        this._floodFill(act.nail, act.local, act.entry.finger);
         this.emit('used', this.colour);
         this._changed(act.nail);
         break;
@@ -652,13 +652,13 @@ export class Editor extends EventTarget {
   }
 
   // ---------------------------------------------------------------- fill
-  _outlineMask() {
-    const key = this.shape + this.length;
+  _outlineMask(finger) {
+    const key = this.shape + this.length + finger;
     if (this._maskKey === key) return this._maskData;
     const c = raster();
     const g = c.getContext('2d');
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    const path = nailPath(this.shape, this.length);
+    const path = nailPath(this.shape, this.length, widthOf(finger));
     g.fill(path);
     g.lineWidth = 2.5;
     g.stroke(path);
@@ -667,10 +667,10 @@ export class Editor extends EventTarget {
     return this._maskData;
   }
 
-  _floodFill(nail, local) {
+  _floodFill(nail, local, finger) {
     const sx = Math.round(local.x * RES), sy = Math.round(local.y * RES);
     if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
-    const mask = this._outlineMask();
+    const mask = this._outlineMask(finger);
     if (!mask[(sy * W + sx) * 4 + 3]) return;
     const img = nail.ctx.getImageData(0, 0, W, H);
     const d = img.data;
@@ -815,7 +815,7 @@ export class Editor extends EventTarget {
     const g = nail.ctx;
     g.save();
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    if (item.clip) g.clip(nailPath(this.shape, this.length));
+    if (item.clip) g.clip(nailPath(this.shape, this.length, widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
     drawItem(g, item);
     g.restore();
     nail.items = nail.items.filter((i) => i !== item);
@@ -949,7 +949,7 @@ export class Editor extends EventTarget {
     const layout = this.layout;
     for (const e of layout) {
       ctx.setTransform(base.multiply(e.matrix));
-      drawFinger(ctx, this.pxInLocal(e));
+      drawFinger(ctx, this.pxInLocal(e), e.finger);
     }
     const act = this.action;
     for (const e of layout) {
@@ -961,6 +961,7 @@ export class Editor extends EventTarget {
         else if (act.type === 'shape') live = { canvas: this.stroke, alpha: 1 };
       }
       drawNail(ctx, nail, this.shape, this.length, {
+        finger: e.finger,
         live,
         px: this.pxInLocal(e),
         selected: this.mode === 'hand' && e.finger === this.finger,
