@@ -261,6 +261,7 @@
   <label class="field"><span>Design name</span><input id="f-name" autocomplete="off" placeholder="e.g. Lilac chrome, coffin"></label>
   <label class="field"><span>Client</span><input id="f-client" autocomplete="off" placeholder="Client name"></label>
   <label class="field"><span>Appointment date</span><input id="f-date" type="date"></label>
+  <label class="field"><span>Appointment time</span><input id="f-time" type="time"></label>
   <div class="field">
     <span>Press-on sizes</span>
     <div class="sizes" id="f-sizes">
@@ -280,6 +281,8 @@
     </select>
   </label>
   <label class="field"><span>Notes</span><textarea id="f-notes" rows="4" placeholder="Products, prep, structure, timings, aftercare…"></textarea></label>
+  <a class="pill-btn big gcal" id="btn-gcal" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Add to Google Calendar</a>
+  <p class="hint" id="gcal-hint"></p>
   <p class="hint">Changes save automatically.</p>
 </div>
 

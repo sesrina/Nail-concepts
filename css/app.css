@@ -246,6 +246,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 }
 .field input:focus, .field textarea:focus, .gel-form input:focus, .g-search input:focus, .picker-row input:focus { border-color: var(--accent); }
 .field textarea { resize: vertical; }
+.gcal { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; text-decoration: none; color: var(--ink); }
+.gcal svg { width: 20px; height: 20px; }
+.gcal[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 
 /* art panel */
 .art-group { display: flex; flex-direction: column; gap: 2px; }
@@ -521,3 +524,4 @@ a.pill-btn { text-decoration: none; }
   .toast { bottom: 40px; }
   .topbar { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 }
+#gcal-hint { margin-bottom: 18px; }

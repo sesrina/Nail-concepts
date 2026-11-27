@@ -22,7 +22,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), notes: '', board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
 function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
@@ -532,11 +532,48 @@ function syncDetails() {
   $('#f-name').value = meta.name;
   $('#f-client').value = meta.client;
   $('#f-date').value = meta.date || '';
+  $('#f-time').value = meta.time || '';
   $('#f-notes').value = meta.notes;
   $('#f-system').value = meta.system || 'gel';
   $$('#f-sizes input').forEach((inp) => (inp.value = meta.sizes[inp.dataset.h][+inp.dataset.f] || ''));
+  syncCalendarLink();
 }
-$('#f-system').addEventListener('change', (e) => { meta.system = e.target.value; markDirty(); });
+
+/** A Google Calendar "new event" link for the appointment, prefilled with the set details. */
+const ymd = (t) => `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`;
+function calendarLink() {
+  if (!meta.date) return null;
+  const [y, mo, da] = meta.date.split('-').map(Number);
+  let dates;
+  if (meta.time) {
+    let mins = 120; // default, or the recreate plan's estimate plus a little buffer
+    try { const plan = buildPlan(editor, meta, gels); if (!plan.empty && plan.minutes) mins = Math.max(60, Math.ceil((plan.minutes + 15) / 15) * 15); } catch (err) { /* keep the default */ }
+    const [h, m] = meta.time.split(':').map(Number);
+    const start = new Date(y, mo - 1, da, h, m);
+    const end = new Date(start.getTime() + mins * 60000);
+    const hm = (t) => `T${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}00`;
+    dates = `${ymd(start)}${hm(start)}/${ymd(end)}${hm(end)}`;
+  } else {
+    dates = `${ymd(new Date(y, mo - 1, da))}/${ymd(new Date(y, mo - 1, da + 1))}`;
+  }
+  const title = ['Nails', meta.client, meta.name].filter(Boolean).join(' · ');
+  const sizes = ['R', 'L'].filter((h) => meta.sizes[h].some(Boolean)).map((h) => `${h === 'R' ? 'Right' : 'Left'} sizes: ${meta.sizes[h].map((v) => v || '-').join(', ')}`);
+  const details = [meta.name && `Design: ${meta.name}`, meta.system && `System: ${meta.system}`, ...sizes, meta.notes].filter(Boolean).join('\n');
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: title, dates, details });
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (meta.time && tz) q.set('ctz', tz);
+  return 'https://calendar.google.com/calendar/render?' + q.toString();
+}
+function syncCalendarLink() {
+  const a = $('#btn-gcal');
+  const url = calendarLink();
+  if (url) { a.href = url; a.removeAttribute('aria-disabled'); }
+  else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
+  $('#gcal-hint').textContent = !url ? 'Pick an appointment date first.'
+    : meta.time ? 'Opens Google Calendar with the appointment filled in, timed from the recreate plan. Check it and tap Save.'
+    : 'Opens Google Calendar with an all-day appointment. Add a time above for a timed one.';
+}
+$('#f-system').addEventListener('change', (e) => { meta.system = e.target.value; syncCalendarLink(); markDirty(); });
 $('#f-sizes').addEventListener('input', (e) => {
   const inp = e.target.closest('input');
   if (!inp) return;
@@ -545,10 +582,11 @@ $('#f-sizes').addEventListener('input', (e) => {
   syncMeta();
   markDirty();
 });
-for (const [id, key] of [['#f-name', 'name'], ['#f-client', 'client'], ['#f-date', 'date'], ['#f-notes', 'notes']]) {
+for (const [id, key] of [['#f-name', 'name'], ['#f-client', 'client'], ['#f-date', 'date'], ['#f-time', 'time'], ['#f-notes', 'notes']]) {
   $(id).addEventListener('input', (e) => {
     meta[key] = e.target.value;
     syncMeta();
+    syncCalendarLink();
     markDirty();
   });
 }
@@ -1331,7 +1369,7 @@ function savePrefs() {
 
 async function openSet(rec) {
   await flush();
-  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
   await editor.load(rec.design);
   dirty = false;
   status.textContent = '';
@@ -1388,7 +1426,7 @@ const cloud = new Cloud({
   remoteSet: async (rec) => {
     // another device changed a set: show it if it's open and has no unsaved local edits
     if (rec.id === meta.id && !dirty) {
-      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
       await editor.load(rec.design);
       syncMeta();
       syncUI();
