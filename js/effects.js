@@ -341,3 +341,94 @@ export function drawFinish(ctx, finish, top) {
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, NW, NH);
 }
+
+
+/**
+ * 3D chrome lines ("liquid metal"): turns a painted mask into raised, polished metal.
+ * The mask is blurred into a rounded height map; its slope gives a surface normal, which is
+ * shaded like chrome: bright highlight along the crest, dark reflective bands down the sides.
+ * Returns { metal, shadow } canvases the same size as the mask.
+ */
+export function chromeLines(mask, colour, radiusPx) {
+  const w = mask.width, h = mask.height;
+  const src = mask.getContext('2d').getImageData(0, 0, w, h).data;
+  const A = new Float32Array(w * h);
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let i = 0, p = 3; i < A.length; i++, p += 4) {
+    const a = src[p] / 255;
+    A[i] = a;
+    if (a > 0) {
+      const x = i % w, y = (i / w) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  const out = (c) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
+  const metal = out(), shadow = out();
+  if (x1 < 0) return { metal, shadow };
+  const r = Math.max(2, Math.round(radiusPx));
+  const pad = r * 3 + 2;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  let H = new Float32Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) H[y * bw + x] = A[(y + y0) * w + x + x0];
+  // two passes of a separable box blur ≈ a smooth bump
+  const tmp = new Float32Array(bw * bh);
+  const blur = (inp, o) => {
+    for (let y = 0; y < bh; y++) {
+      let s = 0;
+      for (let x = -r; x <= r; x++) s += inp[y * bw + Math.min(bw - 1, Math.max(0, x))];
+      for (let x = 0; x < bw; x++) {
+        tmp[y * bw + x] = s / (2 * r + 1);
+        s += inp[y * bw + Math.min(bw - 1, x + r + 1)] - inp[y * bw + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < bw; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += tmp[Math.min(bh - 1, Math.max(0, y)) * bw + x];
+      for (let y = 0; y < bh; y++) {
+        o[y * bw + x] = s / (2 * r + 1);
+        s += tmp[Math.min(bh - 1, y + r + 1) * bw + x] - tmp[Math.max(0, y - r) * bw + x];
+      }
+    }
+  };
+  const B = new Float32Array(bw * bh);
+  blur(H, B); blur(B, H);
+  const { r: cr, g: cg, b: cb } = hexToRgb(colour);
+  const mg = metal.getContext('2d');
+  const img = mg.createImageData(bw, bh);
+  const d = img.data;
+  const k = r * 2.2;
+  // light from the top left, viewer straight on
+  let lx = -0.45, ly = -0.65, lz = 0.62; const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
+  for (let y = 1; y < bh - 1; y++) {
+    for (let x = 1; x < bw - 1; x++) {
+      const i = y * bw + x;
+      const a = A[(y + y0) * w + x + x0];
+      if (a <= 0) continue;
+      const hh = Math.sqrt(H[i]);
+      const dx = (Math.sqrt(H[i + 1]) - Math.sqrt(H[i - 1])) * k;
+      const dy = (Math.sqrt(H[i + bw]) - Math.sqrt(H[i - bw])) * k;
+      let nx = -dx, ny = -dy, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      // chrome reflects its surroundings: banded brightness by surface angle, darker towards the sides
+      const t = ny * 0.85 + nx * 0.4;
+      let b = 0.14 + 0.85 * nz * nz * nz + 0.32 * Math.sin(t * 7 + 0.6) - 0.15 * (1 - hh);
+      const hx = lx, hy = ly, hz = lz + 1; const hl = Math.hypot(hx, hy, hz);
+      const spec = 1.2 * Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), 45);
+      const rim = Math.pow(Math.max(0, -(nx * lx + ny * ly)), 3) * 0.25;
+      b = Math.max(0.05, Math.min(1.15, b + rim));
+      const p = i * 4;
+      d[p] = Math.min(255, cr * b + 255 * spec);
+      d[p + 1] = Math.min(255, cg * b + 255 * spec);
+      d[p + 2] = Math.min(255, cb * b + 255 * spec);
+      d[p + 3] = a * 255;
+    }
+  }
+  mg.putImageData(img, x0, y0);
+  // soft contact shadow, offset away from the light
+  const sg = shadow.getContext('2d');
+  sg.drawImage(mask, 0, 0);
+  sg.globalCompositeOperation = 'source-in';
+  sg.fillStyle = 'rgba(35, 25, 35, 0.3)';
+  sg.fillRect(0, 0, w, h);
+  return { metal, shadow };
+}

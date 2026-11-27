@@ -215,6 +215,7 @@ const BRUSH_HINT = {
   flat: 'Flat: a chisel stroke for smile lines, one-stroke petals and sharp edges.',
   sponge: 'Sponge: speckled colour for ombré and textured looks.',
   bloom: 'Bloom: like blooming gel. Each drop spreads into a soft, watercolour spot. Hold still to let it spread; tap or drag to drop more.',
+  chrome: 'Chrome 3D: raised liquid-metal lines for swirls, webs, flames and outlines. Silver or grey gives mirror chrome; pick gold, rose or any colour for tinted metal.',
   blend: 'Blend: smudges paint that is already on the layer, to soften edges or blend two colours.',
 };
 $('#row-brushes').addEventListener('click', (e) => {

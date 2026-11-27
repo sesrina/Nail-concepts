@@ -507,6 +507,8 @@ export const GEMS = [
   { id: 'charmheart', label: 'Heart charm' },
   { id: 'charmbow', label: 'Bow charm' },
   { id: 'charmstar', label: 'Star charm' },
+  { id: 'sparkle4', label: 'Chrome sparkle' },
+  { id: 'starburst', label: 'Starburst' },
   { id: 'foil', label: 'Foil flakes' },
 ];
 export const isGem = (id) => GEMS.some((s) => s.id === id);
@@ -586,6 +588,31 @@ export function drawGem(g, it) {
       shadow(g, L, () => { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); });
       g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = metal(g, L, r, c); g.fill();
       g.beginPath(); g.ellipse(L.x * 15, L.y * 15, 11, 7, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fill();
+      break;
+    }
+    case 'sparkle4':
+    case 'starburst': {
+      // chrome 4-point sparkle; the starburst adds thin diagonal rays and a chrome ball in the middle
+      const pts = it.art === 'sparkle4' ? 4 : 8;
+      const spark = () => {
+        g.beginPath();
+        for (let k = 0; k < pts * 2; k++) {
+          const a = (k * Math.PI) / pts - Math.PI / 2;
+          const long = k % 2 === 0;
+          const rr = long ? (it.art === 'starburst' && k % 4 === 2 ? 30 : 48) : (it.art === 'sparkle4' ? 9 : 6);
+          g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        g.closePath();
+      };
+      shadow(g, L, spark);
+      spark();
+      g.fillStyle = metal(g, L, 48, c);
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.5; g.stroke();
+      if (it.art === 'starburst') {
+        g.beginPath(); g.arc(0, 0, 11, 0, Math.PI * 2); g.fillStyle = metal(g, L, 11, c); g.fill();
+        g.beginPath(); g.arc(L.x * 4, L.y * 4, 3.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();
+      }
       break;
     }
     case 'gemline': {

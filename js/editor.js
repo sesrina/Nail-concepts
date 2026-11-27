@@ -4,7 +4,7 @@ import {
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
   frenchPath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
-import { effectTexture } from './effects.js';
+import { effectTexture, chromeLines } from './effects.js';
 import { makeArt, isStamp, isPattern } from './art.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS, LENGTHS } from './nails.js';
@@ -121,7 +121,7 @@ export class Editor extends EventTarget {
     this.colour = '#c9707f';
     this.size = 10;
     this.shapeKind = 'dot';
-    this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | blend
+    this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | chrome | blend
     this.mirrorDraw = false; // paint both halves of the nail at once
     this.fillMode = 'solid'; // solid | gradient | aura | edge | outline
     this.colour2 = '#ffffff'; // second gradient colour
@@ -586,8 +586,9 @@ export class Editor extends EventTarget {
         const texture = this.tool === 'effect' ? effectTexture(this.effect, this.colour, { style: this.effectStyle, top: nailTop(this.lengthOf(nail)) }) : null;
         this.strokeCtx.clearRect(0, 0, W, H);
         this.maskCtx.clearRect(0, 0, W, H);
+        const chrome = this.tool === 'brush' && this.brushType === 'chrome';
         this.action = {
-          ...base, type: 'stroke', entry, nail, erase, texture,
+          ...base, type: 'stroke', entry, nail, erase, texture, chrome,
           alpha: texture ? this.strength : 1,
           last: local, lastW: this._width(e), dist: 0, t: performance.now(),
         };
@@ -629,8 +630,8 @@ export class Editor extends EventTarget {
 
   _dabOne(a, b, wa, wb) {
     const act = this.action;
-    const g = act.erase || act.texture ? this.maskCtx : this.strokeCtx;
-    let type = act.erase ? 'round' : this.brushType;
+    const g = act.erase || act.texture || act.chrome ? this.maskCtx : this.strokeCtx;
+    let type = act.erase || act.chrome ? 'round' : this.brushType;
     if (type === 'bloom') {
       if (act.texture) type = 'round';
       else return this._bloomDab(a, b, wb);
@@ -678,7 +679,7 @@ export class Editor extends EventTarget {
       return;
     }
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    g.fillStyle = g.strokeStyle = act.erase || act.texture ? '#fff' : this.colour;
+    g.fillStyle = g.strokeStyle = act.erase || act.texture || act.chrome ? '#fff' : this.colour;
     g.lineCap = 'round';
     g.lineJoin = 'round';
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
@@ -847,6 +848,18 @@ export class Editor extends EventTarget {
 
   _afterMove() {
     const act = this.action;
+    if (act && act.type === 'stroke' && act.chrome) {
+      // live preview: flat metal; the full 3D shading appears when you lift
+      const g = this.strokeCtx;
+      g.globalCompositeOperation = 'copy';
+      g.drawImage(this.mask, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      const grad = g.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, '#f4f4f8'); grad.addColorStop(0.5, this.colour); grad.addColorStop(1, '#8a8a96');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'source-over';
+    }
     if (act && act.type === 'stroke' && act.texture) {
       const g = this.strokeCtx;
       g.globalCompositeOperation = 'copy';
@@ -1091,6 +1104,19 @@ export class Editor extends EventTarget {
         this._changed(act.nail);
         break;
       case 'stroke':
+        if (act.chrome) {
+          this._push([act.nail]);
+          const { metal, shadow } = chromeLines(this.mask, this.colour, this.size * RES * 0.45);
+          const g = act.nail.ctx;
+          g.drawImage(shadow, RES * 1.5, RES * 2.5);
+          g.drawImage(metal, 0, 0);
+          act.nail.layer.record({ op: 'brush', colour: this.colour, brush: 'chrome' });
+          this.emit('used', this.colour);
+          this.strokeCtx.clearRect(0, 0, W, H);
+          this.maskCtx.clearRect(0, 0, W, H);
+          this._changed(act.nail);
+          break;
+        }
         if (act.texture && !act.moved && performance.now() - act.t0 < 350) {
           // a tap with an effect covers the whole nail
           this._push([act.nail]);
