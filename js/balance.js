@@ -183,7 +183,7 @@ export function analyse(editor, gels = []) {
   const used = {};
   const allMeasures = [];
   for (const h of ['R', 'L']) {
-    const ms = editor.hands[h].map((n, i) => measure(n, n.shape || editor.shape, editor.length, i));
+    const ms = editor.hands[h].map((n, i) => measure(n, n.shape || editor.shape, n.length || editor.length, i));
     res.hands[h] = ms.map((m) => m.weight);
     used[h] = ms.some((m) => m.painted > 0);
     if (used[h]) allMeasures.push(...ms);

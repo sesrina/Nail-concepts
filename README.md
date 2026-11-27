@@ -14,8 +14,16 @@ A browser-based design tool for planning nail sets before appointments. It is bu
 - **Reference photos**: each set has its own photos from the camera roll or camera. You can sample colours from them, or crop part of a photo and place it on a nail, then move, scale, rotate, change its opacity and clip it to the nail shape.
 - **Gel library**: name colours after your actual gel shades (brand · shade · code).
 - **Saved sets**: each set has a design name, client, appointment date and notes. Browse, search, duplicate and edit them. Work saves automatically to the device.
+- **Brushes**: round, liner (tapers with speed), airbrush, flat, sponge and blend, with **mirror drawing** that paints both halves of a nail at once.
+- **Fill**: solid or two-colour gradient.
+- **Gems and charms** (rhinestones, pearls, studs, gem lines, heart/bow/star charms, foil) and **text**, as editable pieces.
+- **Select tool**: tap any piece to edit it, or lasso part of the paint to move, resize or rotate it.
+- **Copy to chosen nails** (any combination, mirrored on the other hand), **saved designs** you can reuse in any set, **per-nail shape and length**, **placement guides**.
+- **Gestures**: two-finger tap to undo, three-finger tap to redo, hold still with the brush or fill to pick up a colour. A short tour runs on first launch (⋯ → Quick tour to replay).
+- **Photos**: get a 5-colour palette from a photo (matched to your gel library) and cut out stickers with background removal.
+- **Exports**: design sheet, square post, story, and a time-lapse video of the set being designed.
 - **Layers**: each nail has paint layers (add, choose which one you paint into, hide, fade, reorder, merge, delete) with every design, photo and 3D gel piece listed above them, each one editable on its own.
-- **How to recreate**: turns a set into an efficient step-by-step application plan in the right technical order (prep, base, colours batched by bottle, effects with magnet directions, art grouped by colour, top coats, full or isolated chrome, 3D gel), with time estimates and tips.
+- **How to recreate**: turns a set into an efficient step-by-step application plan for gel polish, BIAB, acrylic, dip powder or regular polish (chosen in Set details) in the right technical order (prep, base, colours batched by bottle, effects with magnet directions, art grouped by colour, top coats, full or isolated chrome, 3D gel), with time estimates and tips.
 - **Editable art**: designs (flowers, daisies, swirls, waves, leaves, sparkles, butterflies, bows, hearts, stars), clear 3D gel pieces and patterns (marble, leopard, tortoise and more) stay movable, resizable, rotatable and recolourable until merged.
 - **Balance check**: measures the visual weight of each nail and the colour proportions across the set, then gives feedback on balance, focal point, rhythm, colour and unity.
 - **Design guide**: an illustrated guide to balancing a set (`guide.html`), linked from each balance note.

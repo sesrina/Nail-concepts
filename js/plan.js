@@ -2,7 +2,16 @@
 // Steps follow the technical order of a gel service (prep, base, colour, art, top coat, powders,
 // 3D gel) and batch work by product so each colour is opened once and lamp cycles are shared.
 import { FINGERS, SHAPES, LENGTHS } from './nails.js';
-import { STAMPS, PATTERNS, GEL3D, is3D, isPattern } from './art.js';
+import { STAMPS, PATTERNS, GEL3D, GEMS, is3D, isPattern, isGem } from './art.js';
+
+// How the core steps read for each product system
+const SYSTEMS = {
+  gel: { name: 'gel polish', base: 'Thin base coat on every nail; cure.', coat: 'Two thin coats, curing after each.', top: 'No-wipe top coat, capping the free edge; cure.', lamp: true },
+  biab: { name: 'BIAB / builder gel', base: 'Builder gel (BIAB): a thin scrub-in layer, then float a bead to build the apex for strength; cure and refine the shape.', coat: 'Two thin coats of gel colour, curing after each.', top: 'No-wipe top coat, capping the free edge; cure.', lamp: true },
+  acrylic: { name: 'acrylic', base: 'Primer, then build the acrylic overlay or extensions bead by bead; let it set, file to shape and buff smooth. Colour then goes on with gel polish.', coat: 'Gel polish: two thin coats, curing after each.', top: 'No-wipe top coat, capping the free edge; cure.', lamp: true },
+  dip: { name: 'dip powder', base: 'Base resin and two or three dips in clear powder; activator, then file and buff.', coat: 'Resin then dip in the colour powder, twice; activator when done.', top: 'Dip top coat, two coats.', lamp: false },
+  polish: { name: 'regular polish', base: 'Base coat on every nail; let it dry.', coat: 'Two thin coats, letting each dry.', top: 'Quick-dry top coat over everything.', lamp: false },
+};
 
 const label = (h, i) => (h === 'R' ? 'R ' : 'L ') + FINGERS[i].toLowerCase();
 const POWDERS = ['chrome', 'glazed', 'holo'];
@@ -40,14 +49,23 @@ const GEL3D_HOW = 'Clear builder or 3D/emboss gel: pick up a bead with a dotting
 
 function listNails(nails) {
   const all = new Set(nails);
-  const hand = (h) => [0, 1, 2, 3, 4].map((i) => label(h, i));
-  if (all.size === 10) return 'all nails';
-  if (hand('R').every((n) => all.has(n)) && all.size === 5) return 'right hand';
-  if (hand('L').every((n) => all.has(n)) && all.size === 5) return 'left hand';
-  return [...all].join(', ');
+  if (all.size === 10) return 'all 10 nails';
+  const parts = [];
+  for (const h of ['R', 'L']) {
+    const hand = [0, 1, 2, 3, 4].map((i) => label(h, i));
+    if (hand.every((n) => all.has(n))) {
+      parts.push(h === 'R' ? 'right hand' : 'left hand');
+      hand.forEach((n) => all.delete(n));
+    }
+  }
+  const rest = [...all];
+  const text = [...parts, ...rest].join(' + ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function buildPlan(editor, meta, gels = []) {
+  const SYS = SYSTEMS[meta.system] || SYSTEMS.gel;
+  let gelOnly = false;
   const name = (hex) => (hex ? (gels.find((g) => g.hex === hex) || {}).name || hex.toUpperCase() : 'clear');
   const steps = new Map(); // key -> { order, title, detail, colour, nails:Set, minutes }
   const add = (key, order, title, detail, nail, minutes, colour = null) => {
@@ -71,12 +89,18 @@ export function buildPlan(editor, meta, gels = []) {
         const base = 30 + li * 10;
         for (const op of layer.ops) {
           if (op.colour) colours.add(op.colour);
-          if (op.op === 'fill') add(`fill|${li}|${op.colour}`, base, `Colour: ${name(op.colour)}`, 'Two thin coats, curing after each.', nl, 2, op.colour);
-          else if (op.op === 'brush') add(`brush|${li}|${op.colour}`, base + 4, `Freehand detail: ${name(op.colour)}`, 'Detail or liner brush; cure.', nl, 4, op.colour);
+          if (op.op === 'fill') add(`fill|${li}|${op.colour}`, base, `Colour: ${name(op.colour)}`, SYS.coat, nl, 2, op.colour);
+          else if (op.op === 'gradient') add(`grad|${li}|${op.colour}|${op.colour2}`, base + 0.5, `Gradient: ${name(op.colour)} to ${name(op.colour2)}`, 'Sponge both colours on and dab where they meet (or blend with a flat brush); cure, then repeat once for a smoother fade.', nl, 4, op.colour);
+          else if (op.op === 'blend') add(`blend|${li}`, base + 4.5, 'Blended detail', 'Blend the colours while still wet with a clean flat or fan brush, then cure.', nl, 2);
+          else if (op.op === 'brush') {
+            const B = { liner: ['Liner work', 'Long liner brush: light pressure for fine lines, press down for thicker ones; cure.'], airbrush: ['Airbrush shading', 'Airbrush, or dab with a sponge for a soft fade; build in thin layers and cure.'], sponge: ['Sponged texture', 'Dab with a makeup sponge for a speckled finish; cure.'], flat: ['Flat-brush strokes', 'Flat or angled brush, held at an angle for crisp edges; cure.'] }[op.brush] || ['Freehand detail', 'Detail or liner brush; cure.'];
+            add(`brush|${li}|${op.brush || 'round'}|${op.colour}`, base + 4, `${B[0]}: ${name(op.colour)}`, B[1], nl, op.brush === 'airbrush' ? 3 : 4, op.colour);
+          }
           else if (op.op === 'shape' && SHAPE_STEP[op.kind]) {
             const [t, d, m] = SHAPE_STEP[op.kind];
             add(`shape|${li}|${op.kind}|${op.colour}`, base + 3, `${t}: ${name(op.colour)}`, d + ' Cure.', nl, m, op.colour);
           } else if (op.op === 'effect') {
+            if (['cateye', ...POWDERS].includes(op.effect)) gelOnly = true;
             if (POWDERS.includes(op.effect)) {
               powderNails.add(nl);
               if (!op.whole) isolatedPowder = true;
@@ -99,13 +123,26 @@ export function buildPlan(editor, meta, gels = []) {
       });
       for (const it of n.items) {
         if (it.hidden) continue;
+        if (it.type === 'cut') { add('freehand', 214, 'Freehand detail', 'Paint with a detail brush; cure.', nl, 4); continue; }
         if (it.type !== 'art') { add('photo', 215, 'Reference artwork', 'Hand-paint from the reference photo, or use a decal/sticker cut to shape.', nl, 8); continue; }
         if (it.colour) colours.add(it.colour);
+        if (it.art === 'text') {
+          add(`text|${it.colour}`, 212, `Lettering: ${name(it.colour)}`, 'A fine liner brush, or nail stickers or stamping for crisp letters; cure.', nl, 4, it.colour);
+          continue;
+        }
+        if (isGem(it.art)) {
+          gelOnly = true;
+          const lbl = ((GEMS.find((g) => g.id === it.art) || {}).label || 'gem').toLowerCase();
+          add('gems', 316, 'Gems and charms', 'Place each piece with gem glue or a dot of builder gel and cure, then run top coat around the base of each piece (not over the stones) and cure.', nl, 1.5);
+          (steps.get('gems').pieces = steps.get('gems').pieces || new Set()).add(lbl);
+          continue;
+        }
         if (isPattern(it.art)) {
           const [t, d, m] = PATTERN_HOW[it.art];
           add(`pat|${it.art}|${it.colour}`, 200, `${t}: ${name(it.colour)}`, d, nl, m, it.colour);
         } else if (is3D(it.art)) {
           threeD = true;
+          gelOnly = true;
           const lbl = (GEL3D.find((g) => g.id === it.art) || {}).label || '3D gel';
           add(`3d|${it.colour || 'clear'}`, 320, `3D gel${it.colour ? ` (tinted ${name(it.colour)})` : ' (clear)'}`, GEL3D_HOW, nl, 2);
           steps.get(`3d|${it.colour || 'clear'}`).pieces = (steps.get(`3d|${it.colour || 'clear'}`).pieces || new Set()).add(lbl.toLowerCase());
@@ -135,8 +172,8 @@ export function buildPlan(editor, meta, gels = []) {
       ? `Choose tips${sizes ? ` (sizes ${sizes})` : ''}, file to ${len.toLowerCase()} ${shape.toLowerCase()}${feature.length ? `, with ${feature.join(', ')}` : ''}. Lightly buff the surface, dehydrate, and mount the tips on sticks in order so you can work all of them together.`
       : `Push back cuticles, shape to ${len.toLowerCase()} ${shape.toLowerCase()}${feature.length ? ` (feature nails: ${feature.join(', ')})` : ''}, lightly buff and dehydrate.`),
     null, presson ? 8 : 12);
-  add('base', 20, 'Base coat', 'Thin base coat on every nail; cure.', null, 5);
-  for (const nl of finishes.glossy) add('top-gloss', 300, 'Glossy top coat', 'No-wipe top coat, capping the free edge; cure.' + (powderNails.size ? ' On powder nails, cure fully before the powder step.' : ''), nl, 0.5);
+  add('base', 20, meta.system === 'biab' ? 'Builder gel base' : meta.system === 'acrylic' ? 'Acrylic' : meta.system === 'dip' ? 'Dip base' : 'Base coat', SYS.base, null, meta.system === 'acrylic' ? 35 : meta.system === 'biab' ? 15 : meta.system === 'dip' ? 20 : 5);
+  for (const nl of finishes.glossy) add('top-gloss', 300, 'Glossy top coat', SYS.top + (powderNails.size ? ' On powder nails, cure fully before the powder step.' : ''), nl, 0.5);
   for (const nl of finishes.matte) add('top-matte', 305, 'Matte top coat', 'Matte top coat; cure. Any chrome or 3D gel goes on after this, so it stays shiny against the matte.', nl, 0.4);
   if (steps.has('top-gloss')) steps.get('top-gloss').minutes += 2;
   if (steps.has('top-matte')) steps.get('top-matte').minutes += 2;
@@ -157,6 +194,7 @@ export function buildPlan(editor, meta, gels = []) {
     let detail = s.detail;
     if (s.pieces instanceof Map) detail = [...s.pieces].map(([p, tool]) => `${p}: ${tool}`).join('; ') + '. Paint everything in this colour together, then cure.';
     else if (s.pieces instanceof Set) detail = `${[...s.pieces].join(', ')}. ${detail}`;
+    if (!SYS.lamp && detail) detail = detail.replace(/ Cure\./g, ' Let it dry.').replace(/; cure/g, '; let it dry').replace(/, then cure/g, ', then let it dry').replace(/ curing after each/g, ' letting each dry');
     const nails = s.nails.size ? listNails([...s.nails]) : listNails(all);
     return { title: s.title, detail, nails, colour: s.colour, minutes: Math.round(s.minutes) };
   });
@@ -172,6 +210,8 @@ export function buildPlan(editor, meta, gels = []) {
   if (powderNails.size) tips.push('Powders only stick to a cured no-wipe top coat or a fresh tacky layer; keep them for the end so dust can’t land on wet colour.');
   if (threeD) tips.push('3D gel goes on last, over the cured top coat: place and cure one or two nails at a time so the beads keep their shape.');
   if (finishes.matte.size && (threeD || powderNails.size)) tips.push('Matte areas: apply the matte top coat before 3D gel or chrome, so shiny details pop against it.');
+  if (!SYS.lamp && gelOnly) tips.push(`Cat eye, chrome powders, 3D gel and gem gel need gel products and a lamp, so they don\u2019t work with ${SYS.name}. Do those nails in gel, or swap in a shimmer polish, foil or nail stickers.`);
+  if (!SYS.lamp) tips.push(`With ${SYS.name}, let each layer dry fully before painting art on top, or the colours will drag.`);
   if (steps.has('photo')) tips.push('Reference artwork is the slowest step; a decal or sticker saves time on busy days.');
 
   return { empty: false, steps: ordered, tips, minutes, nails: designed.length };

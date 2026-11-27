@@ -175,6 +175,7 @@ export function drawItem(ctx, it) {
  */
 export function drawNail(ctx, nail, shape, length, opts = {}) {
   shape = nail.shape || shape; // a feature nail can override the set's shape
+  length = nail.length || length;
   const presson = opts.skin === PRESSON;
   const t = tones(presson ? null : opts.skin || null);
   const finger = opts.finger == null ? 2 : opts.finger;
@@ -302,6 +303,25 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.lineWidth = Math.max(1.2 * px, 0.8);
     ctx.strokeStyle = presson ? 'rgba(120, 104, 100, 0.55)' : t.line;
     ctx.stroke(path);
+  }
+
+  if (opts.guides) {
+    // placement guides: centre line and thirds of the nail
+    ctx.save();
+    ctx.clip(path);
+    ctx.strokeStyle = 'rgba(143, 67, 87, 0.55)';
+    ctx.lineWidth = 1.2 * px;
+    ctx.setLineDash([6 * px, 5 * px]);
+    ctx.beginPath();
+    ctx.moveTo(CX, top);
+    ctx.lineTo(CX, BASE_Y);
+    for (const f of [1 / 3, 2 / 3]) {
+      const y = top + (BASE_Y - top) * f;
+      ctx.moveTo(0, y);
+      ctx.lineTo(NW, y);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   if (opts.selected) {

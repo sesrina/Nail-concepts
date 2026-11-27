@@ -24,6 +24,70 @@ export function photoURL(rec) {
   return urlCache.get(rec.id);
 }
 
+/**
+ * Sticker cut-out: removes the background colour connected to the crop's edges
+ * (works best on a plain or light background), with a soft edge.
+ */
+export function removeBackground(c) {
+  const g = c.getContext('2d');
+  const W = c.width, H = c.height;
+  const img = g.getImageData(0, 0, W, H);
+  const d = img.data;
+  // background colour: average of the border
+  let r = 0, gg = 0, b = 0, n = 0;
+  const add = (x, y) => { const i = (y * W + x) * 4; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; };
+  for (let x = 0; x < W; x += 2) { add(x, 0); add(x, H - 1); }
+  for (let y = 0; y < H; y += 2) { add(0, y); add(W - 1, y); }
+  r /= n; gg /= n; b /= n;
+  const tol = 70;
+  const near = (i) => Math.abs(d[i] - r) + Math.abs(d[i + 1] - gg) + Math.abs(d[i + 2] - b) < tol * 1.6;
+  const gone = new Uint8Array(W * H);
+  const stack = [];
+  for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
+  while (stack.length) {
+    const p = stack.pop();
+    if (gone[p] || !near(p * 4)) continue;
+    gone[p] = 1;
+    const x = p % W, y = (p - x) / W;
+    if (x > 0) stack.push(p - 1);
+    if (x < W - 1) stack.push(p + 1);
+    if (y > 0) stack.push(p - W);
+    if (y < H - 1) stack.push(p + W);
+  }
+  for (let p = 0; p < W * H; p++) {
+    if (gone[p]) { d[p * 4 + 3] = 0; continue; }
+    const x = p % W, y = (p - x) / W;
+    const edge = (x > 0 && gone[p - 1]) || (x < W - 1 && gone[p + 1]) || (y > 0 && gone[p - W]) || (y < H - 1 && gone[p + W]);
+    if (edge) d[p * 4 + 3] = 140;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/** The five main colours of an image (simple k-means on a small copy), most common first. */
+export function extractPalette(source, k = 5) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(source, 0, 0, 64, 64);
+  const d = g.getImageData(0, 0, 64, 64).data;
+  const px = [];
+  for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+  let cent = Array.from({ length: k }, (_, i) => px[Math.floor(((i + 0.5) / k) * px.length)].slice());
+  let counts = new Array(k).fill(0);
+  for (let it = 0; it < 8; it++) {
+    const sum = cent.map(() => [0, 0, 0]);
+    counts = new Array(k).fill(0);
+    for (const p of px) {
+      let best = 0, bd = Infinity;
+      cent.forEach((q, j) => { const dd = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (dd < bd) { bd = dd; best = j; } });
+      sum[best][0] += p[0]; sum[best][1] += p[1]; sum[best][2] += p[2]; counts[best]++;
+    }
+    cent = cent.map((q, j) => (counts[j] ? sum[j].map((v) => v / counts[j]) : q));
+  }
+  return cent.map((q, j) => ({ hex: rgbToHex({ r: q[0], g: q[1], b: q[2] }), n: counts[j] })).filter((x) => x.n).sort((a, b) => b.n - a.n).map((x) => x.hex);
+}
+
 export class PhotoViewer {
   constructor(root) {
     this.root = root;
@@ -230,14 +294,15 @@ export class PhotoViewer {
     L.querySelector('.hex').textContent = this.picked.toUpperCase();
   }
 
-  async cropBlob() {
+  async cropBlob(removeBg = false) {
     const { crop } = this;
     const k = Math.min(1, 1200 / Math.max(crop.w, crop.h));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(crop.w * k));
     c.height = Math.max(1, Math.round(crop.h * k));
     c.getContext('2d').drawImage(this.src, crop.x, crop.y, crop.w, crop.h, 0, 0, c.width, c.height);
-    const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+    if (removeBg) removeBackground(c);
+    const blob = await canvasToBlob(c, removeBg ? 'image/png' : 'image/jpeg', 0.92);
     const img = await createImageBitmap(blob);
     return { blob, img };
   }

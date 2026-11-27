@@ -13,7 +13,10 @@ const ACCENT = '#8f4357';
 function drawHand(ctx, editor, hand, rect, labels = true, sizes = null) {
   const layout = handLayout(hand);
   const presson = editor.skin === 'presson';
-  const b = layoutBounds(layout, editor.length, presson ? BASE_Y + 95 : BASE_Y + 190);
+  const order = LENGTHS.map((l) => l.id);
+  let len = editor.length;
+  for (const n of editor.hands[hand]) if (n.length && order.indexOf(n.length) > order.indexOf(len)) len = n.length;
+  const b = layoutBounds(layout, len, presson ? BASE_Y + 95 : BASE_Y + 190);
   const bw = b.maxX - b.minX, bh = b.maxY - b.minY;
   const s = Math.min(rect.w / bw, rect.h / bh);
   const ox = rect.x + (rect.w - bw * s) / 2 - b.minX * s;
@@ -172,6 +175,35 @@ export function renderExport(editor, meta, colours = []) {
   ctx.textAlign = 'right';
   ctx.fillText('Prepared ' + new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), W - M, H - 40);
   ctx.textAlign = 'left';
+  return c;
+}
+
+/** Square post (1080 x 1080) or story (1080 x 1920) for social media. */
+export function renderSocial(editor, meta, format = 'post') {
+  const W = 1080, H = format === 'story' ? 1920 : 1080;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#fbf7f4');
+  bg.addColorStop(1, '#f1e6e8');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const hands = ['R', 'L'].filter((h) => handHasContent(editor, h));
+  if (!hands.length) hands.push(editor.hand);
+  const area = format === 'story' ? { y: 300, h: 1400 } : { y: 120, h: 820 };
+  const each = area.h / hands.length;
+  hands.forEach((h, i) => drawHand(ctx, editor, h, { x: 60, y: area.y + i * each, w: W - 120, h: each - 20 }, false));
+  ctx.textAlign = 'center';
+  ctx.fillStyle = INK;
+  ctx.font = `500 ${format === 'story' ? 76 : 56}px ${SERIF}`;
+  ctx.fillText(meta.name || '', W / 2, format === 'story' ? 200 : 86);
+  ctx.fillStyle = SOFT;
+  ctx.font = `500 26px ${FONT}`;
+  const shape = (SHAPES.find((s) => s.id === editor.shape) || {}).label || '';
+  const lenL = (LENGTHS.find((l) => l.id === editor.length) || {}).label || '';
+  ctx.fillText(`${lenL} ${shape}`.trim().toUpperCase().split('').join(' '), W / 2, H - (format === 'story' ? 160 : 50));
   return c;
 }
 

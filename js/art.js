@@ -29,7 +29,7 @@ export const PATTERNS = [
   { id: 'aura', label: 'Aura' },
 ];
 
-export const isStamp = (id) => STAMPS.some((s) => s.id === id) || is3D(id);
+export const isStamp = (id) => STAMPS.some((s) => s.id === id) || is3D(id) || isGem(id);
 export const isPattern = (id) => PATTERNS.some((s) => s.id === id);
 
 const STAMP_BOX = 100; // stamps are drawn in a 100 x 100 box, radius 50
@@ -40,6 +40,7 @@ export function makeArt(art, colour, x, y, r, rot = 0, top = 215) {
     return { type: 'art', art, colour, top, x: CX, y: NH / 2, w: NW, h: NH, scale: 1, rot: 0, opacity: 1, clip: true, flip: false };
   }
   if (is3D(art)) colour = null; // clear gel unless tinted later
+  if (isGem(art) && !colour) colour = '#e8e8f0';
   return { type: 'art', art, colour, x, y, w: STAMP_BOX, h: STAMP_BOX, scale: (r * 2) / STAMP_BOX, rot, opacity: 1, clip: true, flip: false };
 }
 
@@ -346,6 +347,10 @@ export function drawArtContent(g, it) {
     g.drawImage(patternCanvas(it.art, it.colour, it.top ?? 215), -it.w / 2, -it.h / 2, it.w, it.h);
   } else if (is3D(it.art)) {
     draw3DGel(g, it);
+  } else if (isGem(it.art)) {
+    drawGem(g, it);
+  } else if (it.art === 'text') {
+    drawText(g, it);
   } else {
     drawStamp(g, it.art, it.colour);
   }
@@ -491,4 +496,155 @@ export function draw3DGel(g, it) {
     g.fill();
     g.restore();
   }
+}
+
+// ---------------------------------------------------------------- gems, charms and text
+export const GEMS = [
+  { id: 'rhinestone', label: 'Rhinestone' },
+  { id: 'pearl', label: 'Pearl' },
+  { id: 'stud', label: 'Stud' },
+  { id: 'gemline', label: 'Gem line' },
+  { id: 'charmheart', label: 'Heart charm' },
+  { id: 'charmbow', label: 'Bow charm' },
+  { id: 'charmstar', label: 'Star charm' },
+  { id: 'foil', label: 'Foil flakes' },
+];
+export const isGem = (id) => GEMS.some((s) => s.id === id);
+export const FONTS = [
+  { id: 'script', label: 'Script', css: '"Snell Roundhand", "Brush Script MT", "Segoe Script", cursive' },
+  { id: 'serif', label: 'Serif', css: '"Cormorant Garamond", "Playfair Display", Georgia, serif' },
+  { id: 'sans', label: 'Bold', css: '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif' },
+];
+
+// light from the top left of the nail, whatever the piece's rotation
+function lightDir(it) {
+  const r = -(it.rot || 0);
+  const x = -Math.cos(r) + Math.sin(r), y = -Math.sin(r) - Math.cos(r);
+  return { x: x / Math.SQRT2, y: y / Math.SQRT2 };
+}
+function metal(g, L, r, c) {
+  const grad = g.createLinearGradient(L.x * r, L.y * r, -L.x * r, -L.y * r);
+  grad.addColorStop(0, lighten(c, 0.85));
+  grad.addColorStop(0.35, lighten(c, 0.25));
+  grad.addColorStop(0.6, darken(c, 0.35));
+  grad.addColorStop(1, lighten(c, 0.15));
+  return grad;
+}
+function shadow(g, L, draw) {
+  g.save();
+  g.translate(-L.x * 4, -L.y * 5);
+  g.fillStyle = 'rgba(50, 25, 25, 0.22)';
+  draw();
+  g.fill();
+  g.restore();
+}
+
+export function drawGem(g, it) {
+  const c = it.colour || '#e8e8f0';
+  const L = lightDir(it);
+  switch (it.art) {
+    case 'rhinestone': {
+      const r = 42;
+      const oct = () => { g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + Math.PI / 8; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+      shadow(g, L, oct);
+      oct();
+      g.fillStyle = darken(c, 0.25);
+      g.fill();
+      // facets
+      for (let k = 0; k < 8; k++) {
+        const a1 = (k * Math.PI) / 4 + Math.PI / 8, a2 = a1 + Math.PI / 4;
+        const lit = 0.5 + 0.5 * Math.cos((a1 + Math.PI / 8) - Math.atan2(L.y, L.x));
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+        g.lineTo(Math.cos(a2) * r, Math.sin(a2) * r);
+        g.closePath();
+        g.fillStyle = lit > 0.5 ? lighten(c, 0.2 + lit * 0.5) : darken(c, (1 - lit) * 0.45);
+        g.fill();
+      }
+      g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + Math.PI / 8; g.lineTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); } g.closePath();
+      g.fillStyle = lighten(c, 0.35); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.5; g.stroke();
+      // sparkle glint
+      g.fillStyle = 'rgba(255,255,255,0.95)';
+      g.beginPath(); g.arc(L.x * 18, L.y * 18, 6, 0, Math.PI * 2); g.fill();
+      break;
+    }
+    case 'pearl': {
+      const r = 42;
+      shadow(g, L, () => { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); });
+      const grad = g.createRadialGradient(L.x * 16, L.y * 16, 2, 0, 0, r);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.45, mix('#f7f2ea', c, 0.25));
+      grad.addColorStop(1, darken(mix('#e9dfd2', c, 0.3), 0.15));
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = grad; g.fill();
+      g.beginPath(); g.ellipse(L.x * 18, L.y * 18, 10, 6, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();
+      break;
+    }
+    case 'stud': {
+      const r = 40;
+      shadow(g, L, () => { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); });
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = metal(g, L, r, c); g.fill();
+      g.beginPath(); g.ellipse(L.x * 15, L.y * 15, 11, 7, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fill();
+      break;
+    }
+    case 'gemline': {
+      for (let k = -2; k <= 2; k++) {
+        g.save(); g.translate(k * 19, 0); g.scale(0.22, 0.22);
+        drawGem(g, { ...it, art: 'rhinestone' });
+        g.restore();
+      }
+      break;
+    }
+    case 'charmheart':
+    case 'charmstar':
+    case 'charmbow': {
+      const path = it.art === 'charmheart' ? heartPath(0, 4, 40) : it.art === 'charmstar' ? starPath(0, 2, 48) : null;
+      if (path) {
+        g.save(); g.translate(-L.x * 4, -L.y * 5); g.fillStyle = 'rgba(50,25,25,0.22)'; g.fill(path); g.restore();
+        g.fillStyle = metal(g, L, 46, c); g.fill(path);
+        g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2; g.stroke(path);
+      } else {
+        g.save(); g.translate(-L.x * 4, -L.y * 5); g.globalAlpha = 0.25; drawStamp(g, 'bow', '#3a2020'); g.restore();
+        g.save();
+        drawStamp(g, 'bow', c);
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = metal(g, L, 46, c);
+        g.fillRect(-60, -60, 120, 120);
+        g.restore();
+      }
+      g.beginPath(); g.ellipse(L.x * 16, L.y * 16, 8, 4, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fill();
+      break;
+    }
+    case 'foil': {
+      let s = 9;
+      const rand = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      for (let k = 0; k < 16; k++) {
+        const x = (rand() - 0.5) * 80, y = (rand() - 0.5) * 80, r = 5 + rand() * 12;
+        g.beginPath();
+        for (let j = 0; j < 5; j++) { const a = j * 1.3 + rand(); g.lineTo(x + Math.cos(a) * r * (0.5 + rand()), y + Math.sin(a) * r * (0.5 + rand())); }
+        g.closePath();
+        g.fillStyle = rand() < 0.5 ? lighten(c, 0.5) : darken(c, 0.15);
+        g.fill();
+      }
+      break;
+    }
+  }
+}
+
+export function measureText(text, font) {
+  const g = document.createElement('canvas').getContext('2d');
+  g.font = `600 40px ${(FONTS.find((f) => f.id === font) || FONTS[0]).css}`;
+  return Math.max(30, g.measureText(text || ' ').width + 10);
+}
+export function drawText(g, it) {
+  g.font = `600 40px ${(FONTS.find((f) => f.id === it.font) || FONTS[0]).css}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = it.colour || '#111111';
+  g.fillText(it.text || '', 0, 2);
+}
+export function makeText(text, font, colour, x, y) {
+  const w = measureText(text, font);
+  return { type: 'art', art: 'text', text, font, colour, x, y, w, h: 60, scale: 1.1, rot: 0, opacity: 1, clip: true, flip: false };
 }

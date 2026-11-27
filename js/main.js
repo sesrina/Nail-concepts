@@ -1,14 +1,14 @@
 import { Editor } from './editor.js';
 import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
-import { renderExport, renderThumb } from './exporter.js';
-import { importPhoto, photoURL, PhotoViewer } from './photos.js';
+import { renderExport, renderThumb, renderSocial } from './exporter.js';
+import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
 import { drawNail } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
-import { STAMPS, PATTERNS, GEL3D, isStamp, isPattern, is3D } from './art.js';
+import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
 import { drawItem } from './render.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
@@ -22,7 +22,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), notes: '', board: [], colours: [], sizes: emptySizes(), created: Date.now() });
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), notes: '', board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
 function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
@@ -62,6 +62,27 @@ function syncUI() {
         }[k] || '';
   }
   $$('#row-shapes [data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === editor.shapeKind));
+  if (t === 'shape') {
+    $$('#art-tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === artTab));
+    $$('[data-tab-row]').forEach((r) => (r.hidden = r.dataset.tabRow !== artTab));
+    $$('#row-fonts [data-font]').forEach((b) => b.classList.toggle('on', b.dataset.font === textFont));
+    if (artTab === 'text' && !editor.selected) {
+      $('#row-size').hidden = true;
+      $('#shape-hint').textContent = 'Type a word or initials, pick a style, then tap Add. Drag it into place and use the corner to size it.';
+    }
+  }
+  $$('#row-brushes [data-brush]').forEach((b) => b.classList.toggle('on', b.dataset.brush === editor.brushType));
+  $('#btn-mirror-draw').classList.toggle('on', editor.mirrorDraw);
+  $('#brush-hint').textContent = BRUSH_HINT[editor.brushType] + ' Hold still to pick up a colour.';
+  $$('#seg-fill [data-fill]').forEach((b) => b.classList.toggle('on', b.dataset.fill === editor.fillMode));
+  $('#grad-to-row').hidden = editor.fillMode !== 'gradient';
+  $('#colour2-swatch').style.setProperty('--c', editor.colour2);
+  $('#fill-hint').textContent = editor.fillMode === 'gradient'
+    ? 'Drag across a nail from where the first colour starts to where the second ends. Tap for tip-to-cuticle.'
+    : 'Tap inside a nail to fill that area; great for base colour. Hold still to pick up a colour instead.';
+  $('#btn-lasso').classList.toggle('on', editor.lassoMode);
+  $('#select-hint').textContent = editor.lassoMode ? 'Draw around the paint you want to move. It becomes a piece you can drag, size and rotate.' : 'Tap any design, photo or cut-out on a nail to move, resize or edit it.';
+  $('#btn-guides').classList.toggle('on', editor.guides);
   $$('#row-effects [data-effect]').forEach((b) => b.classList.toggle('on', b.dataset.effect === editor.effect));
   $$('#row-cat-styles [data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === editor.effectStyle));
   if (t === 'effect') $('#row-cat-styles').hidden = editor.effect !== 'cateye';
@@ -135,7 +156,7 @@ $('#size').addEventListener('input', (e) => {
 });
 $('#strength').addEventListener('input', (e) => { editor.strength = +e.target.value; savePrefs(); });
 
-for (const [row, list] of [['#row-stamps', STAMPS], ['#row-gel3d', GEL3D], ['#row-patterns', PATTERNS]]) {
+for (const [row, list] of [['#row-stamps', STAMPS], ['#row-gems', GEMS], ['#row-gel3d', GEL3D], ['#row-patterns', PATTERNS]]) {
   for (const s of list) {
     const b = document.createElement('button');
     b.dataset.shape = s.id;
@@ -144,6 +165,69 @@ for (const [row, list] of [['#row-stamps', STAMPS], ['#row-gel3d', GEL3D], ['#ro
   }
 }
 $('#item-recolour').addEventListener('click', () => editor.recolourItem(editor.colour));
+// art category tabs
+const TAB_OF = (k) => (['dot', 'line', 'french', 'halfmoon'].includes(k) ? 'basics' : isGem(k) ? 'gems' : is3D(k) ? 'gel' : isPattern(k) ? 'patterns' : k === 'text' ? 'text' : 'designs');
+let artTab = 'basics';
+$('#art-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  artTab = b.dataset.tab;
+  const first = $(`[data-tab-row="${artTab}"] [data-shape]`);
+  if (artTab === 'text') editor.shapeKind = 'text';
+  else if (first && TAB_OF(editor.shapeKind) !== artTab) editor.shapeKind = first.dataset.shape;
+  syncUI();
+});
+for (const f of FONTS) {
+  const b = document.createElement('button');
+  b.dataset.font = f.id;
+  b.textContent = f.label;
+  b.style.fontFamily = f.css;
+  $('#row-fonts').append(b);
+}
+let textFont = 'script';
+$('#row-fonts').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-font]');
+  if (!b) return;
+  textFont = b.dataset.font;
+  if (editor.selected && editor.selected.item.art === 'text') editor.updateItem(editor.selected.item, { font: textFont, w: measureText(editor.selected.item.text, textFont) });
+  syncUI();
+});
+$('#btn-add-text').addEventListener('click', () => {
+  const text = $('#text-input').value.trim();
+  if (!text) { $('#text-input').focus(); return; }
+  editor.addText(makeText(text, textFont, editor.colour, 120, 400));
+  $('#text-input').value = '';
+});
+$('#item-text').addEventListener('input', (e) => {
+  const it = editor.selected && editor.selected.item;
+  if (it && it.art === 'text') { it.text = e.target.value; it.w = measureText(it.text, it.font); editor.requestRender(); }
+});
+$('#item-text').addEventListener('change', () => editor.emit('change'));
+// brushes
+const BRUSH_HINT = {
+  round: 'Round: an even line, like a regular nail art brush.',
+  liner: 'Liner: thin and tapered. Move faster for finer lines; great for swirls and stripes.',
+  airbrush: 'Airbrush: soft, see-through colour that builds up. Go over an area to deepen it.',
+  flat: 'Flat: a chisel stroke for smile lines, one-stroke petals and sharp edges.',
+  sponge: 'Sponge: speckled colour for ombré and textured looks.',
+  blend: 'Blend: smudges paint that is already on the layer, to soften edges or blend two colours.',
+};
+$('#row-brushes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-brush]');
+  if (b) { editor.brushType = b.dataset.brush; syncUI(); savePrefs(); return; }
+  if (e.target.closest('#btn-mirror-draw')) { editor.mirrorDraw = !editor.mirrorDraw; syncUI(); toast(editor.mirrorDraw ? 'Mirror on: paint one side, both sides appear' : 'Mirror off'); }
+});
+// fill: solid or gradient
+$('#seg-fill').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fill]');
+  if (b) { editor.fillMode = b.dataset.fill; syncUI(); }
+});
+$('#btn-colour2').addEventListener('click', () => { colourTarget = 'gradient'; openSheet('sheet-colour'); });
+// select tool: lasso
+$('#btn-lasso').addEventListener('click', () => { editor.lassoMode = !editor.lassoMode; editor.deselect(); syncUI(); });
+// guides
+$('#btn-guides').addEventListener('click', () => { editor.guides = !editor.guides; editor.requestRender(); syncUI(); });
+editor.addEventListener('gesture', (e) => toast(e.detail === 'undo' ? 'Undone' : 'Redone'));
 $('#item-dup').addEventListener('click', () => editor.duplicateItem());
 $('#item-clear').addEventListener('click', () => editor.recolourItem(null));
 $('#row-shapes').addEventListener('click', (e) => {
@@ -227,7 +311,7 @@ editor.addEventListener('dropper', (e) => {
 editor.addEventListener('picked', (e) => {
   bubble.hidden = true;
   setColour(e.detail);
-  editor.setTool(prevTool === 'dropper' ? 'brush' : prevTool);
+  if (editor.tool === 'dropper') editor.setTool(prevTool === 'dropper' ? 'brush' : prevTool);
   toast('Colour sampled', 'Add to library', () => { openSheet('sheet-colour'); showGelForm(); });
 });
 $('#btn-dropper-cancel').addEventListener('click', () => editor.setTool(prevTool === 'dropper' ? 'brush' : prevTool));
@@ -246,6 +330,8 @@ function syncItemSliders() {
   $('#item-opacity').value = it.opacity;
   $('#item-clip').classList.toggle('on', it.clip);
   $('#item-recolour').hidden = it.type !== 'art';
+  $('#item-text').hidden = it.art !== 'text';
+  if (it.art === 'text' && document.activeElement !== $('#item-text')) $('#item-text').value = it.text || '';
   $('#item-clear').hidden = !(it.type === 'art' && is3D(it.art) && it.colour);
   $('#item-recolour-swatch').style.setProperty('--c', editor.colour);
 }
@@ -268,13 +354,14 @@ function openSheet(id) {
   $('#backdrop').hidden = false;
   const s = $('#' + id);
   s.scrollTop = 0;
-  if (id === 'sheet-colour') syncPicker();
+  if (id === 'sheet-colour') { hsv = rgbToHsv(hexToRgb(curColour())); syncPicker(); $('#sheet-colour h2').textContent = colourTarget === 'gradient' ? 'Second gradient colour' : 'Colour'; }
   if (id === 'sheet-shape') syncShapeSheet();
   if (id === 'sheet-details') syncDetails();
   if (id === 'sheet-board') renderBoard();
   if (id === 'sheet-layers') renderLayers();
 }
 function closeSheets() {
+  if (colourTarget !== 'main') { colourTarget = 'main'; hsv = rgbToHsv(hexToRgb(editor.colour)); syncUI(); }
   $$('.sheet').forEach((s) => (s.hidden = true));
   $('#backdrop').hidden = true;
   $('#gel-form').hidden = true;
@@ -297,7 +384,9 @@ $('#sheet-more').addEventListener('click', async (e) => {
     case 'plan': openPlan(); break;
     case 'layers': openSheet('sheet-layers'); break;
     case 'guide': closeSheets(); openGuide(); break;
-    case 'copy': openSheet('sheet-copy'); break;
+    case 'copy': picked.clear(); openSheet('sheet-copy'); renderPicker(); break;
+    case 'saved': openSheet('sheet-saved'); renderSaved(); break;
+    case 'tour': closeSheets(); startTour(); break;
     case 'mirror':
       closeSheets();
       editor.mirrorToOtherHand();
@@ -311,12 +400,41 @@ $('#sheet-more').addEventListener('click', async (e) => {
     case 'clear': closeSheets(); editor.clearNail(); toast('Nail cleared', 'Undo', () => editor.undo()); break;
   }
 });
+// copy to chosen nails
+const picked = new Set();
+function renderPicker() {
+  const box = $('#nail-picker');
+  box.innerHTML = '<i></i>' + FINGERS.map((f) => `<em style="text-align:center">${f}</em>`).join('');
+  for (const h of ['R', 'L']) {
+    box.append(Object.assign(document.createElement('em'), { textContent: h === 'R' ? 'Right' : 'Left' }));
+    for (let i = 0; i < 5; i++) {
+      const b = document.createElement('button');
+      const key = h + i;
+      const src = h === editor.hand && i === editor.finger;
+      b.className = src ? 'src' : picked.has(key) ? 'on' : '';
+      b.textContent = src ? 'This nail' : picked.has(key) ? '✓' : '';
+      b.setAttribute('aria-label', `${h === 'R' ? 'Right' : 'Left'} ${FINGERS[i]}`);
+      if (!src) b.addEventListener('click', () => { picked.has(key) ? picked.delete(key) : picked.add(key); renderPicker(); });
+      box.append(b);
+    }
+  }
+  $('#btn-copy-go').textContent = picked.size ? `Copy to ${picked.size} nail${picked.size > 1 ? 's' : ''}` : 'Pick nails to copy to';
+  $('#btn-copy-go').disabled = !picked.size;
+}
 $('#sheet-copy').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-copy]');
+  const b = e.target.closest('[data-pick]');
   if (!b) return;
+  picked.clear();
+  for (const h of ['R', 'L']) for (let i = 0; i < 5; i++) {
+    if (b.dataset.pick === 'all' || (b.dataset.pick === 'hand' && h === editor.hand)) picked.add(h + i);
+  }
+  renderPicker();
+});
+$('#btn-copy-go').addEventListener('click', () => {
+  const targets = [...picked].map((k) => ({ hand: k[0], finger: +k[1] }));
   closeSheets();
-  editor.copyToAll(b.dataset.copy === 'both');
-  toast(b.dataset.copy === 'both' ? 'Applied to all 10 nails' : 'Applied to all nails on this hand', 'Undo', () => editor.undo());
+  editor.copyTo(targets);
+  toast(`Copied to ${targets.length} nail${targets.length > 1 ? 's' : ''}`, 'Undo', () => editor.undo());
 });
 
 // shape sheet
@@ -348,6 +466,7 @@ function buildShapeSheet() {
   });
   $('#btn-shape-reset').addEventListener('click', () => {
     editor.setShape(null, true);
+    editor.setNailLength(null);
     syncShapeSheet();
   });
   const seg = $('#seg-length');
@@ -360,7 +479,8 @@ function buildShapeSheet() {
   seg.addEventListener('click', (e) => {
     const b = e.target.closest('[data-length]');
     if (!b) return;
-    editor.setLength(b.dataset.length);
+    if (shapeScope === 'nail') editor.setNailLength(b.dataset.length);
+    else editor.setLength(b.dataset.length);
     syncShapeSheet();
   });
   const skins = $('#skin-row');
@@ -400,8 +520,9 @@ function syncShapeSheet() {
   const info = SHAPES.find((s) => s.id === active) || SHAPES[0];
   $('#shape-note-title').textContent = info.label + (info.feature ? ' · feature shape' : '');
   $('#shape-note-text').textContent = info.note;
-  $('#btn-shape-reset').hidden = !(shapeScope === 'nail' && nail.shape);
-  $$('#seg-length [data-length]').forEach((b) => b.classList.toggle('on', b.dataset.length === editor.length));
+  $('#btn-shape-reset').hidden = !(shapeScope === 'nail' && (nail.shape || nail.length));
+  const activeLen = shapeScope === 'nail' ? editor.lengthOf(nail) : editor.length;
+  $$('#seg-length [data-length]').forEach((b) => b.classList.toggle('on', b.dataset.length === activeLen));
   $$('#skin-row [data-skin]').forEach((b) => b.classList.toggle('on', b.dataset.skin === editor.skin));
 }
 
@@ -411,8 +532,10 @@ function syncDetails() {
   $('#f-client').value = meta.client;
   $('#f-date').value = meta.date || '';
   $('#f-notes').value = meta.notes;
+  $('#f-system').value = meta.system || 'gel';
   $$('#f-sizes input').forEach((inp) => (inp.value = meta.sizes[inp.dataset.h][+inp.dataset.f] || ''));
 }
+$('#f-system').addEventListener('change', (e) => { meta.system = e.target.value; markDirty(); });
 $('#f-sizes').addEventListener('input', (e) => {
   const inp = e.target.closest('input');
   if (!inp) return;
@@ -433,9 +556,12 @@ for (const [id, key] of [['#f-name', 'name'], ['#f-client', 'client'], ['#f-date
 let hsv = { h: 340, s: 0.4, v: 0.95 };
 const svEl = $('#sv'), svCanvas = $('#sv canvas'), hueEl = $('#hue');
 
+let colourTarget = 'main'; // 'gradient' while picking the second gradient colour
+const curColour = () => (colourTarget === 'gradient' ? editor.colour2 : editor.colour);
 function setColour(hex, fromPicker = false) {
-  editor.colour = normaliseHex(hex);
-  if (!fromPicker) hsv = rgbToHsv(hexToRgb(editor.colour));
+  if (colourTarget === 'gradient') editor.colour2 = normaliseHex(hex);
+  else editor.colour = normaliseHex(hex);
+  if (!fromPicker) hsv = rgbToHsv(hexToRgb(curColour()));
   syncUI();
   syncPicker();
   savePrefs();
@@ -469,14 +595,14 @@ function syncPicker() {
   const k = $('#sv-knob');
   k.style.left = hsv.s * 100 + '%';
   k.style.top = (1 - hsv.v) * 100 + '%';
-  k.style.setProperty('--c', editor.colour);
+  k.style.setProperty('--c', curColour());
   const hk = $('#hue-knob');
   hk.style.left = (hsv.h / 360) * 100 + '%';
   hk.style.setProperty('--c', rgbToHex(hsvToRgb({ h: hsv.h, s: 1, v: 1 })));
-  $('#picker-preview').style.setProperty('--c', editor.colour);
-  $('#gel-form-swatch').style.setProperty('--c', editor.colour);
-  if (document.activeElement !== $('#hex')) $('#hex').value = editor.colour.toUpperCase();
-  $$('#starter button').forEach((b) => b.classList.toggle('on', b.dataset.hex === editor.colour));
+  $('#picker-preview').style.setProperty('--c', curColour());
+  $('#gel-form-swatch').style.setProperty('--c', curColour());
+  if (document.activeElement !== $('#hex')) $('#hex').value = curColour().toUpperCase();
+  $$('#starter button').forEach((b) => b.classList.toggle('on', b.dataset.hex === curColour()));
 }
 
 function dragOn(el, fn) {
@@ -689,6 +815,34 @@ async function openViewer(rec) {
   });
 }
 $('#v-close').addEventListener('click', () => viewer.close());
+let photoPalette = [];
+$('#v-palette-btn').addEventListener('click', () => {
+  if (!viewer.src) return;
+  photoPalette = extractPalette(viewer.src);
+  const box = $('#v-palette');
+  box.innerHTML = '';
+  for (const hex of photoPalette) {
+    const b = document.createElement('button');
+    b.style.setProperty('--c', hex);
+    b.setAttribute('aria-label', hex);
+    const match = gels.find((g) => colourDistance(g.hex, hex) < 40);
+    b.title = match ? `Close to ${match.name}` : hex;
+    b.addEventListener('click', () => { setColour(hex); toast(match ? `Using ${hex.toUpperCase()} (close to ${match.name})` : `Using ${hex.toUpperCase()}`); });
+    box.append(b);
+  }
+  $('#v-palette-save').hidden = !photoPalette.length;
+});
+$('#v-palette-save').addEventListener('click', async () => {
+  photoPalette.forEach((hex, i) => { if (!gels.some((g) => g.hex === hex)) gels.push({ id: uid(), name: `Photo colour ${i + 1}`, hex }); });
+  await db.put('kv', gels, 'gels');
+  cloud.saveGels(gels);
+  renderGels();
+  toast('Saved to your gel library. Rename them to match your bottles.');
+});
+function colourDistance(a, b) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return Math.hypot(A.r - B.r, A.g - B.g, A.b - B.b);
+}
 $$('#viewer [data-vmode]').forEach((b) => b.addEventListener('click', () => viewer.setMode(b.dataset.vmode)));
 $('#v-save-gel').addEventListener('click', () => {
   viewer.close();
@@ -696,7 +850,7 @@ $('#v-save-gel').addEventListener('click', () => {
   showGelForm();
 });
 $('#v-place').addEventListener('click', async () => {
-  const { blob, img } = await viewer.cropBlob();
+  const { blob, img } = await viewer.cropBlob($('#v-cutout').checked);
   viewer.close();
   closeSheets();
   editor.addPhotoItem(blob, img);
@@ -893,6 +1047,85 @@ function syncLayerChip() {
 $('#btn-layers').addEventListener('click', () => openSheet('sheet-layers'));
 $('#btn-add-layer').addEventListener('click', () => editor.addLayer());
 
+// ====================================================================== saved designs
+async function renderSaved() {
+  const list = (await db.get('kv', 'saved')) || [];
+  const grid = $('#saved-grid');
+  grid.innerHTML = '';
+  $('#saved-empty').hidden = list.length > 0;
+  for (const s of list) {
+    const card = document.createElement('div');
+    card.className = 'sv-card';
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(s.thumb);
+    img.alt = '';
+    const name = Object.assign(document.createElement('span'), { textContent: s.name });
+    const del = iconBtn('i-close', 'Delete saved design', async () => {
+      if (!(await askConfirm(`Delete "${s.name}" from saved designs?`, 'Delete'))) return;
+      await db.put('kv', list.filter((x) => x.id !== s.id), 'saved');
+      renderSaved();
+    });
+    del.classList.add('sv-del');
+    card.append(del, img, name);
+    card.addEventListener('click', async () => {
+      closeSheets();
+      await editor.importNail(s.data);
+      toast(`"${s.name}" added to the ${FINGERS[editor.finger].toLowerCase()}`, 'Undo', () => editor.undo());
+    });
+    grid.append(card);
+  }
+}
+$('#saved-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!editor.currentNail.hasContent()) { toast('Design this nail first, then save it'); return; }
+  const name = $('#saved-name').value.trim() || `Design ${new Date().toLocaleDateString()}`;
+  const data = await editor.exportNail();
+  const c = document.createElement('canvas');
+  c.width = 108; c.height = 192;
+  const g = c.getContext('2d');
+  const s = 0.32;
+  const top = 545 - ({ short: 255, medium: 330, long: 420, xlong: 510 })[editor.lengthOf(editor.currentNail)];
+  g.setTransform(s, 0, 0, s, (108 - 240 * s) / 2, (192 - (545 - top) * s) / 2 - top * s);
+  drawNail(g, editor.currentNail, editor.shape, editor.length, { px: 1 / s, finger: editor.finger, skin: skinHex(editor.skin) });
+  const thumb = await canvasToBlob(c, 'image/png');
+  const list = (await db.get('kv', 'saved')) || [];
+  list.unshift({ id: uid(), name, thumb, data });
+  await db.put('kv', list.slice(0, 60), 'saved');
+  $('#saved-name').value = '';
+  $('#saved-name').blur();
+  toast('Saved. Find it in Saved designs.');
+  renderSaved();
+});
+
+// ====================================================================== quick tour
+const TOUR = [
+  ['i-hand', 'Welcome!', 'Tap a nail to pick it. Pinch with two fingers to zoom in, and drag with two fingers to move around.'],
+  ['i-brush', 'Paint', 'Pick Brush, Fill or Effects at the bottom, then paint on the nail. Hold your finger still to pick up a colour.'],
+  ['i-shapes', 'Add art', 'Art has designs, gems, 3D gel, patterns and text. Tap anything you placed to move, resize or recolour it.'],
+  ['i-undo', 'Undo in a tap', 'Tap with two fingers to undo and three fingers to redo. Layers lets you change each part of a nail on its own.'],
+  ['i-list', 'Make it for real', 'When you\u2019re happy, open \u22ef then How to recreate for the quickest step-by-step way to do the set.'],
+];
+let tourStep = 0;
+function startTour() {
+  tourStep = 0;
+  $('#tour').hidden = false;
+  showTour();
+}
+function showTour() {
+  const [icon, title, text] = TOUR[tourStep];
+  $('#tour-art').innerHTML = `<svg><use href="#${icon}"/></svg>`;
+  $('#tour-title').textContent = title;
+  $('#tour-text').textContent = text;
+  $('#tour-dots').innerHTML = TOUR.map((_, i) => `<i class="${i === tourStep ? 'on' : ''}"></i>`).join('');
+  $('#tour-next').textContent = tourStep === TOUR.length - 1 ? 'Let\u2019s go' : 'Next';
+}
+function endTour() {
+  $('#tour').hidden = true;
+  db.put('kv', true, 'toured').catch(() => {});
+}
+$('#tour-next').addEventListener('click', () => { if (++tourStep >= TOUR.length) endTour(); else showTour(); });
+$('#tour-skip').addEventListener('click', endTour);
+
 // ====================================================================== how to recreate
 let lastPlan = null;
 function openPlan() {
@@ -940,14 +1173,20 @@ $('#btn-copy-plan').addEventListener('click', async () => {
 
 // ====================================================================== export
 let exportBlob = null;
-async function exportImage() {
-  closeSheets();
-  toast('Preparing design sheet…');
+let exportFormat = 'sheet';
+async function exportImage(format = exportFormat) {
+  exportFormat = format;
+  if ($('#sheet-export').hidden) closeSheets();
+  $$('#seg-export [data-format]').forEach((b) => b.classList.toggle('on', b.dataset.format === format));
+  $('#export-video').hidden = true;
+  $('#export-img').hidden = false;
+  if (format === 'video') return exportVideo();
+  toast('Preparing image…');
   const colours = meta.colours.map((hex) => {
     const g = gels.find((x) => x.hex === hex);
     return { hex, name: g ? g.name : '' };
   });
-  const c = renderExport(editor, meta, colours);
+  const c = format === 'sheet' ? renderExport(editor, meta, colours) : renderSocial(editor, meta, format);
   exportBlob = await canvasToBlob(c, 'image/png');
   const url = URL.createObjectURL(exportBlob);
   const img = $('#export-img');
@@ -961,6 +1200,66 @@ async function exportImage() {
   hideToast();
   openSheet('sheet-export');
 }
+$('#seg-export').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-format]');
+  if (b) exportImage(b.dataset.format);
+});
+
+// time-lapse: a small frame is kept each time the set saves, then played back as a video
+async function recordFrame() {
+  try {
+    const key = 'frames:' + meta.id;
+    const frames = (await db.get('kv', key)) || [];
+    frames.push(await canvasToBlob(renderThumb(editor), 'image/jpeg', 0.8));
+    while (frames.length > 150) frames.splice(1, 1); // keep the first frame, thin the middle
+    await db.put('kv', frames, key);
+  } catch (_) {}
+}
+async function exportVideo() {
+  const frames = (await db.get('kv', 'frames:' + meta.id)) || [];
+  if (frames.length < 2 || typeof MediaRecorder === 'undefined') {
+    toast(frames.length < 2 ? 'Keep designing: the time-lapse builds up as you work.' : 'Video isn’t supported in this browser');
+    exportFormat = 'sheet';
+    return exportImage('sheet');
+  }
+  toast('Making your time-lapse…');
+  const c = document.createElement('canvas');
+  c.width = 720;
+  c.height = 720;
+  const g = c.getContext('2d');
+  const type = ['video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const rec = new MediaRecorder(c.captureStream(30), type ? { mimeType: type } : undefined);
+  const chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const done = new Promise((r) => (rec.onstop = r));
+  rec.start();
+  const bmps = [];
+  for (const f of frames) { try { bmps.push(await createImageBitmap(f)); } catch (_) {} }
+  const draw = (bmp) => {
+    g.fillStyle = '#f7f4f2';
+    g.fillRect(0, 0, 720, 720);
+    const s = Math.min(680 / bmp.width, 680 / bmp.height);
+    g.drawImage(bmp, (720 - bmp.width * s) / 2, (720 - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+  };
+  for (let i = 0; i < bmps.length; i++) {
+    draw(bmps[i]);
+    await new Promise((r) => setTimeout(r, i === bmps.length - 1 ? 1500 : 160));
+  }
+  rec.stop();
+  await done;
+  exportBlob = new Blob(chunks, { type: type || 'video/webm' });
+  const url = URL.createObjectURL(exportBlob);
+  const v = $('#export-video');
+  v.src = url;
+  v.hidden = false;
+  $('#export-img').hidden = true;
+  v.play().catch(() => {});
+  const a = $('#btn-download');
+  a.href = url;
+  a.download = fileName().replace(/\.png$/, type.includes('mp4') ? '.mp4' : '.webm');
+  hideToast();
+}
+
 function fileName() {
   const base = [meta.name || 'nail-set', meta.client].filter(Boolean).join('-');
   return base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
@@ -968,12 +1267,13 @@ function fileName() {
 $('#btn-download').addEventListener('click', async (e) => {
   if (!cloud.downloads || !exportBlob) return; // a normal browser download
   e.preventDefault();
-  if (await cloud.save(fileName(), exportBlob)) toast('Image saved');
+  if (await cloud.save(exportFormat === 'video' ? $('#btn-download').download : fileName(), exportBlob)) toast('Saved');
 });
 $('#btn-share').addEventListener('click', async () => {
   if (!exportBlob) return;
   try {
-    await navigator.share({ files: [new File([exportBlob], fileName(), { type: 'image/png' })], title: meta.name || 'Nail set' });
+    const vid = exportFormat === 'video';
+    await navigator.share({ files: [new File([exportBlob], vid ? $('#btn-download').download : fileName(), { type: exportBlob.type || 'image/png' })], title: meta.name || 'Nail set' });
   } catch (err) {
     if (!err || err.name !== 'AbortError') toast('Sharing isn’t available here. Press and hold the image to save it.');
   }
@@ -1005,6 +1305,7 @@ function flush() {
       await db.put('kv', snapshotMeta.id, 'currentSet');
       status.textContent = 'Saved';
       cloud.schedulePush(snapshotMeta.id);
+      recordFrame();
     } catch (err) {
       console.error(err);
       status.textContent = 'Not saved — storage full?';
@@ -1029,7 +1330,7 @@ function savePrefs() {
 
 async function openSet(rec) {
   await flush();
-  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), created: rec.created || Date.now() };
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
   await editor.load(rec.design);
   dirty = false;
   status.textContent = '';
@@ -1086,7 +1387,7 @@ const cloud = new Cloud({
   remoteSet: async (rec) => {
     // another device changed a set: show it if it's open and has no unsaved local edits
     if (rec.id === meta.id && !dirty) {
-      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), created: rec.created || Date.now() };
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', notes: rec.notes || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
       await editor.load(rec.design);
       syncMeta();
       syncUI();
@@ -1219,6 +1520,7 @@ async function start() {
   syncMeta();
   syncUI();
   syncHistory();
+  if (!(await db.get('kv', 'toured').catch(() => true))) startTour();
   cloud.init().then((on) => {
     if (on && cloud.downloads) $('#btn-share').hidden = true;
   });

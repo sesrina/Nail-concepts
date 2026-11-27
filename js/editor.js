@@ -7,7 +7,7 @@ import {
 import { effectTexture } from './effects.js';
 import { makeArt, isStamp, isPattern } from './art.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
-import { FINGERS } from './nails.js';
+import { FINGERS, LENGTHS } from './nails.js';
 import { hexToRgb, rgbToHex } from './colour.js';
 import { uid, canvasToBlob } from './store.js';
 
@@ -63,6 +63,7 @@ export class NailState {
     this.items = [];
     this.finish = 'glossy';
     this.shape = null; // overrides the set's shape for a feature nail
+    this.length = null; // overrides the set's length
     this._content = false;
   }
   get layer() { return this.layers[Math.min(this.active, this.layers.length - 1)]; }
@@ -120,6 +121,12 @@ export class Editor extends EventTarget {
     this.colour = '#c9707f';
     this.size = 10;
     this.shapeKind = 'dot';
+    this.brushType = 'round'; // round | liner | airbrush | flat | sponge | blend
+    this.mirrorDraw = false; // paint both halves of the nail at once
+    this.fillMode = 'solid'; // solid | gradient
+    this.colour2 = '#ffffff'; // second gradient colour
+    this.guides = false;
+    this.lassoMode = false;
     this.effect = 'cateye';
     this.effectStyle = 'classic';
     this.strength = 1;
@@ -174,17 +181,17 @@ export class Editor extends EventTarget {
   }
 
   fit() {
-    const b = layoutBounds(this.layout, this.length, this.skin === 'presson' ? BASE_Y + 95 : BASE_Y + 190);
+    const b = layoutBounds(this.layout, this._viewLength(), this.skin === 'presson' ? BASE_Y + 95 : BASE_Y + 190);
     const pad = this.mode === 'hand' ? 18 : 28;
     const bw = b.maxX - b.minX, bh = b.maxY - b.minY;
-    const padTop = 60; // keep the shape chip and view buttons clear of the nails
-    const s = Math.min((this.cw - pad * 2) / bw, (this.ch - padTop - pad) / bh);
+    const padTop = 62, padBot = 22; // keep the chips and canvas buttons clear of the nails
+    const s = Math.min((this.cw - pad * 2) / bw, (this.ch - padTop - padBot) / bh);
     this.fitScale = s;
     this.userZoomed = false;
     this.view = {
       s,
       tx: (this.cw - bw * s) / 2 - b.minX * s,
-      ty: padTop + (this.ch - padTop - pad - bh * s) / 2 - b.minY * s,
+      ty: padTop + (this.ch - padTop - padBot - bh * s) / 2 - b.minY * s,
     };
     this.requestRender();
     this.emit('view');
@@ -228,6 +235,28 @@ export class Editor extends EventTarget {
   shapeOf(nail) {
     return nail.shape || this.shape;
   }
+  lengthOf(nail) {
+    return nail.length || this.length;
+  }
+  /** Longest length on the nails being shown (so the view fits feature lengths). */
+  _viewLength() {
+    const order = LENGTHS.map((l) => l.id);
+    let best = this.length;
+    for (const e of this.layout) {
+      const l = this.lengthOf(this.nailOf(e));
+      if (order.indexOf(l) > order.indexOf(best)) best = l;
+    }
+    return best;
+  }
+  setNailLength(length) {
+    const n = this.currentNail;
+    this._push([n]);
+    n.length = length && length !== this.length ? length : null;
+    n.changed();
+    this.fit();
+    this.emit('change');
+    this.emit('state');
+  }
   setSkin(skin) {
     this.skin = skin;
     this.fit();
@@ -267,7 +296,7 @@ export class Editor extends EventTarget {
       for (let i = layout.length - 1; i >= 0; i--) {
         const e = layout[i];
         const l = this.toLocal(e, x, y);
-        const path = nailPath(this.shapeOf(this.nailOf(e)), this.length, widthOf(e.finger));
+        const path = nailPath(this.shapeOf(this.nailOf(e)), this.lengthOf(this.nailOf(e)), widthOf(e.finger));
         if (h.isPointInPath(path, l.x, l.y)) return { entry: e, local: l };
         if (!strict) {
           h.lineWidth = tolUnits * 2;
@@ -355,8 +384,11 @@ export class Editor extends EventTarget {
           const q = this.pointers.get(id);
           if (q) q.gesture = true;
         }
-        this.pointers.set(e.pointerId, { ...p, type, gesture: true });
+        this.pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y, type, gesture: true });
         if (touchCount >= 2) this.gestureLock = true;
+        if (!this.tapG) this.tapG = { t0: performance.now(), max: 0, moved: false, view: { ...this.view } };
+        this.tapG.max = Math.max(this.tapG.max, touchCount);
+        for (const q of this.pointers.values()) if (q.type === 'touch' && q.sx === undefined) { q.sx = q.x; q.sy = q.y; }
         this._startGesture();
         return;
       }
@@ -374,6 +406,7 @@ export class Editor extends EventTarget {
     q.x = p.x;
     q.y = p.y;
     if (q.gesture) {
+      if (this.tapG && q.sx !== undefined && Math.hypot(q.x - q.sx, q.y - q.sy) > 12) this.tapG.moved = true;
       this._updateGesture();
       return;
     }
@@ -396,7 +429,18 @@ export class Editor extends EventTarget {
       if (cancelled) this._cancelAction();
       else this._endAction(this._pt(e));
     }
-    if (![...this.pointers.values()].some((p) => p.type === 'touch')) this.gestureLock = false;
+    if (![...this.pointers.values()].some((p) => p.type === 'touch')) {
+      this.gestureLock = false;
+      const t = this.tapG;
+      this.tapG = null;
+      if (t && !t.moved && performance.now() - t.t0 < 400 && t.max >= 2) {
+        this.view = t.view;
+        if (t.max === 2) this.undo();
+        else this.redo();
+        this.emit('gesture', t.max === 2 ? 'undo' : 'redo');
+        this.requestRender();
+      }
+    }
   }
 
   _updateGesture() {
@@ -460,6 +504,11 @@ export class Editor extends EventTarget {
 
     switch (this.tool) {
       case 'photo': {
+        if (this.lassoMode) {
+          this.action = { ...base, type: 'lasso', entry, nail, pts: [local] };
+          this.requestRender();
+          return;
+        }
         const it = this._hitItem(nail, local);
         if (it) {
           this.selected = { nail, item: it };
@@ -473,10 +522,26 @@ export class Editor extends EventTarget {
         return;
       }
       case 'fill':
-        this.action = { ...base, type: 'fill', entry, nail, local };
+        this.action = { ...base, type: this.fillMode === 'gradient' ? 'gradient' : 'fill', entry, nail, local, l0: local, l: local };
+        if (this.fillMode === 'gradient') this._drawGradientPreview();
+        else this._longPress(base, p);
         return;
       case 'shape': {
         const kind = this.shapeKind;
+        if (kind === 'text') {
+          // the Text tab adds words from its panel; taps here pick up and move placed pieces
+          const hitT = this._hitItem(nail, local, (it) => it.type === 'art');
+          if (hitT) {
+            this.selected = { nail, item: hitT };
+            this.emit('itemselect');
+            this.action = { ...base, type: 'item-move', entry, nail, item: hitT, l0: local, x0: hitT.x, y0: hitT.y, before: null };
+          } else {
+            this.deselect();
+            this.action = { ...base, type: 'pan', view: { ...this.view } };
+          }
+          this.requestRender();
+          return;
+        }
         const art = isStamp(kind) || isPattern(kind);
         // editable art: tap a placed piece to move it; otherwise place a new one
         const hit = art ? this._hitItem(nail, local, (it) => it.type === 'art' && (isPattern(kind) || !isPattern(it.art))) : null;
@@ -509,17 +574,23 @@ export class Editor extends EventTarget {
       }
       default: {
         // brush, eraser, effect
+        if (this.tool === 'brush' && this.brushType === 'blend') {
+          this.action = { ...base, type: 'blend', entry, nail, last: local, before: this._snapshot(nail) };
+          this._longPress(base, p);
+          return;
+        }
         const erase = this.tool === 'eraser';
-        const texture = this.tool === 'effect' ? effectTexture(this.effect, this.colour, { style: this.effectStyle, top: nailTop(this.length) }) : null;
+        const texture = this.tool === 'effect' ? effectTexture(this.effect, this.colour, { style: this.effectStyle, top: nailTop(this.lengthOf(nail)) }) : null;
         this.strokeCtx.clearRect(0, 0, W, H);
         this.maskCtx.clearRect(0, 0, W, H);
         this.action = {
           ...base, type: 'stroke', entry, nail, erase, texture,
           alpha: texture ? this.strength : 1,
-          last: local, lastW: this._width(e),
+          last: local, lastW: this._width(e), dist: 0, t: performance.now(),
         };
         this._dab(local, local, this._width(e), this._width(e));
         this._afterMove();
+        if (this.tool === 'brush') this._longPress(base, p);
       }
     }
   }
@@ -530,9 +601,68 @@ export class Editor extends EventTarget {
     return base;
   }
 
+  /** Holding still for a moment with the brush or fill picks up the colour under your finger. */
+  _longPress(base, p) {
+    clearTimeout(this._lpTimer);
+    this._lpTimer = setTimeout(() => {
+      const act = this.action;
+      if (!act || act.pointerId !== base.pointerId || act.moved) return;
+      this._cancelAction();
+      this.action = { ...base, type: 'dropper', longPress: true };
+      this._sample(p);
+    }, 550);
+  }
+
   _dab(a, b, wa, wb) {
+    this._dabOne(a, b, wa, wb);
+    if (this.mirrorDraw) {
+      const m = (q) => ({ x: 2 * CX - q.x, y: q.y });
+      this._dabOne(m(a), m(b), wa, wb);
+    }
+  }
+
+  _dabOne(a, b, wa, wb) {
     const act = this.action;
     const g = act.erase || act.texture ? this.maskCtx : this.strokeCtx;
+    const type = act.erase ? 'round' : this.brushType;
+    if (type === 'airbrush' || type === 'sponge' || type === 'flat') {
+      g.setTransform(RES, 0, 0, RES, 0, 0);
+      const col = act.erase || act.texture ? '#ffffff' : this.colour;
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const step = Math.max(0.6, wb * (type === 'flat' ? 0.12 : 0.2));
+      const n = Math.max(1, Math.ceil(dist / step));
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, w = wa + (wb - wa) * t;
+        if (type === 'airbrush') {
+          const r = w * 1.1;
+          const grad = g.createRadialGradient(x, y, 0, x, y, r);
+          grad.addColorStop(0, col + '1f');
+          grad.addColorStop(1, col + '00');
+          g.fillStyle = grad;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        } else if (type === 'sponge') {
+          g.fillStyle = col;
+          for (let k = 0; k < 6; k++) {
+            const ang = Math.random() * Math.PI * 2, rr = Math.random() * w * 0.6;
+            g.globalAlpha = 0.25 + Math.random() * 0.45;
+            g.beginPath();
+            g.arc(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, Math.max(0.6, w * (0.05 + Math.random() * 0.1)), 0, Math.PI * 2);
+            g.fill();
+          }
+          g.globalAlpha = 1;
+        } else {
+          // flat brush held at an angle: a chisel-shaped mark
+          g.save();
+          g.translate(x, y);
+          g.rotate(-0.6);
+          g.fillStyle = col;
+          g.fillRect(-w / 2, -w * 0.14, w, w * 0.28);
+          g.restore();
+        }
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      return;
+    }
     g.setTransform(RES, 0, 0, RES, 0, 0);
     g.fillStyle = g.strokeStyle = act.erase || act.texture ? '#fff' : this.colour;
     g.lineCap = 'round';
@@ -569,9 +699,31 @@ export class Editor extends EventTarget {
       case 'dropper':
         this._sample(p);
         break;
+      case 'gradient':
+        act.l = this.toLocal(act.entry, p.x, p.y);
+        this._drawGradientPreview();
+        break;
+      case 'lasso':
+        act.pts.push(this.toLocal(act.entry, p.x, p.y));
+        break;
+      case 'blend': {
+        const l = this.toLocal(act.entry, p.x, p.y);
+        this._smudge(act.nail, act.last, l);
+        act.last = l;
+        act.nail.changed();
+        break;
+      }
       case 'stroke': {
         const l = this.toLocal(act.entry, p.x, p.y);
-        const w = this._width(e);
+        let w = this._width(e);
+        if (this.brushType === 'liner' && !act.erase && !act.texture) {
+          // a liner thins out when moved quickly and tapers in at the start
+          const now = performance.now(), dl = Math.hypot(l.x - act.last.x, l.y - act.last.y);
+          const speed = dl / Math.max(1, now - act.t);
+          act.t = now;
+          act.dist += dl;
+          w *= Math.max(0.3, Math.min(1, 1.15 - speed * 0.35)) * Math.min(1, 0.3 + act.dist / (this.size * 4));
+        }
         // light smoothing for wobbly fingers
         const sm = { x: act.last.x + (l.x - act.last.x) * 0.75, y: act.last.y + (l.y - act.last.y) * 0.75 };
         const lw = act.lastW + (w - act.lastW) * 0.5;
@@ -629,6 +781,88 @@ export class Editor extends EventTarget {
     this.requestRender();
   }
 
+  /** Blend brush: drags the paint already on the layer along with your stroke. */
+  _smudge(nail, a, b) {
+    const r = Math.max(3, this.size * 0.8);
+    const pairs = [[a, b]];
+    if (this.mirrorDraw) pairs.push([{ x: 2 * CX - a.x, y: a.y }, { x: 2 * CX - b.x, y: b.y }]);
+    if (!this._smudgeCv) { this._smudgeCv = document.createElement('canvas'); }
+    const sc = this._smudgeCv, size = Math.ceil(r * 2 * RES);
+    sc.width = sc.height = size;
+    const sg = sc.getContext('2d');
+    for (const [p0, p1] of pairs) {
+      const n = Math.max(1, Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / (r * 0.3)));
+      let prev = p0;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, q = { x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t };
+        sg.globalCompositeOperation = 'copy';
+        sg.drawImage(nail.canvas, (prev.x - r) * RES, (prev.y - r) * RES, size, size, 0, 0, size, size);
+        sg.globalCompositeOperation = 'destination-in';
+        const grad = sg.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, 'rgba(0,0,0,0.6)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        sg.fillStyle = grad;
+        sg.fillRect(0, 0, size, size);
+        sg.globalCompositeOperation = 'source-over';
+        nail.ctx.drawImage(sc, (q.x - r) * RES, (q.y - r) * RES);
+        prev = q;
+      }
+    }
+  }
+
+  _drawGradientPreview() {
+    const act = this.action;
+    const g = this.strokeCtx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.setTransform(RES, 0, 0, RES, 0, 0);
+    const top = nailTop(this.lengthOf(act.nail));
+    let { l0, l } = act;
+    if (Math.hypot(l.x - l0.x, l.y - l0.y) < 8) { l0 = { x: CX, y: top }; l = { x: CX, y: BASE_Y }; } // a tap: tip to cuticle
+    const grad = g.createLinearGradient(l0.x, l0.y, l.x, l.y);
+    grad.addColorStop(0, this.colour);
+    grad.addColorStop(1, this.colour2);
+    g.fillStyle = grad;
+    g.fill(nailPath(this.shapeOf(act.nail), this.lengthOf(act.nail), widthOf(act.entry.finger)));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    this.requestRender();
+  }
+
+  /** Lasso: cut the outlined paint out of the layer into a piece you can move, size and rotate. */
+  _cutLasso(act) {
+    if (act.pts.length < 6) { this.requestRender(); return; }
+    const xs = act.pts.map((q) => q.x), ys = act.pts.map((q) => q.y);
+    const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys));
+    const x1 = Math.min(NW, Math.max(...xs)), y1 = Math.min(NH, Math.max(...ys));
+    if (x1 - x0 < 3 || y1 - y0 < 3) return;
+    this._push([act.nail]);
+    const path = new Path2D();
+    act.pts.forEach((q, i) => (i ? path.lineTo(q.x, q.y) : path.moveTo(q.x, q.y)));
+    path.closePath();
+    const cut = document.createElement('canvas');
+    cut.width = Math.ceil((x1 - x0) * RES);
+    cut.height = Math.ceil((y1 - y0) * RES);
+    const cg = cut.getContext('2d');
+    cg.setTransform(RES, 0, 0, RES, -x0 * RES, -y0 * RES);
+    cg.clip(path);
+    cg.setTransform(1, 0, 0, 1, 0, 0);
+    cg.drawImage(act.nail.canvas, -x0 * RES, -y0 * RES);
+    const lg = act.nail.ctx;
+    lg.save();
+    lg.setTransform(RES, 0, 0, RES, 0, 0);
+    lg.clip(path);
+    lg.clearRect(0, 0, NW, NH);
+    lg.restore();
+    const it = { key: uid(), type: 'cut', img: cut, w: cut.width, h: cut.height, x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale: 1 / RES, rot: 0, opacity: 1, clip: true, flip: false };
+    canvasToBlob(cut, 'image/png').then((b) => { it.blob = b; });
+    act.nail.items.push(it);
+    this.lassoMode = false;
+    this.selected = { nail: act.nail, item: it };
+    this._changed(act.nail);
+    this.emit('itemselect');
+    this.emit('state');
+  }
+
   _drawShapePreview() {
     const act = this.action;
     const g = this.strokeCtx;
@@ -681,6 +915,23 @@ export class Editor extends EventTarget {
       case 'dropper':
         this._sample(p, true);
         break;
+      case 'gradient':
+        this._push([act.nail]);
+        act.nail.ctx.drawImage(this.stroke, 0, 0);
+        this.strokeCtx.clearRect(0, 0, W, H);
+        act.nail.layer.record({ op: 'gradient', colour: this.colour, colour2: this.colour2 });
+        this.emit('used', this.colour);
+        this.emit('used', this.colour2);
+        this._changed(act.nail);
+        break;
+      case 'blend':
+        this._pushSnap([act.before]);
+        act.nail.layer.record({ op: 'blend' });
+        this._changed(act.nail);
+        break;
+      case 'lasso':
+        this._cutLasso(act);
+        break;
       case 'fill':
         this._push([act.nail]);
         this._floodFill(act.nail, act.local, act.entry.finger);
@@ -698,7 +949,7 @@ export class Editor extends EventTarget {
           act.nail.layer.record({ op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour, whole: true });
           this.emit('used', this.colour);
         } else {
-          if (!act.erase) act.nail.layer.record(act.texture ? { op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour } : { op: 'brush', colour: this.colour });
+          if (!act.erase) act.nail.layer.record(act.texture ? { op: 'effect', effect: this.effect, style: this.effect === 'cateye' ? this.effectStyle : null, colour: this.colour } : { op: 'brush', colour: this.colour, brush: this.brushType });
           if (!act.erase) this.emit('used', this.colour);
           this._push([act.nail]);
           const g = act.nail.ctx;
@@ -727,7 +978,7 @@ export class Editor extends EventTarget {
         break;
       case 'pattern': {
         this._push([act.nail]);
-        const it = makeArt(this.shapeKind, this.colour, 0, 0, 0, 0, nailTop(this.length));
+        const it = makeArt(this.shapeKind, this.colour, 0, 0, 0, 0, nailTop(this.lengthOf(act.nail)));
         it.key = uid();
         act.nail.items.push(it);
         this.selected = { nail: act.nail, item: it, fresh: true };
@@ -750,7 +1001,9 @@ export class Editor extends EventTarget {
   _cancelAction() {
     const act = this.action;
     this.action = null;
+    clearTimeout(this._lpTimer);
     if (!act) return;
+    if (act.type === 'blend' && act.before) this._restore(act.before);
     if ((act.type === 'item-move' || act.type === 'item-xform' || act.type === 'item-create') && act.before) this._restore(act.before);
     if (act.type === 'item-create') this.selected = null;
     if (act.type === 'pan') this.view = act.view;
@@ -775,13 +1028,13 @@ export class Editor extends EventTarget {
   }
 
   // ---------------------------------------------------------------- fill
-  _outlineMask(finger, shape) {
-    const key = shape + this.length + finger;
+  _outlineMask(finger, shape, length = this.length) {
+    const key = shape + length + finger;
     if (this._maskKey === key) return this._maskData;
     const c = raster();
     const g = c.getContext('2d');
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    const path = nailPath(shape, this.length, widthOf(finger));
+    const path = nailPath(shape, length, widthOf(finger));
     g.fill(path);
     g.lineWidth = 2.5;
     g.stroke(path);
@@ -793,7 +1046,7 @@ export class Editor extends EventTarget {
   _floodFill(nail, local, finger) {
     const sx = Math.round(local.x * RES), sy = Math.round(local.y * RES);
     if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
-    const mask = this._outlineMask(finger, this.shapeOf(nail));
+    const mask = this._outlineMask(finger, this.shapeOf(nail), this.lengthOf(nail));
     if (!mask[(sy * W + sx) * 4 + 3]) return;
     const img = nail.ctx.getImageData(0, 0, W, H);
     const d = img.data;
@@ -919,6 +1172,19 @@ export class Editor extends EventTarget {
   _stampRadius() {
     return 8 + this.size * 2.2;
   }
+  addText(it) {
+    const n = this.currentNail;
+    this._push([n]);
+    const top = nailTop(this.lengthOf(n));
+    it.key = uid();
+    it.y = top + (BASE_Y - top) * 0.55;
+    n.items.push(it);
+    this.selected = { nail: n, item: it };
+    this.tool = 'shape';
+    this._changed(n);
+    this.emit('state');
+    this.emit('itemselect');
+  }
   recolourItem(colour) {
     const sel = this.selected;
     if (!sel || sel.item.type !== 'art') return;
@@ -962,7 +1228,7 @@ export class Editor extends EventTarget {
     const g = nail.ctx;
     g.save();
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    if (item.clip) g.clip(nailPath(this.shapeOf(nail), this.length, widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
+    if (item.clip) g.clip(nailPath(this.shapeOf(nail), this.lengthOf(nail), widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
     drawItem(g, item);
     g.restore();
     nail.layer.record(item.type === 'art' ? { op: 'art', art: item.art, colour: item.colour || null } : { op: 'photo' });
@@ -1099,7 +1365,57 @@ export class Editor extends EventTarget {
     });
     dst.finish = src.finish;
     dst.shape = src.shape;
+    dst.length = src.length;
     dst._content = undefined;
+  }
+
+  /** Copy the selected nail to the nails picked ({hand, finger}); the other hand gets a mirror image. */
+  copyTo(targets) {
+    const src = this.currentNail;
+    const list = targets.map((t) => ({ nail: this.hands[t.hand][t.finger], flip: t.hand !== this.hand })).filter((t) => t.nail !== src);
+    if (!list.length) return;
+    this._push(list.map((t) => t.nail));
+    for (const t of list) this._copyNail(src, t.nail, t.flip);
+    this.emit('change');
+    this.emit('layers');
+    this.requestRender();
+  }
+
+  /** A saveable copy of the selected nail, for "Saved designs". */
+  async exportNail() {
+    const n = this.currentNail;
+    const layers = [];
+    for (const l of n.layers) layers.push({ paint: await canvasToBlob(l.canvas, 'image/png'), name: l.name, visible: l.visible, opacity: l.opacity, ops: l.ops });
+    const items = [];
+    for (const it of n.items) {
+      const { img, ...rest } = it;
+      if (it.type !== 'art' && !rest.blob && img) rest.blob = await canvasToBlob(img, 'image/png');
+      items.push(rest);
+    }
+    return { layers, items, finish: n.finish, shape: n.shape };
+  }
+  async importNail(data) {
+    const n = this.currentNail;
+    this._push([n]);
+    const tmp = new NailState();
+    tmp.layers = [];
+    for (const sl of data.layers) {
+      const l = new PaintLayer(sl.name);
+      Object.assign(l, { visible: sl.visible !== false, opacity: sl.opacity ?? 1, ops: (sl.ops || []).map((o) => ({ ...o })) });
+      try { l.ctx.drawImage(await createImageBitmap(sl.paint), 0, 0, W, H); } catch (_) {}
+      tmp.layers.push(l);
+    }
+    for (const it of data.items || []) {
+      if (it.type === 'art') tmp.items.push({ ...it, key: uid() });
+      else try { tmp.items.push({ ...it, key: uid(), img: await createImageBitmap(it.blob) }); } catch (_) {}
+    }
+    tmp.finish = data.finish || 'glossy';
+    tmp.shape = data.shape || null;
+    this._copyNail(tmp, n, false);
+    n.layers.forEach((l) => l.changed());
+    this.emit('change');
+    this.emit('layers');
+    this.requestRender();
   }
 
   copyToAll(bothHands) {
@@ -1132,7 +1448,7 @@ export class Editor extends EventTarget {
 
   // ---------------------------------------------------------------- history
   _snapshot(nail) {
-    return { nail, layers: nail.layers.map((l) => l.copy()), active: nail.active, items: nail.items.map(cloneItem), finish: nail.finish, shape: nail.shape };
+    return { nail, layers: nail.layers.map((l) => l.copy()), active: nail.active, items: nail.items.map(cloneItem), finish: nail.finish, shape: nail.shape, length: nail.length };
   }
   _restore(s) {
     s.nail.layers = s.layers.map((l) => l.copy());
@@ -1140,6 +1456,7 @@ export class Editor extends EventTarget {
     s.nail.items = s.items.map(cloneItem);
     s.nail.finish = s.finish;
     s.nail.shape = s.shape || null;
+    s.nail.length = s.length || null;
     s.nail._content = undefined;
   }
   _push(nails) {
@@ -1215,13 +1532,28 @@ export class Editor extends EventTarget {
       drawNail(ctx, nail, this.shape, this.length, {
         finger: e.finger,
         skin: skinHex(this.skin),
+        guides: this.guides && e.finger === this.finger,
         live,
         px: this.pxInLocal(e),
         selected: this.mode === 'hand' && e.finger === this.finger,
         selectedItem: (this.tool === 'photo' || this.tool === 'shape') && this.selected && this.selected.nail === nail ? this.selected.item : null,
       });
       const size = this.sizes && this.sizes[this.hand] && this.sizes[this.hand][e.finger];
-      drawLabel(ctx, FINGERS[e.finger] + (size !== undefined && size !== '' && size !== null ? ' · ' + size : ''), Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger, this.skin === 'presson' ? BASE_Y + 40 : BASE_Y + 150);
+      const narrow = 150 * view.s * Math.hypot(e.matrix.a, e.matrix.b) < 64; // small on screen: use initials
+      drawLabel(ctx, (narrow ? FINGERS[e.finger][0] : FINGERS[e.finger]) + (size !== undefined && size !== '' && size !== null ? ' · ' + size : ''), Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger, this.skin === 'presson' ? BASE_Y + 40 : BASE_Y + 150);
+    }
+    if (act && act.type === 'lasso' && act.pts.length > 1) {
+      ctx.setTransform(base.multiply(act.entry.matrix));
+      const px = this.pxInLocal(act.entry);
+      ctx.beginPath();
+      act.pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+      ctx.lineWidth = 2 * px;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.setLineDash([6 * px, 5 * px]);
+      ctx.strokeStyle = '#8f4357';
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -1240,9 +1572,13 @@ export class Editor extends EventTarget {
         out[h].push({
           layers,
           active: n.active,
+          length: n.length,
           finish: n.finish,
           shape: n.shape,
-          items: n.items.map(({ img, ...rest }) => rest),
+          items: await Promise.all(n.items.map(async ({ img, ...rest }) => {
+            if (rest.type === 'cut' && !rest.blob && img) rest.blob = await canvasToBlob(img, 'image/png');
+            return rest;
+          })),
         });
       }
     }
@@ -1260,6 +1596,7 @@ export class Editor extends EventTarget {
           if (!src) continue;
           n.finish = src.finish || 'glossy';
           n.shape = src.shape || null;
+          n.length = src.length || null;
           // older saves had a single paint image per nail
           const srcLayers = src.layers || (src.paint ? [{ paint: src.paint, paintKey: src.paintKey, name: 'Base' }] : []);
           if (srcLayers.length) n.layers = [];
