@@ -5,10 +5,11 @@ import {
   frenchPath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
 import { effectTexture } from './effects.js';
+import { makeArt, isStamp, isPattern } from './art.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS } from './nails.js';
 import { hexToRgb, rgbToHex } from './colour.js';
-import { uid } from './store.js';
+import { uid, canvasToBlob } from './store.js';
 
 const W = NW * RES;
 const H = NH * RES;
@@ -201,7 +202,7 @@ export class Editor extends EventTarget {
     this.emit('state');
   }
   setTool(tool) {
-    if (tool !== 'photo') this.deselect();
+    if (tool !== 'photo' && tool !== 'shape') this.deselect();
     this.tool = tool;
     this.emit('state');
   }
@@ -390,14 +391,14 @@ export class Editor extends EventTarget {
       this._sample(p);
       return;
     }
-    if (this.tool === 'photo' && this.selected) {
+    if ((this.tool === 'photo' || this.tool === 'shape') && this.selected) {
       // handle of the selected item?
       const entry = this.layout.find((en) => this.nailOf(en) === this.selected.nail);
       if (entry) {
         const l = this.toLocal(entry, p.x, p.y);
         const c = itemCorner(this.selected.item);
         const px = this.pxInLocal(entry);
-        if (Math.hypot(l.x - c.x, l.y - c.y) < 30 * px) {
+        if (Math.hypot(l.x - c.x, l.y - c.y) < 22 * px) {
           const it = this.selected.item;
           this.action = {
             ...base, type: 'item-xform', entry, item: it, nail: this.selected.nail,
@@ -410,7 +411,7 @@ export class Editor extends EventTarget {
     }
     const hit = this.hitNail(p.x, p.y);
     if (!hit) {
-      if (this.tool === 'photo') this.deselect();
+      if (this.tool === 'photo' || this.tool === 'shape') this.deselect();
       this.action = { ...base, type: 'pan', view: { ...this.view } };
       return;
     }
@@ -435,11 +436,38 @@ export class Editor extends EventTarget {
       case 'fill':
         this.action = { ...base, type: 'fill', entry, nail, local };
         return;
-      case 'shape':
+      case 'shape': {
+        const kind = this.shapeKind;
+        const art = isStamp(kind) || isPattern(kind);
+        // editable art: tap a placed piece to move it; otherwise place a new one
+        const hit = art ? this._hitItem(nail, local, (it) => it.type === 'art' && (isPattern(kind) || !isPattern(it.art))) : null;
+        if (hit) {
+          this.selected = { nail, item: hit };
+          this.emit('itemselect');
+          this.action = { ...base, type: 'item-move', entry, nail, item: hit, l0: local, x0: hit.x, y0: hit.y, before: null };
+          this.requestRender();
+          return;
+        }
+        if (isStamp(kind)) {
+          const before = this._snapshot(nail);
+          const it = makeArt(kind, this.colour, local.x, local.y, this._stampRadius());
+          it.key = uid();
+          nail.items.push(it);
+          this.selected = { nail, item: it, fresh: true }; // just placed: keep the palette open
+          this.emit('itemselect');
+          this.action = { ...base, type: 'item-create', entry, nail, item: it, l0: local, before };
+          this.requestRender();
+          return;
+        }
+        if (isPattern(kind)) {
+          this.action = { ...base, type: 'pattern', entry, nail };
+          return;
+        }
         this.action = { ...base, type: 'shape', entry, nail, l0: local, l: local };
         this._drawShapePreview();
         this.requestRender();
         return;
+      }
       default: {
         // brush, eraser, effect
         const erase = this.tool === 'eraser';
@@ -517,6 +545,16 @@ export class Editor extends EventTarget {
         act.l = this.toLocal(act.entry, p.x, p.y);
         this._drawShapePreview();
         break;
+      case 'item-create': {
+        const l = this.toLocal(act.entry, p.x, p.y);
+        const d = Math.hypot(l.x - act.l0.x, l.y - act.l0.y);
+        if (d > 4) {
+          act.item.scale = (Math.max(this._stampRadius() * 0.5, d) * 2) / act.item.w;
+          act.item.rot = Math.atan2(l.y - act.l0.y, l.x - act.l0.x) + Math.PI / 2;
+        }
+        this.emit('itemselect');
+        break;
+      }
       case 'item-move': {
         if (!act.before) act.before = this._snapshot(act.nail);
         const l = this.toLocal(act.entry, p.x, p.y);
@@ -639,6 +677,22 @@ export class Editor extends EventTarget {
         this.strokeCtx.clearRect(0, 0, W, H);
         this._changed(act.nail);
         break;
+      case 'item-create':
+        this._pushSnap([act.before]);
+        this._changed(act.nail);
+        if (act.item.colour) this.emit('used', act.item.colour);
+        break;
+      case 'pattern': {
+        this._push([act.nail]);
+        const it = makeArt(this.shapeKind, this.colour, 0, 0, 0, 0, nailTop(this.length));
+        it.key = uid();
+        act.nail.items.push(it);
+        this.selected = { nail: act.nail, item: it, fresh: true };
+        this._changed(act.nail);
+        this.emit('itemselect');
+        this.emit('used', this.colour);
+        break;
+      }
       case 'item-move':
       case 'item-xform':
         if (act.before) {
@@ -654,7 +708,8 @@ export class Editor extends EventTarget {
     const act = this.action;
     this.action = null;
     if (!act) return;
-    if ((act.type === 'item-move' || act.type === 'item-xform') && act.before) this._restore(act.before);
+    if ((act.type === 'item-move' || act.type === 'item-xform' || act.type === 'item-create') && act.before) this._restore(act.before);
+    if (act.type === 'item-create') this.selected = null;
     if (act.type === 'pan') this.view = act.view;
     this.strokeCtx.clearRect(0, 0, W, H);
     this.maskCtx.clearRect(0, 0, W, H);
@@ -757,9 +812,10 @@ export class Editor extends EventTarget {
   }
 
   // ---------------------------------------------------------------- photos on nails
-  _hitItem(nail, l) {
+  _hitItem(nail, l, filter = null) {
     for (let i = nail.items.length - 1; i >= 0; i--) {
       const it = nail.items[i];
+      if (filter && !filter(it)) continue;
       const dx = l.x - it.x, dy = l.y - it.y;
       const c = Math.cos(-it.rot), s = Math.sin(-it.rot);
       const u = (dx * c - dy * s) / it.scale, v = (dx * s + dy * c) / it.scale;
@@ -813,6 +869,29 @@ export class Editor extends EventTarget {
     if (!sel) return;
     this._push([sel.nail]);
     sel.item.clip = !sel.item.clip;
+    this._changed(sel.nail);
+    this.emit('itemselect');
+  }
+  /** Default stamp radius (local units) from the size slider: a tap gives a useful size. */
+  _stampRadius() {
+    return 8 + this.size * 2.2;
+  }
+  recolourItem(colour) {
+    const sel = this.selected;
+    if (!sel || sel.item.type !== 'art') return;
+    this._push([sel.nail]);
+    sel.item.colour = colour; // null = clear (3D gel)
+    this._changed(sel.nail);
+    if (colour) this.emit('used', colour);
+    this.emit('itemselect');
+  }
+  duplicateItem() {
+    const sel = this.selected;
+    if (!sel) return;
+    this._push([sel.nail]);
+    const copy = { ...sel.item, key: uid(), x: sel.item.x + 14, y: sel.item.y + 14 };
+    sel.nail.items.push(copy);
+    this.selected = { nail: sel.nail, item: copy };
     this._changed(sel.nail);
     this.emit('itemselect');
   }
@@ -993,7 +1072,7 @@ export class Editor extends EventTarget {
         live,
         px: this.pxInLocal(e),
         selected: this.mode === 'hand' && e.finger === this.finger,
-        selectedItem: this.tool === 'photo' && this.selected && this.selected.nail === nail ? this.selected.item : null,
+        selectedItem: (this.tool === 'photo' || this.tool === 'shape') && this.selected && this.selected.nail === nail ? this.selected.item : null,
       });
       const size = this.sizes && this.sizes[this.hand] && this.sizes[this.hand][e.finger];
       drawLabel(ctx, FINGERS[e.finger] + (size !== undefined && size !== '' && size !== null ? ' · ' + size : ''), Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger, this.skin === 'presson' ? BASE_Y + 40 : BASE_Y + 150);
@@ -1007,7 +1086,7 @@ export class Editor extends EventTarget {
     for (const h of ['R', 'L']) {
       out[h] = [];
       for (const n of this.hands[h]) {
-        if (!n.blob) n.blob = await new Promise((res) => n.canvas.toBlob(res, 'image/png'));
+        if (!n.blob) n.blob = await canvasToBlob(n.canvas, 'image/png');
         out[h].push({
           paint: n.blob,
           paintKey: n.key,
@@ -1041,6 +1120,10 @@ export class Editor extends EventTarget {
             } catch (_) {}
           }
           for (const it of src.items || []) {
+            if (it.type === 'art') {
+              n.items.push({ ...it, key: it.key || uid() });
+              continue;
+            }
             try {
               const img = await createImageBitmap(it.blob);
               n.items.push({ ...it, img, key: it.key || uid() });

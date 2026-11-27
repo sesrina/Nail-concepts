@@ -246,6 +246,11 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 .field input:focus, .field textarea:focus, .gel-form input:focus, .g-search input:focus, .picker-row input:focus { border-color: var(--accent); }
 .field textarea { resize: vertical; }
 
+/* art panel */
+.art-group { display: flex; flex-direction: column; gap: 2px; }
+.art-lbl { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); margin-top: 4px; }
+.swatch.sm { width: 18px; height: 18px; }
+
 /* press-on sizes */
 .sizes { display: grid; grid-template-columns: 48px repeat(5, 1fr); gap: 6px; align-items: center; }
 .sizes b { text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-soft); }

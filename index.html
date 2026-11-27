@@ -98,13 +98,20 @@
       <output id="size-out">10</output>
     </div>
 
-    <div class="opt-row chips" data-for="shape" id="row-shapes">
-      <button data-shape="dot">Dots</button>
-      <button data-shape="line">Lines</button>
-      <button data-shape="french">French tip</button>
-      <button data-shape="halfmoon">Half moon</button>
-      <button data-shape="heart">Hearts</button>
-      <button data-shape="star">Stars</button>
+    <div class="art-group" data-for="shape" id="row-shapes">
+      <span class="art-lbl">Paint</span>
+      <div class="opt-row chips">
+        <button data-shape="dot">Dots</button>
+        <button data-shape="line">Lines</button>
+        <button data-shape="french">French tip</button>
+        <button data-shape="halfmoon">Half moon</button>
+      </div>
+      <span class="art-lbl">Designs</span>
+      <div class="opt-row chips" id="row-stamps"></div>
+      <span class="art-lbl">3D clear gel</span>
+      <div class="opt-row chips" id="row-gel3d"></div>
+      <span class="art-lbl">Patterns</span>
+      <div class="opt-row chips" id="row-patterns"></div>
     </div>
     <p class="hint" data-for="shape" id="shape-hint"></p>
 
@@ -133,11 +140,14 @@
       </div>
       <p class="hint">Open a reference photo, crop the area you need and place it on the selected nail. Tap a placed photo to adjust it.</p>
     </div>
-    <div data-for="photo" id="photo-edit" hidden>
+    <div data-for="photo shape" id="photo-edit" hidden>
       <div class="opt-row"><label class="lbl">Size</label><input type="range" id="item-scale" min="-3" max="1.5" step="0.01"></div>
       <div class="opt-row"><label class="lbl">Rotate</label><input type="range" id="item-rot" min="-180" max="180" step="1"></div>
       <div class="opt-row"><label class="lbl">Opacity</label><input type="range" id="item-opacity" min="0.05" max="1" step="0.01"></div>
       <div class="opt-row chips wrap">
+        <button id="item-recolour"><span class="swatch sm" id="item-recolour-swatch"></span>Use current colour</button>
+        <button id="item-clear">Make clear</button>
+        <button id="item-dup"><svg><use href="#i-dup"/></svg>Duplicate</button>
         <button id="item-clip" class="toggle"><svg><use href="#i-nail"/></svg>Clip to nail</button>
         <button id="item-flip"><svg><use href="#i-flip"/></svg>Flip</button>
         <button id="item-flatten"><svg><use href="#i-flatten"/></svg>Merge</button>
@@ -151,7 +161,7 @@
     <button data-tool="brush"><svg><use href="#i-brush"/></svg><span>Brush</span></button>
     <button data-tool="eraser"><svg><use href="#i-eraser"/></svg><span>Eraser</span></button>
     <button data-tool="fill"><svg><use href="#i-fill"/></svg><span>Fill</span></button>
-    <button data-tool="shape"><svg><use href="#i-shapes"/></svg><span>Shapes</span></button>
+    <button data-tool="shape"><svg><use href="#i-shapes"/></svg><span>Art</span></button>
     <button data-tool="effect"><svg><use href="#i-sparkle"/></svg><span>Effects</span></button>
     <button data-tool="photo"><svg><use href="#i-photo"/></svg><span>Photo</span></button>
     <button id="btn-colour" class="colour-tool" aria-label="Colour"><span class="swatch" id="colour-swatch"></span><span>Colour</span></button>

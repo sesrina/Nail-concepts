@@ -1,6 +1,7 @@
 // Drawing a nail (bare base, paint layer, photos, finish, outline) in nail-local units.
 import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, BED_HALF, LUNULA, widthOf, nailPath, nailTop, fingerPath, foldPath, smileCurve } from './nails.js';
 import { drawFinish } from './effects.js';
+import { drawArtContent } from './art.js';
 import { mix, lighten, darken, hexToRgb } from './colour.js';
 
 /** Pseudo skin value meaning "show press-on tips with no hand". */
@@ -156,13 +157,15 @@ export function itemCorner(it) {
 }
 
 export function drawItem(ctx, it) {
-  if (!it.img) return;
+  const art = it.type === 'art';
+  if (!art && !it.img) return;
   ctx.save();
   ctx.globalAlpha = it.opacity;
   ctx.translate(it.x, it.y);
   ctx.rotate(it.rot);
   ctx.scale(it.scale * (it.flip ? -1 : 1), it.scale);
-  ctx.drawImage(it.img, -it.w / 2, -it.h / 2, it.w, it.h);
+  if (art) drawArtContent(ctx, it);
+  else ctx.drawImage(it.img, -it.w / 2, -it.h / 2, it.w, it.h);
   ctx.restore();
 }
 

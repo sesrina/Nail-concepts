@@ -51,3 +51,24 @@ export function uid() {
 export function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
+
+/**
+ * Encode a canvas to a Blob. toBlob() is preferred, but some browsers only run its encoder when the
+ * page is idle, so after a short wait this falls back to a synchronous toDataURL() encode.
+ */
+export function canvasToBlob(canvas, type = 'image/png', quality) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (b) => { if (!done) { done = true; resolve(b); } };
+    const fallback = setTimeout(() => {
+      const url = canvas.toDataURL(type, quality);
+      const bin = atob(url.slice(url.indexOf(',') + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      finish(new Blob([bytes], { type }));
+    }, 400);
+    try {
+      canvas.toBlob((b) => { if (b) { clearTimeout(fallback); finish(b); } }, type, quality);
+    } catch (_) { /* fallback timer handles it */ }
+  });
+}

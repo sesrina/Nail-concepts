@@ -1,6 +1,6 @@
 // Inspo photos: importing, and the full-screen viewer with colour dropper + crop.
 import { rgbToHex } from './colour.js';
-import { db, uid } from './store.js';
+import { db, uid, canvasToBlob } from './store.js';
 
 const MAX_EDGE = 2048;
 
@@ -12,7 +12,7 @@ export async function importPhoto(file) {
   c.width = w;
   c.height = h;
   c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+  const blob = await canvasToBlob(c, 'image/jpeg', 0.9);
   const rec = { id: uid(), blob, w, h, created: Date.now() };
   await db.put('photos', rec);
   return rec;
@@ -237,7 +237,7 @@ export class PhotoViewer {
     c.width = Math.max(1, Math.round(crop.w * k));
     c.height = Math.max(1, Math.round(crop.h * k));
     c.getContext('2d').drawImage(this.src, crop.x, crop.y, crop.w, crop.h, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+    const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
     const img = await createImageBitmap(blob);
     return { blob, img };
   }

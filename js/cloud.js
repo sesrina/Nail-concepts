@@ -127,6 +127,10 @@ export class Cloud {
       for (const n of (body.design && body.design.hands && body.design.hands[h]) || []) {
         const items = [];
         for (const it of n.items || []) {
+          if (it.type === 'art') {
+            items.push({ ...it, key: 'art:' + Math.random().toString(36).slice(2) });
+            continue;
+          }
           const blob = await this._blob(it.asset);
           if (blob) items.push({ ...it, blob, key: 'a:' + it.asset });
           this.keys['a:' + it.asset] = it.asset;
@@ -189,7 +193,7 @@ export class Cloud {
         const items = [];
         for (const it of n.items || []) {
           const { blob, img, key, ...rest } = it;
-          items.push({ ...rest, asset: await this._upload(blob, key) });
+          items.push(it.type === 'art' ? rest : { ...rest, asset: await this._upload(blob, key) });
         }
         hands[h].push({ paint: await this._upload(n.paint, n.paintKey), finish: n.finish || 'glossy', shape: n.shape || null, items });
       }

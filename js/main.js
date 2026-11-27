@@ -1,12 +1,13 @@
 import { Editor } from './editor.js';
 import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
-import { db, uid, requestPersistence } from './store.js';
+import { db, uid, requestPersistence, canvasToBlob } from './store.js';
 import { renderExport, renderThumb } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { drawNail } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
+import { STAMPS, PATTERNS, GEL3D, isStamp, isPattern, is3D } from './art.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -39,15 +40,24 @@ function syncUI() {
   }
   if (t === 'shape') {
     const k = editor.shapeKind;
-    $('#row-size').hidden = k === 'french' || k === 'halfmoon';
-    $('#shape-hint').textContent = {
-      dot: 'Tap to place a dot; drag to position it before releasing.',
-      line: 'Drag to draw a straight line.',
-      french: 'Tap or drag on the nail to set the smile line.',
-      halfmoon: 'Tap or drag on the nail to set the moon height.',
-      heart: 'Tap to stamp, or drag outwards to set the size.',
-      star: 'Tap to stamp, or drag outwards to set the size.',
-    }[k];
+    const editing = !!editor.selected && !editor.selected.fresh; // tap a placed design to edit it
+    // while a design is selected the panel shows its controls instead of the palette
+    $('#row-shapes').hidden = editing;
+    $('#photo-edit').hidden = !editing;
+    $('#row-size').hidden = editing || k === 'french' || k === 'halfmoon' || isPattern(k);
+    $('#shape-hint').hidden = editing;
+    $('#shape-hint').textContent = is3D(k)
+      ? 'Clear raised gel: tap to place, or drag to size and angle it. Placed pieces stay editable. Use current colour tints it like jelly 3D.'
+      : isStamp(k)
+      ? 'Tap a nail to place it, or drag to set its size and angle. Tap a placed design any time to move, resize, rotate or recolour it.'
+      : isPattern(k)
+        ? 'Tap a nail to add the pattern, then drag it, scale or rotate it with the corner handle, or change its colour.'
+        : {
+          dot: 'Tap to place a dot; drag to position it before releasing.',
+          line: 'Drag to draw a straight line.',
+          french: 'Tap or drag on the nail to set the smile line.',
+          halfmoon: 'Tap or drag on the nail to set the moon height.',
+        }[k] || '';
   }
   $$('#row-shapes [data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === editor.shapeKind));
   $$('#row-effects [data-effect]').forEach((b) => b.classList.toggle('on', b.dataset.effect === editor.effect));
@@ -62,7 +72,7 @@ function syncUI() {
   $('#shape-label').textContent = `${shape.label} · ${len.label}` + (own ? ` · ${FINGERS[editor.finger]}: ${own.label}` : '');
   $('#finger-pill').textContent = `${editor.hand === 'R' ? 'Right' : 'Left'} ${FINGERS[editor.finger].toLowerCase()}`;
   $('#nail-nav').hidden = editor.mode !== 'single';
-  $('#finger-pill').hidden = editor.mode !== 'single';
+  $('#finger-pill').hidden = true; // nails are labelled on the canvas
   $('#size').value = editor.size;
   $('#size-out').textContent = Math.round(editor.size);
   const dot = $('#size-dot');
@@ -94,11 +104,8 @@ function formatDate(d) {
 
 editor.addEventListener('state', syncUI);
 editor.addEventListener('itemselect', () => {
-  if (editor.tool === 'photo') {
-    $('#photo-none').hidden = !!editor.selected;
-    $('#photo-edit').hidden = !editor.selected;
-  }
-  syncItemSliders();
+  if (editor.tool === 'photo' || editor.tool === 'shape') syncUI();
+  else syncItemSliders();
 });
 editor.addEventListener('history', syncHistory);
 editor.addEventListener('change', () => markDirty());
@@ -125,6 +132,17 @@ $('#size').addEventListener('input', (e) => {
 });
 $('#strength').addEventListener('input', (e) => { editor.strength = +e.target.value; savePrefs(); });
 
+for (const [row, list] of [['#row-stamps', STAMPS], ['#row-gel3d', GEL3D], ['#row-patterns', PATTERNS]]) {
+  for (const s of list) {
+    const b = document.createElement('button');
+    b.dataset.shape = s.id;
+    b.textContent = s.label;
+    $(row).append(b);
+  }
+}
+$('#item-recolour').addEventListener('click', () => editor.recolourItem(editor.colour));
+$('#item-dup').addEventListener('click', () => editor.duplicateItem());
+$('#item-clear').addEventListener('click', () => editor.recolourItem(null));
 $('#row-shapes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-shape]');
   if (!b) return;
@@ -224,6 +242,9 @@ function syncItemSliders() {
   $('#item-rot').value = deg;
   $('#item-opacity').value = it.opacity;
   $('#item-clip').classList.toggle('on', it.clip);
+  $('#item-recolour').hidden = it.type !== 'art';
+  $('#item-clear').hidden = !(it.type === 'art' && is3D(it.art) && it.colour);
+  $('#item-recolour-swatch').style.setProperty('--c', editor.colour);
 }
 $('#item-scale').addEventListener('input', (e) => {
   const it = editor.selected && editor.selected.item;
@@ -782,7 +803,7 @@ async function exportImage() {
     return { hex, name: g ? g.name : '' };
   });
   const c = renderExport(editor, meta, colours);
-  exportBlob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  exportBlob = await canvasToBlob(c, 'image/png');
   const url = URL.createObjectURL(exportBlob);
   const img = $('#export-img');
   if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
@@ -834,7 +855,7 @@ function flush() {
   saveChain = saveChain.then(async () => {
     try {
       const design = await editor.serialise();
-      const thumb = await new Promise((r) => renderThumb(editor).toBlob(r, 'image/jpeg', 0.85));
+      const thumb = await canvasToBlob(renderThumb(editor), 'image/jpeg', 0.85);
       await db.put('sets', { ...snapshotMeta, design, thumb, updated: Date.now() });
       await db.put('kv', snapshotMeta.id, 'currentSet');
       status.textContent = 'Saved';
