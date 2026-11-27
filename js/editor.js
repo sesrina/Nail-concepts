@@ -604,7 +604,9 @@ export class Editor extends EventTarget {
     const tick = () => {
       if (this.action !== act) return;
       if (performance.now() - (act.lastMove || 0) > 60) {
-        this._dab(act.last, act.last, act.lastW, act.lastW);
+        // a little scatter, like real spray, softens the dot's outline
+        const j = act.lastW * 0.35, q = { x: act.last.x + (Math.random() - 0.5) * j, y: act.last.y + (Math.random() - 0.5) * j };
+        this._dab(q, q, act.lastW, act.lastW);
         this.requestRender();
       }
       setTimeout(tick, 45);
@@ -637,10 +639,14 @@ export class Editor extends EventTarget {
       for (let i = 1; i <= n; i++) {
         const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, w = wa + (wb - wa) * t;
         if (type === 'airbrush') {
-          const r = w * 1.1;
+          // a wide, Gaussian-like spray so the edges stay feathered even as the centre builds up
+          const r = w * 1.9;
           const grad = g.createRadialGradient(x, y, 0, x, y, r);
-          grad.addColorStop(0, col + '1f');
-          grad.addColorStop(1, col + '00');
+          for (let k = 0; k <= 8; k++) {
+            const t = k / 8;
+            const al = Math.round(30 * Math.exp(-4 * t * t) * (1 - t) * (1 - t));
+            grad.addColorStop(t, col + al.toString(16).padStart(2, '0'));
+          }
           g.fillStyle = grad;
           g.fillRect(x - r, y - r, r * 2, r * 2);
         } else if (type === 'sponge') {
