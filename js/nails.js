@@ -270,14 +270,39 @@ export function smileCurve(ctx, wf = 1) {
 }
 
 /** French tip region: everything above a smile line whose centre sits at y. */
-export function frenchPath(y) {
+export const FRENCH_STYLES = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'deep', label: 'Deep curve' },
+  { id: 'straight', label: 'Straight' },
+  { id: 'v', label: 'V' },
+  { id: 'side', label: 'Side' },
+  { id: 'double', label: 'Double' },
+  { id: 'micro', label: 'Micro' },
+];
+/** The tip region above a smile line whose lowest point (the centre) sits at y, in the chosen style. */
+export function frenchPath(y, style = 'classic') {
   const p = new Path2D();
-  const d = 70;
-  p.moveTo(-60, y + d);
-  p.quadraticCurveTo(CX, y - d, NW + 60, y + d);
+  if (style === 'v') {
+    p.moveTo(-60, y - 120); p.lineTo(CX, y); p.lineTo(NW + 60, y - 120);
+  } else if (style === 'side') {
+    p.moveTo(-60, y + 70); p.lineTo(NW + 60, y - 110);
+  } else {
+    // how much the smile line curves up at the sidewalls
+    const d = { deep: 115, straight: 14, micro: 45 }[style] ?? 70;
+    p.moveTo(-60, y + d);
+    p.quadraticCurveTo(CX, y - d, NW + 60, y + d);
+  }
   p.lineTo(NW + 60, -20);
   p.lineTo(-60, -20);
   p.closePath();
+  return p;
+}
+/** The thin second line of a double French, just below the smile line at y. */
+export function frenchLinePath(y) {
+  const p = new Path2D();
+  const d = 70, gap = 22;
+  p.moveTo(-60, y + d + gap);
+  p.quadraticCurveTo(CX, y - d + gap, NW + 60, y + d + gap);
   return p;
 }
 

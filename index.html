@@ -143,6 +143,7 @@
         <button data-shape="french">French tip</button>
         <button data-shape="halfmoon">Half moon</button>
       </div>
+      <div class="opt-row chips" id="row-french-style" hidden></div>
       <div class="opt-row chips" data-tab-row="designs" id="row-stamps"></div>
       <div class="opt-row chips" data-tab-row="gems" id="row-gems"></div>
       <div class="opt-row chips" data-tab-row="gel" id="row-gel3d"></div>
@@ -443,8 +444,13 @@
   <div class="seg" id="looks-scope"><button data-scope="nail" class="on">This nail</button><button data-scope="set">Whole set</button></div>
   <h3 class="looks-h">Colours</h3>
   <div class="looks-pal" id="looks-pal"></div>
-  <button class="pill-btn big primary looks-surprise" id="btn-looks-surprise">Surprise me: build a whole set</button>
+  <div class="remix-row">
+    <button class="pill-btn big primary" id="btn-looks-surprise">Surprise me</button>
+    <button class="pill-btn big primary" id="btn-looks-mix">Mix &amp; match</button>
+  </div>
+  <p class="hint">Surprise me builds a themed set; Mix &amp; match gives every nail its own design, like a press-on board.</p>
   <h3 class="looks-h">Looks</h3>
+  <div class="chips looks-cats" id="looks-cats"></div>
   <div class="looks-grid" id="looks-grid"></div>
 </div>
 

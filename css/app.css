@@ -535,6 +535,8 @@ a.pill-btn { text-decoration: none; }
 .looks-pal .sw { display: flex; border-radius: 8px; overflow: hidden; }
 .looks-pal .sw i { width: 14px; height: 26px; }
 .looks-surprise { width: 100%; margin-top: 14px; }
+.looks-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+.looks-cats button { flex: none; }
 .remix { border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px 14px; margin-bottom: 14px; background: #fff; }
 .brief textarea { font: inherit; font-size: 16px; }
 .remix .brief { margin: 6px 0 10px; }

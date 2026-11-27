@@ -2,7 +2,7 @@
 // or builds a balanced full set. Everything lands in normal layers and items, so it stays editable.
 import { NW, NH, RES, CX, HALF, BASE_Y, widthOf, nailPath, nailTop } from './nails.js';
 import { chromeLines, renderGlow, effectTexture, EFFECTS, CAT_STYLES } from './effects.js';
-import { makeArt } from './art.js';
+import { makeArt, makeText, drawArtContent } from './art.js';
 import { PaintLayer } from './editor.js';
 
 export const PALETTES = [
@@ -17,19 +17,127 @@ export const PALETTES = [
 
 // Looks: hero = busy statement designs; the rest are calm supporting nails.
 export const LOOKS = [
-  { id: 'web', label: 'Chrome web', hero: true },
-  { id: 'spine', label: 'Chrome spine', hero: true },
-  { id: 'spiral', label: 'Chrome spiral', hero: true },
-  { id: 'flames', label: 'Chrome flames', hero: true },
-  { id: 'waves', label: 'Chrome waves', hero: true },
-  { id: 'stars', label: 'Starry', hero: true },
-  { id: 'aura', label: 'Aura + studs', hero: true },
-  { id: 'bubbles', label: 'Bubbles', hero: true },
-  { id: 'edge', label: 'Edge glow' },
-  { id: 'rim', label: 'Chrome rim' },
-  { id: 'french', label: 'Chrome French' },
-  { id: 'glow', label: 'Soft aura' },
+  { id: 'web', label: 'Chrome web', hero: true, cat: 'chrome' },
+  { id: 'spine', label: 'Chrome spine', hero: true, cat: 'chrome' },
+  { id: 'spiral', label: 'Chrome spiral', hero: true, cat: 'chrome' },
+  { id: 'flames', label: 'Chrome flames', hero: true, cat: 'chrome' },
+  { id: 'waves', label: 'Chrome waves', hero: true, cat: 'chrome' },
+  { id: 'stars', label: 'Starry', hero: true, cat: 'glow' },
+  { id: 'aura', label: 'Aura + studs', hero: true, cat: 'glow' },
+  { id: 'bubbles', label: 'Bubbles', hero: true, cat: 'chrome' },
+  { id: 'edge', label: 'Edge glow', cat: 'glow' },
+  { id: 'rim', label: 'Chrome rim', cat: 'chrome' },
+  { id: 'french', label: 'Chrome French', cat: 'french' },
+  { id: 'glow', label: 'Soft aura', cat: 'glow' },
 ];
+
+// ---------------------------------------------------------------- the wider repertoire (mix & match press-on boards)
+// Each look is a short recipe of steps. Colours are palette keys (base, light, dark, aura, metal,
+// outline) or fixed names below, so fruit stays fruit-coloured while the rest follows the palette.
+export const CATS = [
+  { id: 'all', label: 'All' }, { id: 'french', label: 'French' }, { id: 'fruit', label: 'Fruit' }, { id: 'flowers', label: 'Flowers' },
+  { id: 'animal', label: 'Animal print' }, { id: 'pattern', label: 'Patterns' }, { id: 'cute', label: 'Cute' }, { id: 'y2k', label: 'Y2K' },
+  { id: 'chrome', label: 'Chrome & 3D' }, { id: 'glow', label: 'Glow' },
+];
+const SW = 0.3; // default spread for scattered motifs
+const MOTIF = 1.6; // recipe sizes are in nail units across; stamps read best at this scale
+export const RECIPES = {
+  // French
+  f_classic: { label: 'Classic French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic']] },
+  f_colour: { label: 'Colour French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'classic']] },
+  f_v: { label: 'V French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'v']] },
+  f_deep: { label: 'Deep French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'dark', 'deep']] },
+  f_micro: { label: 'Micro French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'micro']] },
+  f_double: { label: 'Double French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['smile', 'base', 0.5, 3]] },
+  f_side: { label: 'Side French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'side']] },
+  f_glitter: { label: 'Glitter French', cat: 'french', steps: [['fill', 'nude'], ['tipfx', 'glitter', 'metal', 'classic']] },
+  f_goldline: { label: 'Gold line French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['chrome', 'smile', 4, 'gold']] },
+  f_leopard: { label: 'Leopard French', cat: 'french', steps: [['fill', 'nude'], ['tip', '#e2b27a', 'classic'], ['tippat', 'leopard', '#9a5a2a', 'classic']] },
+  f_zebra: { label: 'Zebra French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['tippat', 'zebra', 'black', 'classic']] },
+  f_polka: { label: 'Polka French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'classic'], ['tippat', 'polka', 'white', 'classic']] },
+  f_heart: { label: 'Heart French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'v'], ['stamp', 'heart', 'base', 0, 0.62, 9]] },
+  f_pearl: { label: 'Pearl French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'base', 'classic'], ['row', 'pearl', 'white', 0.43, 5, 5]] },
+  // Fruit
+  cherry: { label: 'Cherries', cat: 'fruit', hero: true, steps: [['fill', 'nude'], ['stamp', 'cherries', 'red', 0, 0.5, 30, -0.15]] },
+  cherry_fr: { label: 'Cherry French', cat: 'fruit', steps: [['fill', 'nude'], ['tip', 'red', 'micro'], ['stamp', 'cherries', 'red', 0.1, 0.55, 26, -0.2]] },
+  strawberry: { label: 'Strawberry', cat: 'fruit', hero: true, steps: [['fill', 'nude'], ['stamp', 'strawberry', 'red', 0, 0.5, 26, 0.15]] },
+  lemon: { label: 'Lemon slice', cat: 'fruit', steps: [['fill', 'nude'], ['stamp', 'lemon', '#f2d34a', 0.1, 0.45, 28], ['stamp', 'leaf', 'leafgreen', -0.35, 0.72, 10, 2.4]] },
+  orange: { label: 'Orange slice', cat: 'fruit', steps: [['fill', 'nude'], ['stamp', 'orange', '#f08a24', 0, 0.48, 30]] },
+  blueberry: { label: 'Blueberries', cat: 'fruit', steps: [['fill', 'nude'], ['stamp', 'blueberries', '#2e4fae', 0, 0.5, 30]] },
+  fruit_fr: { label: 'Fruit French', cat: 'fruit', steps: [['fill', 'nude'], ['tip', '#fff3c4', 'classic'], ['stamp', 'strawberry', 'red', 0.05, 0.6, 18, 0.2]] },
+  fruit_mix: { label: 'Fruit salad', cat: 'fruit', hero: true, steps: [['fill', 'nude'], ['stamp', 'cherries', 'red', -0.25, 0.3, 19, -0.2], ['stamp', 'lemon', '#f2d34a', 0.3, 0.55, 16], ['stamp', 'strawberry', 'red', -0.2, 0.78, 16, 0.3]] },
+  // Flowers
+  hibiscus: { label: 'Big flower', cat: 'flowers', hero: true, steps: [['fill', 'nude'], ['stamp', 'flower', 'base', 0, 0.5, 30, 0.3], ['stamp', 'flower', 'base', 0.55, 0.2, 10, 1]] },
+  daisies: { label: 'Daisies', cat: 'flowers', steps: [['fill', 'nude'], ['scatter', 'daisy', 'white', 4, 12]] },
+  daisy_big: { label: 'Big daisy', cat: 'flowers', hero: true, steps: [['fill', 'base'], ['stamp', 'daisy', 'white', 0, 0.5, 32]] },
+  tulip: { label: 'Tulip', cat: 'flowers', steps: [['fill', 'nude'], ['stamp', 'tulip', 'base', 0, 0.55, 28, 0.1]] },
+  rose: { label: 'Rose', cat: 'flowers', hero: true, steps: [['fill', 'nude'], ['stamp', 'rose', 'red', 0, 0.48, 24]] },
+  blossom: { label: 'Blossom branch', cat: 'flowers', steps: [['fill', 'light'], ['line', '#4a3326', [[-1.1, 0.85], [-0.4, 0.62], [0.1, 0.48], [0.6, 0.25]], 2.5], ['stamp', 'flower', 'base', -0.35, 0.6, 9], ['stamp', 'flower', 'base', 0.15, 0.44, 8, 1], ['stamp', 'flower', 'base', 0.5, 0.27, 7, 2]] },
+  vine: { label: 'Leafy vine', cat: 'flowers', steps: [['fill', 'nude'], ['line', 'leafgreen', [[0.1, 0.92], [-0.15, 0.7], [0.15, 0.45], [-0.05, 0.18]], 2], ['stamp', 'leaf', 'leafgreen', -0.3, 0.76, 9, 4], ['stamp', 'leaf', 'leafgreen', 0.3, 0.58, 9, 0.9], ['stamp', 'leaf', 'leafgreen', -0.3, 0.36, 8, 4.2], ['stamp', 'leaf', 'leafgreen', 0.2, 0.2, 7, 0.6]] },
+  flower3d: { label: '3D flower', cat: 'flowers', hero: true, steps: [['fill', 'light'], ['stamp', 'g3flower', 'base', 0, 0.5, 22]] },
+  delft: { label: 'Blue & white', cat: 'flowers', steps: [['fill', 'white'], ['stamp', 'flower', '#1f3f9a', 0, 0.42, 16], ['stamp', 'leaf', '#1f3f9a', -0.4, 0.66, 9, 3.8], ['stamp', 'leaf', '#1f3f9a', 0.4, 0.68, 9, 0.9], ['stamp', 'swirl', '#1f3f9a', 0, 0.82, 9]] },
+  flower_fr: { label: 'Flower French', cat: 'flowers', steps: [['fill', 'nude'], ['tip', 'base', 'classic'], ['stamp', 'daisy', 'white', -0.3, 0.2, 8], ['stamp', 'daisy', 'white', 0.35, 0.28, 7]] },
+  // Animal print
+  leopard: { label: 'Leopard', cat: 'animal', steps: [['fill', '#e6b77a'], ['pattern', 'leopard', '#b07035']] },
+  zebra: { label: 'Zebra', cat: 'animal', steps: [['fill', 'white'], ['pattern', 'zebra', 'black']] },
+  zebra_col: { label: 'Colour zebra', cat: 'animal', steps: [['fill', 'base'], ['pattern', 'zebra', 'dark']] },
+  cow: { label: 'Cow', cat: 'animal', steps: [['fill', 'white'], ['pattern', 'cow', 'black']] },
+  tiger: { label: 'Tiger', cat: 'animal', steps: [['fill', '#f2a53a'], ['pattern', 'tiger', 'black']] },
+  tortoise: { label: 'Tortoiseshell', cat: 'animal', steps: [['pattern', 'tortoise', '#b06a2a']] },
+  leopard_col: { label: 'Colour leopard', cat: 'animal', steps: [['fill', 'light'], ['pattern', 'leopard', 'base']] },
+  cheetah: { label: 'Cheetah', cat: 'animal', steps: [['fill', '#e9c08a'], ['pattern', 'cheetah', '#2a1a10']] },
+  dalmatian: { label: 'Dalmatian', cat: 'animal', steps: [['fill', 'white'], ['pattern', 'dalmatian', 'black']] },
+  snake: { label: 'Snakeskin', cat: 'animal', steps: [['fill', '#dccdb4'], ['pattern', 'snake', '#5e4c36']] },
+  croc: { label: 'Croc', cat: 'animal', hero: true, steps: [['pattern', 'croc', 'base']] },
+  giraffe: { label: 'Giraffe', cat: 'animal', steps: [['fill', '#f5e6c8'], ['pattern', 'giraffe', '#b8742f']] },
+  f_cow: { label: 'Cow French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['tippat', 'cow', 'black', 'classic']] },
+  // Patterns
+  polka: { label: 'Polka dots', cat: 'pattern', steps: [['fill', 'light'], ['pattern', 'polka', 'dark']] },
+  polka_col: { label: 'Colour polka', cat: 'pattern', steps: [['fill', 'base'], ['pattern', 'polka', 'white']] },
+  checks: { label: 'Checkerboard', cat: 'pattern', steps: [['fill', 'white'], ['pattern', 'checks', 'base']] },
+  gingham: { label: 'Gingham', cat: 'pattern', steps: [['fill', 'white'], ['pattern', 'gingham', 'base']] },
+  stripes: { label: 'Candy stripes', cat: 'pattern', steps: [['fill', 'white'], ['pattern', 'stripes', 'base']] },
+  swirls: { label: 'Retro swirl', cat: 'pattern', steps: [['fill', 'light'], ['pattern', 'swirls', 'base']] },
+  rwaves: { label: 'Retro waves', cat: 'pattern', steps: [['fill', 'light'], ['pattern', 'waves', 'base']] },
+  marble: { label: 'Gold marble', cat: 'pattern', hero: true, steps: [['pattern', 'marble', 'base'], ['chrome', 'veins', 3, 'gold']] },
+  hearts: { label: 'Little hearts', cat: 'pattern', steps: [['fill', 'light'], ['scatter', 'heart', 'base', 5, 8]] },
+  stars: { label: 'Little stars', cat: 'pattern', steps: [['fill', 'dark'], ['scatter', 'star', 'gold', 5, 8]] },
+  sparkles: { label: 'Gold sparkles', cat: 'pattern', steps: [['fill', 'light'], ['scatter', 'sparkle4', 'gold', 4, 10]] },
+  ombre: { label: 'Ombré', cat: 'pattern', steps: [['fill', 'light'], ['pattern', 'ombre', 'base']] },
+  // Cute
+  smiley: { label: 'Smiley', cat: 'cute', hero: true, steps: [['fill', 'nude'], ['stamp', 'smiley', '#f7d33a', 0, 0.5, 26]] },
+  smileys: { label: 'Smileys', cat: 'cute', steps: [['fill', 'base'], ['scatter', 'smiley', '#f7d33a', 3, 11]] },
+  starfish: { label: 'Starfish', cat: 'cute', hero: true, steps: [['fill', 'nude'], ['stamp', 'starfish', '#f0a35e', 0, 0.45, 28, 0.2], ['stamp', 'pearl', 'white', 0.4, 0.78, 6]] },
+  shell: { label: 'Seashell', cat: 'cute', steps: [['fill', 'light'], ['stamp', 'shell', '#f3c9c0', 0, 0.48, 32], ['stamp', 'pearl', 'white', 0, 0.75, 7]] },
+  flame: { label: 'Flames', cat: 'cute', hero: true, steps: [['fill', 'nude'], ['stamp', 'flame', 'red', -0.2, 0.62, 30, -0.1], ['stamp', 'flame', 'red', 0.35, 0.72, 20, 0.15]] },
+  cloud: { label: 'Clouds', cat: 'cute', steps: [['fill', '#a9d4f2'], ['scatter', 'cloud', 'white', 2, 18]] },
+  ladybug: { label: 'Ladybird', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'ladybug', 'red', 0.1, 0.48, 27, 0.4]] },
+  bee: { label: 'Bee', cat: 'cute', steps: [['fill', '#fbeec4'], ['stamp', 'bee', '#f5c430', 0, 0.45, 28, -0.2], ['stamp', 'heart', 'red', 0.4, 0.75, 8]] },
+  egg: { label: 'Fried egg', cat: 'cute', steps: [['fill', 'base'], ['stamp', 'egg', '#f6b02a', 0, 0.5, 28]] },
+  eightball: { label: '8-ball', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'eightball', '#1c1c1c', 0, 0.5, 28]] },
+  bow: { label: 'Bow', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'bow', 'red', 0, 0.4, 26]] },
+  butterfly: { label: 'Butterfly', cat: 'cute', steps: [['fill', 'light'], ['stamp', 'butterfly', 'base', 0, 0.48, 26, 0.2]] },
+  heart: { label: 'Big heart', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'heart', 'base', 0, 0.5, 24]] },
+  // Y2K
+  xoxo: { label: 'xoxo', cat: 'y2k', steps: [['fill', 'white'], ['text', 'xoxo', 'sans', 'black', 0.5, 1, -1.5708]] },
+  angel: { label: 'Angel script', cat: 'y2k', steps: [['fill', 'nude'], ['text', 'Angel', 'script', 'base', 0.5, 1.1, -1.5708]] },
+  iheart: { label: 'I ♥ U', cat: 'y2k', steps: [['fill', 'white'], ['text', 'I', 'serif', 'black', 0.32, 1], ['stamp', 'heart', 'red', 0, 0.5, 12], ['text', 'U', 'serif', 'black', 0.7, 1]] },
+  cross: { label: 'Cross charm', cat: 'y2k', hero: true, steps: [['fill', 'black'], ['stamp', 'charmcross', 'gold', 0, 0.5, 30]] },
+  ystar: { label: 'Star outline', cat: 'y2k', steps: [['fill', 'black'], ['stamp', 'staroutline', '#f2a0c4', 0, 0.5, 26], ['stamp', 'star', '#f2a0c4', 0.45, 0.2, 7]] },
+  bling: { label: 'Bling French', cat: 'y2k', hero: true, steps: [['fill', 'nude'], ['tip', 'white', 'classic'], ['row', 'rhinestone', '#f4f4fa', 0.43, 6, 5], ['stamp', 'stud', 'metal', 0, 0.68, 7]] },
+  kaomoji: { label: ':3', cat: 'y2k', steps: [['fill', 'white'], ['text', ':3', 'sans', 'black', 0.5, 1.2, -1.5708]] },
+  studs: { label: 'Studs', cat: 'y2k', steps: [['fill', 'black'], ['row', 'stud', 'metal', 0.5, 4, 7, true]] },
+  // Chrome & 3D additions
+  goldswirl: { label: 'Gold swirls', cat: 'chrome', hero: true, steps: [['fill', 'nude'], ['tip', 'white', 'micro'], ['chrome', 'goldswirl', 4.5, 'gold']] },
+  goldring: { label: 'Gold ring', cat: 'chrome', steps: [['fill', 'light'], ['chrome', 'ring', 5, 'gold']] },
+  pearlline: { label: 'Pearl line', cat: 'chrome', steps: [['fill', 'light'], ['chrome', 'centre', 2.5, 'gold'], ['row', 'pearl', 'white', 0.6, 3, 6, true]] },
+  // Glow additions
+  cateye: { label: 'Velvet cat eye', cat: 'glow', steps: [['fill', 'dark'], ['fx', 'cateye', 'base', 'velvet']] },
+  glazed: { label: 'Glazed', cat: 'glow', steps: [['fill', 'light'], ['fx', 'glazed', 'white']] },
+  jelly: { label: 'Jelly', cat: 'glow', steps: [['fill', 'base'], ['fx', 'jelly', 'base']] },
+};
+for (const [id, r] of Object.entries(RECIPES)) LOOKS.push({ id, label: r.label, cat: r.cat, hero: !!r.hero });
+
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -103,6 +211,30 @@ const DESIGNS = {
     }
     return lines;
   },
+  veins(r) {
+    const lines = [];
+    for (let k = 0; k < 3; k++) {
+      let u = -0.9 + k * 0.7 + r() * 0.3, v = 0.05 + r() * 0.1;
+      const pts = [[u, v]];
+      while (v < 0.95) { u += (r() - 0.45) * 0.5; v += 0.12 + r() * 0.1; pts.push([u, Math.min(0.97, v)]); }
+      lines.push(pts);
+    }
+    return lines;
+  },
+  goldswirl(r) {
+    const ph = r() * 2;
+    return [
+      Array.from({ length: 9 }, (_, i) => { const v = 0.18 + i * 0.09; return [-0.35 + Math.sin(i * 0.9 + ph) * 0.35, v]; }),
+      Array.from({ length: 6 }, (_, i) => { const v = 0.4 + i * 0.09; return [0.45 + Math.sin(i * 1.1 + ph + 2) * 0.22, v]; }),
+    ];
+  },
+  ring(r, ar) {
+    const pts = [];
+    for (let k = 0; k <= 9; k++) { const a = (k % 9) / 9 * Math.PI * 2; const j = 0.85 + ((k * 37) % 9) / 40; pts.push([Math.cos(a) * 0.5 * j, 0.5 + Math.sin(a) * 0.5 * ar * 2.4 * j]); }
+    return [pts];
+  },
+  centre() { return [[[0, 0.12], [0, 0.5], [0, 0.9]]]; },
+  smile() { return [Array.from({ length: 13 }, (_, i) => { const u = -1.05 + (i / 12) * 2.1; return [u, 0.38 + 0.12 * u * u]; })]; },
   french() {
     return [Array.from({ length: 13 }, (_, i) => { const u = -1.05 + (i / 12) * 2.1; return [u, 0.36 - 0.14 * (1 - u * u)]; })];
   },
@@ -132,7 +264,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
     renderGlow(g, path, mode, c, { x: at.x, y: at.y, d: opts.d || 0, hw, L, size: opts.size || 8 });
     base.record({ op: mode, colour: c });
   };
-  const chrome = (lines, width = 7) => {
+  const chrome = (lines, width = 7, metalColour = pal.metal) => {
     const layer = new PaintLayer('Chrome');
     nail.layers.push(layer);
     nail.active = nail.layers.length - 1;
@@ -161,10 +293,10 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
       }
     }
     m.restore();
-    const { metal, shadow } = chromeLines(mask, pal.metal, width * RES * 0.45);
+    const { metal, shadow } = chromeLines(mask, metalColour, width * RES * 0.45);
     layer.ctx.drawImage(shadow, RES * 1.5, RES * 2.5);
     layer.ctx.drawImage(metal, 0, 0);
-    layer.record({ op: 'brush', colour: pal.metal, brush: 'chrome' });
+    layer.record({ op: 'brush', colour: metalColour, brush: 'chrome' });
     layer.changed();
   };
   const rim = (width = 5) => {
@@ -187,7 +319,98 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
   };
   const gem = (art, u, v, size, colour, rot = 0) => {
     const at = P(u, v);
-    nail.items.push(makeArt(art, colour, at.x, at.y, size, rot, top));
+    const it = makeArt(art, colour, at.x, at.y, size, rot, top);
+    if (colour && art.startsWith('g3')) it.colour = colour; // tinted jelly 3D
+    nail.items.push(it);
+  };
+
+  const K = { nude: '#f3d5c8', white: '#fbf8f4', black: '#161616', gold: '#e3c37a', silver: '#d0d4dc', red: '#c71f2d', leafgreen: '#4f8f34' };
+  const col = (v) => (typeof v === 'string' && v[0] === '#' ? v : pal[v] || K[v] || pal.base);
+  const tipPath = (kind) => {
+    const poly = { v: [[-1.3, -0.3], [1.3, -0.3], [1.3, 0.18], [0, 0.52], [-1.3, 0.18]], side: [[-1.3, -0.3], [1.3, -0.3], [1.3, 0.1], [-1.3, 0.55]] }[kind];
+    const p = new Path2D();
+    if (poly) { poly.forEach(([u, v], i) => { const q = P(u, v); i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y); }); p.closePath(); return p; }
+    const mid = { classic: 0.4, deep: 0.56, micro: 0.14 }[kind] || 0.4, dd = { classic: 0.12, deep: 0.16, micro: 0.05 }[kind] || 0.12;
+    const a = P(-1.4, mid + dd), cpt = P(0, mid - dd), b = P(1.4, mid + dd);
+    p.moveTo(a.x, a.y); p.quadraticCurveTo(cpt.x, cpt.y, b.x, b.y); p.lineTo(b.x, top - 40); p.lineTo(a.x, top - 40); p.closePath();
+    return p;
+  };
+  const inClip = (clip, fn) => { g.save(); g.clip(path); g.clip(clip); fn(); g.restore(); };
+  const runRecipe = (steps) => {
+    for (const [op, ...a] of steps) {
+      switch (op) {
+        case 'fill': fill(col(a[0])); break;
+        case 'tip': inClip(tipPath(a[1]), () => { g.fillStyle = col(a[0]); g.fillRect(0, 0, NW, NH); }); base.record({ op: 'shape', kind: 'french', colour: col(a[0]) }); break;
+        case 'smile': {
+          const v = a[1], A = P(-1.1, v + 0.1), C = P(0, v - 0.1), B = P(1.1, v + 0.1);
+          g.save(); g.clip(path); g.strokeStyle = col(a[0]); g.lineWidth = a[2] || 3; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(A.x, A.y); g.quadraticCurveTo(C.x, C.y, B.x, B.y); g.stroke(); g.restore();
+          base.record({ op: 'shape', kind: 'line', colour: col(a[0]) });
+          break;
+        }
+        case 'tipfx': {
+          const tex = effectTexture(a[0], col(a[1]), { top });
+          inClip(tipPath(a[2]), () => { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(tex, 0, 0); });
+          base.record({ op: 'effect', effect: a[0], style: null, colour: col(a[1]) });
+          break;
+        }
+        case 'tippat': {
+          const it = makeArt(a[0], col(a[1]), 0, 0, 0, 0, top);
+          inClip(tipPath(a[2]), () => { g.translate(it.x, it.y); drawArtContent(g, it); });
+          base.record({ op: 'merged', art: `${a[0]} tips`, colour: col(a[1]) });
+          break;
+        }
+        case 'glow': glow(a[0], col(a[1]), a[2] || {}); break;
+        case 'pattern': nail.items.push(makeArt(a[0], col(a[1]), 0, 0, 0, 0, top)); break;
+        case 'stamp': gem(a[0], a[2], a[3], a[4] * MOTIF, col(a[1]), a[5] || 0); break;
+        case 'scatter': {
+          const [id, c0, n, size] = a;
+          for (let k = 0; k < n; k++) {
+            const u = -0.5 + ((k * 0.618 + r() * 0.3) % 1) * 1.0, v = 0.2 + ((k + 0.5) / n) * 0.66 + (r() - 0.5) * 0.06;
+            gem(id, u * (flip ? -1 : 1), v, size * MOTIF * (0.8 + r() * 0.4), col(c0), (r() - 0.5) * (1 + SW));
+          }
+          break;
+        }
+        case 'row': {
+          // a line of gems: across the nail at v (or down the middle when vertical)
+          const [id, c0, v, n, size, vertical] = a;
+          for (let k = 0; k < n; k++) {
+            const t = n === 1 ? 0.5 : k / (n - 1);
+            if (vertical) gem(id, 0, 0.22 + t * 0.6, size * 1.2, col(c0));
+            else { const u = -0.62 + t * 1.24; gem(id, u, v + 0.09 * u * u, size * 1.2, col(c0)); }
+          }
+          break;
+        }
+        case 'chrome': chrome(DESIGNS[a[0]](r, ar), a[1] || 6, a[2] ? col(a[2]) : pal.metal); break;
+        case 'fx': {
+          const tex = effectTexture(a[0], col(a[1]), { style: a[2] || 'classic', top });
+          g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a[0] === 'jelly' || a[0] === 'glazed' ? 0.85 : 1; g.drawImage(tex, 0, 0); g.restore();
+          base.record({ op: 'effect', effect: a[0], style: a[0] === 'cateye' ? (a[2] || 'classic') : null, colour: col(a[1]), whole: true });
+          break;
+        }
+        case 'text': {
+          const [str, font, c0, v = 0.5, sc = 1, rot = 0] = a;
+          const at = P(0, v);
+          const it = makeText(str, font, col(c0), at.x, at.y);
+          const room = (rot ? L * 0.6 : hw * 1.5) / it.w;
+          it.scale = Math.min(sc * 1.6, room);
+          it.rot = rot;
+          nail.items.push(it);
+          break;
+        }
+        case 'line': {
+          const pts = a[1].map(([u, v]) => P(u, v));
+          g.save(); g.clip(path); g.strokeStyle = col(a[0]); g.lineWidth = a[2] || 2; g.lineCap = g.lineJoin = 'round';
+          g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) g.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
+          g.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y); g.stroke(); g.restore();
+          base.record({ op: 'brush', colour: col(a[0]), brush: 'liner' });
+          break;
+        }
+        case 'finish': nail.finish = a[0]; break;
+        default: break;
+      }
+    }
   };
 
   switch (look) {
@@ -216,7 +439,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
     case 'rim': { fill(pal.base); const rm = rim(); chrome([rm.pts], 5.5); break; }
     case 'french': fill(pal.light); glow('edge', pal.aura, { d: hw * 0.45 }); chrome(DESIGNS.french(), 7); break;
     case 'glow': fill(pal.light); glow('aura', pal.aura, { v: 0.5 }); break;
-    default: break;
+    default: if (RECIPES[look]) runRecipe(RECIPES[look].steps); break;
   }
   // a texture over the base (chrome, glazed, holo, glitter, shimmer, cat eye, jelly), under any 3D chrome
   if (texture && EFFECTS.some((e) => e.id === texture.effect)) {
@@ -229,7 +452,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
     base.record({ op: 'effect', effect: texture.effect, style: texture.effect === 'cateye' ? (texture.style || 'classic') : null, colour: texture.colour || pal.metal, whole: true });
   }
   if (finish === 'matte' || finish === 'glossy') nail.finish = finish;
-  const SIZE = { small: 12, medium: 19, large: 28 };
+  const SIZE = { small: 16, medium: 26, large: 38 };
   for (const x of gems || []) gem(x.art, x.u, x.v, SIZE[x.size] || 12, x.colour || pal.metal, x.rot || 0);
   base.changed();
   nail._content = undefined;
@@ -239,9 +462,10 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
 export function planSet(heroId, seed = Date.now()) {
   const r = rng(seed);
   const heroes = LOOKS.filter((l) => l.hero).map((l) => l.id);
-  const calm = ['edge', 'rim', 'glow', 'french'];
+  const calm = ['edge', 'rim', 'glow', 'french', 'f_classic', 'f_micro', 'f_colour', 'f_v', 'polka', 'hearts', 'sparkles'];
   const a = heroId || heroes[Math.floor(r() * heroes.length)];
-  let b = heroes[Math.floor(r() * heroes.length)];
+  const fam = LOOKS.filter((l) => l.hero && l.id !== a && l.cat === (LOOKS.find((x) => x.id === a) || {}).cat).map((l) => l.id);
+  let b = fam.length ? fam[Math.floor(r() * fam.length)] : heroes[Math.floor(r() * heroes.length)];
   if (b === a) b = heroes[(heroes.indexOf(a) + 3) % heroes.length];
   const c1 = calm[Math.floor(r() * calm.length)];
   const c2 = r() < 0.5 ? c1 : calm[Math.floor(r() * calm.length)];
@@ -293,4 +517,29 @@ export function normaliseRemix(raw) {
     nails.push({ look, texture: tex, finish: n.finish === 'matte' ? 'matte' : 'glossy', gems, note: String(n.note || '').slice(0, 80) });
   }
   return { name: String(raw.name || 'Inspo remix').slice(0, 60), idea: String(raw.idea || '').slice(0, 240), pal, nails };
+}
+
+/**
+ * Mix & match, like a press-on display board: every one of the ten nails is different, drawn
+ * from several families, but they share one palette and mostly a sheer nude base so they still
+ * read as one collection.
+ */
+export function mixMatch(seed = Date.now()) {
+  const r = rng(seed);
+  const pick = (list) => list[Math.floor(r() * list.length)];
+  const families = ['french', 'fruit', 'flowers', 'animal', 'pattern', 'cute', 'y2k', 'chrome', 'glow'];
+  const used = new Set();
+  const out = [];
+  for (let i = 0; i < 10; i++) {
+    let look = null;
+    for (let tries = 0; tries < 30 && !look; tries++) {
+      const fam = families[(i + Math.floor(r() * families.length)) % families.length];
+      const opts = LOOKS.filter((l) => l.cat === fam && !used.has(l.id) && !(fam === 'chrome' && out.filter((x) => (LOOKS.find((y) => y.id === x) || {}).cat === 'chrome').length >= 2));
+      if (opts.length) look = pick(opts).id;
+    }
+    look = look || pick(LOOKS).id;
+    used.add(look);
+    out.push(look);
+  }
+  return out; // R thumb..pinky, then L thumb..pinky
 }

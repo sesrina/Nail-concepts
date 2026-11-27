@@ -2,7 +2,7 @@
 import {
   NW, NH, RES, CX, BASE_Y, HALF, widthOf, skinHex,
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
-  frenchPath, halfMoonPath, heartPath, starPath,
+  frenchPath, frenchLinePath, halfMoonPath, heartPath, starPath,
 } from './nails.js';
 import { effectTexture, chromeLines, renderGlow } from './effects.js';
 import { makeArt, isStamp, isPattern } from './art.js';
@@ -123,6 +123,7 @@ export class Editor extends EventTarget {
     this.shapeKind = 'dot';
     this.brushType = 'round'; // round | liner | airbrush | flat | sponge | bloom | chrome | blend
     this.mirrorDraw = false; // paint both halves of the nail at once
+    this.frenchStyle = 'classic'; // classic | deep | straight | v | side | double | micro
     this.fillMode = 'solid'; // solid | gradient | aura | edge | outline
     this.colour2 = '#ffffff'; // second gradient colour
     this.guides = false;
@@ -998,9 +999,17 @@ export class Editor extends EventTarget {
         g.lineTo(l.x, l.y);
         g.stroke();
         break;
-      case 'french':
-        g.fill(frenchPath(l.y));
+      case 'french': {
+        // micro French: a tap anywhere keeps the tip thin, just inside the free edge
+        const y = this.frenchStyle === 'micro' ? Math.min(l.y, nailTop(this.lengthOf(act.nail)) + 55) : l.y;
+        g.fill(frenchPath(y, this.frenchStyle));
+        if (this.frenchStyle === 'double') {
+          g.lineWidth = 5;
+          g.lineCap = 'round';
+          g.stroke(frenchLinePath(y));
+        }
         break;
+      }
       case 'halfmoon':
         g.fill(halfMoonPath(l.y));
         break;

@@ -1,6 +1,6 @@
 import { Editor, NailState } from './editor.js';
-import { PALETTES, LOOKS, paintLook, planSet, remixPrompt, normaliseRemix } from './looks.js';
-import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
+import { PALETTES, LOOKS, CATS, paintLook, planSet, mixMatch, remixPrompt, normaliseRemix } from './looks.js';
+import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
 import { renderExport, renderThumb, renderSocial, renderMood } from './exporter.js';
 import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js';
@@ -9,7 +9,7 @@ import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
 import { drawNail, PRESSON } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
-import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
+import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, STAMP_DEFAULT, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
 import { drawItem } from './render.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
@@ -48,6 +48,8 @@ function syncUI() {
     $('#row-shapes').hidden = editing;
     $('#photo-edit').hidden = !editing;
     $('#row-size').hidden = editing || k === 'french' || k === 'halfmoon' || isPattern(k);
+    $('#row-french-style').hidden = editing || k !== 'french';
+    $$('#row-french-style [data-fstyle]').forEach((b) => b.classList.toggle('on', b.dataset.fstyle === editor.frenchStyle));
     $('#shape-hint').hidden = editing;
     $('#shape-hint').textContent = is3D(k)
       ? 'Clear raised gel: tap to place, or drag to size and angle it. Placed pieces stay editable. Use current colour tints it like jelly 3D.'
@@ -58,7 +60,7 @@ function syncUI() {
         : {
           dot: 'Tap to place a dot; drag to position it before releasing.',
           line: 'Drag to draw a straight line.',
-          french: 'Tap or drag on the nail to set the smile line.',
+          french: 'Pick a style, then tap the nail where the smile line should sit: lower for a deeper French. Drag to fine-tune before you let go.',
           halfmoon: 'Tap or drag on the nail to set the moon height.',
         }[k] || '';
   }
@@ -237,10 +239,23 @@ $('#btn-guides').addEventListener('click', () => { editor.guides = !editor.guide
 editor.addEventListener('gesture', (e) => toast(e.detail === 'undo' ? 'Undone' : 'Redone'));
 $('#item-dup').addEventListener('click', () => editor.duplicateItem());
 $('#item-clear').addEventListener('click', () => editor.recolourItem(null));
+for (const st of FRENCH_STYLES) {
+  const b = Object.assign(document.createElement('button'), { textContent: st.label });
+  b.dataset.fstyle = st.id;
+  $('#row-french-style').append(b);
+}
+$('#row-french-style').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fstyle]');
+  if (!b) return;
+  editor.frenchStyle = b.dataset.fstyle;
+  syncUI();
+  savePrefs();
+});
 $('#row-shapes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-shape]');
   if (!b) return;
   editor.shapeKind = b.dataset.shape;
+  if (STAMP_DEFAULT[editor.shapeKind]) setColour(STAMP_DEFAULT[editor.shapeKind]); // cherries start red, lemons yellow…
   syncUI();
   savePrefs();
 });
@@ -1103,10 +1118,12 @@ $('#btn-layers').addEventListener('click', () => openSheet('sheet-layers'));
 // ====================================================================== quick looks
 let lookPal = PALETTES[0];
 let lookScope = 'nail';
+let lookCat = 'all';
 let thumbJob = 0;
 function openLooks() {
   openSheet('sheet-looks');
   renderLookPalettes();
+  renderLookCats();
   renderLookThumbs();
   setupRemix();
 }
@@ -1286,12 +1303,21 @@ function renderLookPalettes() {
     row.append(b);
   }
 }
+function renderLookCats() {
+  const row = $('#looks-cats');
+  row.innerHTML = '';
+  for (const c of CATS) {
+    const b = Object.assign(document.createElement('button'), { textContent: c.label, className: c.id === lookCat ? 'on' : '' });
+    b.addEventListener('click', () => { lookCat = c.id; renderLookCats(); renderLookThumbs(); });
+    row.append(b);
+  }
+}
 function renderLookThumbs() {
   const grid = $('#looks-grid');
   grid.innerHTML = '';
   const job = ++thumbJob;
   const shape = editor.shape, length = editor.length;
-  const cards = LOOKS.map((look) => {
+  const cards = LOOKS.filter((l) => lookCat === 'all' || l.cat === lookCat).map((look) => {
     const b = document.createElement('button');
     const cv = document.createElement('canvas');
     cv.width = 112; cv.height = 224;
@@ -1348,6 +1374,14 @@ function buildSet(heroId, seed, calmId = null) {
   paintNails(assign);
   toast('Whole set built (left hand mirrored). Tap a nail to change it.', 'Undo', () => editor.undo(), 4200);
 }
+$('#btn-looks-mix').addEventListener('click', () => {
+  closeSheets();
+  const seed = Math.floor(Math.random() * 1e6);
+  const looks = mixMatch(seed);
+  const assign = looks.map((look, i) => ({ hand: i < 5 ? 'R' : 'L', finger: i % 5, look, seed: seed + i, flip: i >= 5 }));
+  paintNails(assign);
+  toast('Mix & match set built: every nail is different. Tap again for a new mix.', 'Undo', () => editor.undo(), 4200);
+});
 $('#btn-looks-surprise').addEventListener('click', () => {
   closeSheets();
   buildSet(null, Math.floor(Math.random() * 1e6));
@@ -1645,7 +1679,7 @@ function savePrefs() {
   prefsTimer = setTimeout(() => {
     db.put('kv', {
       colour: editor.colour, size: editor.size, tool: editor.tool === 'dropper' ? 'brush' : editor.tool,
-      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength,
+      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength, frenchStyle: editor.frenchStyle,
     }, 'prefs');
   }, 400);
 }
@@ -1829,6 +1863,7 @@ async function start() {
         effect: EFFECTS.some((x) => x.id === prefs.effect) ? prefs.effect : editor.effect, effectStyle: prefs.effectStyle || editor.effectStyle, strength: prefs.strength || editor.strength,
       });
       editor.tool = prefs.tool || 'brush';
+      if (FRENCH_STYLES.some((x) => x.id === prefs.frenchStyle)) editor.frenchStyle = prefs.frenchStyle;
     }
     gels = savedGels || [];
     const rec = currentId ? await db.get('sets', currentId) : null;

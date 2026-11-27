@@ -33,6 +33,11 @@ const SHAPE_STEP = {
 const STAMP_HOW = {
   heart: ['dotting tool', 2], star: ['detail brush', 2], flower: ['dotting tool (petals) + small dot centre', 4], daisy: ['dotting tool or detail brush', 4],
   swirl: ['liner brush', 2], wave: ['liner brush', 2], leaf: ['detail brush', 3], sparkle: ['liner brush', 2], butterfly: ['detail brush', 6], bow: ['detail brush', 5],
+  cherries: ['dotting tool for the cherries, liner for stems', 3], strawberry: ['detail brush, then tiny dots for seeds', 4], lemon: ['detail brush (slice) + liner for segments', 4], orange: ['detail brush (slice) + liner for segments', 4],
+  blueberries: ['dotting tool, then a tiny dark star on each', 3], tulip: ['detail brush', 3], rose: ['detail brush: a dot, then curved strokes around it', 4], smiley: ['dotting tool + liner', 3],
+  starfish: ['detail brush, then small dots', 4], shell: ['detail brush + liner for ridges (or 3D gel ridges)', 4], flame: ['liner brush, pulling each tongue up', 4], cloud: ['dotting tool (overlapping dots)', 2],
+  ladybug: ['dotting tool + liner', 3], bee: ['detail brush + liner', 4], egg: ['detail brush (white) + dotting tool (yolk)', 3], eightball: ['dotting tool + liner', 3],
+  staroutline: ['liner brush', 2], heartoutline: ['liner brush', 2],
 };
 const PATTERN_HOW = {
   marble: ['Marble', 'Blooming gel over a white or sheer base, then drop and drag veins with a fine brush; cure.', 6],
@@ -44,6 +49,16 @@ const PATTERN_HOW = {
   polka: ['Polka dots', 'Dotting tool in rows; offset every other row.', 4],
   ombre: ['Ombré', 'Sponge or blend with a flat brush, cure, then repeat for a smoother fade.', 4],
   aura: ['Aura', 'Airbrush, or dab colour in the centre with a sponge and diffuse outwards.', 4],
+  cow: ['Cow print', 'Irregular blobs with a detail brush, varying the size; leave plenty of white between.', 5],
+  tiger: ['Tiger stripes', 'Liner brush from the sidewalls inwards, pressing then lifting to a point; add a few forks.', 6],
+  cheetah: ['Cheetah', 'Small irregular spots with a detail brush, evenly spaced; vary the shapes.', 5],
+  dalmatian: ['Dalmatian', 'Dotting tools in two or three sizes; keep the spots round-ish and spaced out.', 3],
+  snake: ['Snakeskin', 'Stamping plate (quickest), or a fine liner for the scale grid; add sheer darker blotches, then a jelly top.', 8],
+  croc: ['Croc', 'Draw the scale outlines with a thick, non-levelling gel or builder so they stay raised, cure, then shade with a darker gel in the gaps.', 9],
+  giraffe: ['Giraffe', 'Patches with a detail brush, leaving even pale gaps between them.', 6],
+  gingham: ['Gingham', 'Sheer colour stripes one way, cure, then across: the overlaps go darker by themselves. Striping tape helps.', 7],
+  stripes: ['Candy stripes', 'Striping tape or a long striper brush, evenly spaced.', 5],
+  waves: ['Retro waves', 'Liner or flat brush in wavy bands, alternating two shades.', 6],
 };
 const GEL3D_HOW = 'Clear builder or 3D/emboss gel: pick up a bead with a dotting tool or detail brush, place it and cure straight away before it levels (1–2 nails at a time). Pull drips and raised lines with a liner brush.';
 
