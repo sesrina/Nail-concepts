@@ -591,6 +591,9 @@ a.pill-btn { text-decoration: none; }
 .mood-card.mood-text { background: transparent; box-shadow: none; padding: 4px 6px; }
 .mood-text-text { outline: none; text-align: center; line-height: 1.25; min-height: 1.2em; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
 .mood-text-text:empty::before { content: attr(data-placeholder); color: #9a8f8a; }
+.mood-ink { position: absolute; left: 0; top: 0; z-index: 5000; pointer-events: none; overflow: visible; }
+.mood-drawlayer { position: absolute; inset: 0; z-index: 6000; touch-action: none; cursor: crosshair; }
+.mood.drawing .mood-resize { display: none; }
 .mood-guide { position: absolute; background: #e8467a; z-index: 9999; pointer-events: none; }
 .mood-guide.v { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
 .mood-guide.h { left: 0; right: 0; height: 2px; margin-top: -1px; }

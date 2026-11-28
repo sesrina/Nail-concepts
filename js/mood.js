@@ -49,7 +49,7 @@ export class MoodBoard {
     const meta = this.getMeta();
     if (!meta.mood) meta.mood = { items: {}, notes: [], swatches: [], texts: [], copies: [], bg: 'linen', layout: 'centre' };
     const m = meta.mood;
-    m.texts = m.texts || []; m.copies = m.copies || []; m.bg = m.bg || 'linen'; m.layout = m.layout || 'centre';
+    m.texts = m.texts || []; m.copies = m.copies || []; m.strokes = m.strokes || []; m.bg = m.bg || 'linen'; m.layout = m.layout || 'centre';
     return m;
   }
 
@@ -78,7 +78,10 @@ export class MoodBoard {
   _fitHeight() {
     let maxY = 900;
     for (const el of this.surface.querySelectorAll('.mood-card')) maxY = Math.max(maxY, el.offsetTop + el.offsetHeight + 80);
+    for (const st of this.mood.strokes || []) for (const p of st.pts) maxY = Math.max(maxY, p[1] + 80);
     this.surface.style.height = maxY + 'px';
+    const ink = this.surface.querySelector('.mood-ink');
+    if (ink) ink.setAttribute('height', maxY);
     this.el.querySelector('.mood-spacer').style.height = maxY * this.scale + 'px';
   }
 
@@ -179,6 +182,7 @@ export class MoodBoard {
       card.append(chip, lbl);
     }));
     this.layout();
+    this._renderStrokes();
     if (this.selected && !mood.items[this.selected]) this.selected = null;
     this._markSelected();
     this.onChange && this.onChange();
@@ -417,6 +421,144 @@ export class MoodBoard {
     this.render();
   }
 
+
+  // ---------------------------------------------------------------- drawing on the board (pen, arrows, eraser)
+  /** mode: null (off), 'pen', 'arrow' or 'erase'. */
+  setDraw(mode) {
+    this.drawMode = mode;
+    if (mode) this.select(null);
+    this.el.classList.toggle('drawing', !!mode);
+    this._drawLayer();
+    this.onChange && this.onChange();
+  }
+  _smooth(pts) {
+    if (pts.length < 2) return '';
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x, y] = pts[i], [nx, ny] = pts[i + 1];
+      d += ` Q${x.toFixed(1)},${y.toFixed(1)} ${((x + nx) / 2).toFixed(1)},${((y + ny) / 2).toFixed(1)}`;
+    }
+    const [lx, ly] = pts[pts.length - 1];
+    return d + ` L${lx.toFixed(1)},${ly.toFixed(1)}`;
+  }
+  _arrowHead(pts, w) {
+    if (pts.length < 2) return null; // nothing to point along yet
+    const n = pts.length, [ex, ey] = pts[n - 1];
+    let k = n - 2;
+    while (k > 0 && Math.hypot(ex - pts[k][0], ey - pts[k][1]) < 18) k--;
+    const a = Math.atan2(ey - pts[k][1], ex - pts[k][0]), L = 14 + w * 2.2;
+    const p = (da) => [ex - Math.cos(a + da) * L, ey - Math.sin(a + da) * L];
+    const [ax, ay] = p(0.45), [bx, by] = p(-0.45);
+    return `M${ax.toFixed(1)},${ay.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)} L${bx.toFixed(1)},${by.toFixed(1)}`;
+  }
+  _strokeSVG(st) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const gEl = document.createElementNS(NS, 'g');
+    gEl.dataset.id = st.id;
+    for (const d of [this._smooth(st.pts), st.arrow ? this._arrowHead(st.pts, st.w) : null].filter(Boolean)) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', st.c);
+      path.setAttribute('stroke-width', st.w);
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      gEl.append(path);
+    }
+    return gEl;
+  }
+  _renderStrokes() {
+    let svg = this.surface.querySelector('.mood-ink');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'mood-ink');
+      this.surface.append(svg);
+    }
+    svg.setAttribute('width', BOARD_W);
+    svg.setAttribute('height', this.surface.offsetHeight || 2000);
+    svg.innerHTML = '';
+    for (const st of this.mood.strokes) svg.append(this._strokeSVG(st));
+    this._drawLayer();
+  }
+  _boardPoint(e) {
+    const r = this.surface.getBoundingClientRect();
+    return [(e.clientX - r.left) / this.scale, (e.clientY - r.top) / this.scale];
+  }
+  _drawLayer() {
+    let layer = this.surface.querySelector('.mood-drawlayer');
+    if (!this.drawMode) { if (layer) layer.remove(); return; }
+    if (layer) { this.surface.append(layer); return; }
+    layer = document.createElement('div');
+    layer.className = 'mood-drawlayer';
+    this.surface.append(layer);
+    const ptrs = new Map();
+    let cur = null, live = null, scrollY = null, erased = false;
+    const svg = () => this.surface.querySelector('.mood-ink');
+    const eraseAt = ([x, y]) => {
+      const m = this.mood;
+      const hit = m.strokes.find((st) => st.pts.some(([px, py]) => Math.hypot(px - x, py - y) < 14 + st.w));
+      if (!hit) return;
+      if (!erased) { this._checkpoint(); erased = true; }
+      m.strokes = m.strokes.filter((st) => st !== hit);
+      this.save();
+      this._renderStrokes();
+    };
+    layer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      layer.setPointerCapture(e.pointerId);
+      ptrs.set(e.pointerId, e.clientY);
+      if (ptrs.size >= 2) {
+        // two fingers: scroll the board instead of drawing
+        if (live) { live.remove(); live = null; }
+        cur = null;
+        scrollY = [...ptrs.values()].reduce((a, b) => a + b, 0) / ptrs.size;
+        return;
+      }
+      const pt = this._boardPoint(e);
+      erased = false;
+      if (this.drawMode === 'erase') { eraseAt(pt); return; }
+      cur = { id: 'ink-' + Date.now().toString(36), pts: [pt], c: this.penColour(), w: this.penWidth || 4, arrow: this.drawMode === 'arrow' };
+      live = this._strokeSVG(cur);
+      svg().append(live);
+    });
+    layer.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, e.clientY);
+      if (ptrs.size >= 2 && scrollY !== null) {
+        const avg = [...ptrs.values()].reduce((a, b) => a + b, 0) / ptrs.size;
+        this.scroller.scrollTop -= avg - scrollY;
+        scrollY = avg;
+        return;
+      }
+      const pt = this._boardPoint(e);
+      if (this.drawMode === 'erase') { eraseAt(pt); return; }
+      if (!cur) return;
+      const last = cur.pts[cur.pts.length - 1];
+      if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 2.5) return;
+      cur.pts.push(pt);
+      const fresh = this._strokeSVG(cur);
+      if (live && live.parentNode) live.replaceWith(fresh); else svg().append(fresh);
+      live = fresh;
+    });
+    const end = (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (ptrs.size) return;
+      scrollY = null;
+      if (cur && cur.pts.length > 1) {
+        this._checkpoint();
+        cur.pts = cur.pts.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+        this.mood.strokes.push(cur);
+        this.save();
+      }
+      if (live) live.remove();
+      cur = null; live = null;
+      this._renderStrokes();
+    };
+    layer.addEventListener('pointerup', end);
+    layer.addEventListener('pointercancel', end);
+  }
+
   // ---------------------------------------------------------------- the board as a post
   /** Draws the board onto a canvas: 'post' is 1080 × 1350 (4:5), 'story' is 1080 × 1920. */
   async renderPost(format = 'post') {
@@ -432,6 +574,7 @@ export class MoodBoard {
     if (!cards.length) return c;
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
     for (const el of cards) { l = Math.min(l, el.offsetLeft); t = Math.min(t, el.offsetTop); r = Math.max(r, el.offsetLeft + el.offsetWidth); b = Math.max(b, el.offsetTop + el.offsetHeight); }
+    for (const st of mood.strokes) for (const [x, y] of st.pts) { l = Math.min(l, x - 20); t = Math.min(t, y - 20); r = Math.max(r, x + 20); b = Math.max(b, y + 20); }
     const pad = 50, k = Math.min((W - pad * 2) / (r - l), (H - pad * 2) / (b - t));
     const ox = (W - (r - l) * k) / 2 - l * k, oy = (H - (b - t) * k) / 2 - t * k;
     cards.sort((a, z) => (+a.style.zIndex || 0) - (+z.style.zIndex || 0));
@@ -493,6 +636,15 @@ export class MoodBoard {
       }
       g.restore();
     }
+    // the drawings go on top, like pen on a printed board
+    g.save();
+    g.setTransform(k, 0, 0, k, ox, oy);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const st of mood.strokes) {
+      g.strokeStyle = st.c; g.lineWidth = st.w;
+      for (const d of [this._smooth(st.pts), st.arrow ? this._arrowHead(st.pts, st.w) : null].filter(Boolean)) g.stroke(new Path2D(d));
+    }
+    g.restore();
     return c;
   }
 }

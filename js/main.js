@@ -375,6 +375,8 @@ const mood = new MoodBoard({
   onOpenNails: () => showBoard(false),
   onChange: () => syncMoodTools(),
 });
+mood.penColour = () => editor.colour;
+mood.penWidth = 4;
 // The Board's toolbar changes with what's selected, Canva-style. Every button says what it does.
 let moodPop = null;
 function moodBtn(label, fn, cls = '') {
@@ -386,6 +388,22 @@ function syncMoodTools() {
   const bar = $('#mood-tools');
   if (!bar) return;
   bar.innerHTML = '';
+  if (mood.drawMode) {
+    // drawing: pick a pen, an arrow or the eraser; the pen uses your current colour
+    bar.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: 'Draw' }));
+    for (const [mode, label] of [['pen', '✏️ Pen'], ['arrow', '➜ Arrow'], ['erase', '🧽 Eraser']]) bar.append(moodBtn(label, () => mood.setDraw(mode), mood.drawMode === mode ? 'on' : ''));
+    const widths = [[2.5, 'Thin'], [4, 'Medium'], [7, 'Thick']];
+    const cur = widths.find(([w]) => w === mood.penWidth) || widths[1];
+    bar.append(moodBtn('Line: ' + cur[1], () => { mood.penWidth = widths[(widths.indexOf(cur) + 1) % widths.length][0]; syncMoodTools(); }));
+    const cb = moodBtn('Colour', () => { colourTarget = 'main'; openSheet('sheet-colour'); });
+    cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
+    bar.append(cb);
+    const u = moodBtn('↶ Undo', () => mood.undo()); u.disabled = !mood.undoStack.length;
+    bar.append(u, moodBtn('Done', () => mood.setDraw(null), 'primary'));
+    $('#mood-tip').textContent = mood.drawMode === 'erase' ? 'Rub over a line to remove it. Two fingers scroll.' : mood.drawMode === 'arrow' ? 'Draw from one thing to another and it ends in an arrow. Two fingers scroll.' : 'Draw anywhere on the board, like a pen. Two fingers scroll.';
+    $('#mood-pop').hidden = true;
+    return;
+  }
   const kind = mood.selectedKind;
   const NAMES = { nails: 'The nails', photo: 'Photo', note: 'Note', text: 'Words', swatch: 'Colour' };
   if (!kind) {
@@ -446,12 +464,13 @@ function syncMoodPop() {
 }
 function showBoard(on) {
   boardOn = on;
+  if (!on && mood.drawMode) mood.setDraw(null);
   editor.cure();
   editor.deselect();
   $('#mood').hidden = !on;
   document.body.classList.toggle('mood-on', on);
   $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', on ? b.dataset.mode === 'board' : b.dataset.mode === editor.mode));
-  if (on) { $('#mood-swatch-c').style.setProperty('--c', editor.colour); mood.render(); }
+  if (on) { $('#mood-swatch-c').style.setProperty('--c', editor.colour); mood.render(); setupRemix().then(() => { $('#mood-idea').hidden = !remixApi; }); }
 }
 $('#mood-text').addEventListener('click', () => mood.addText(editor.colour === '#ffffff' ? '#2b2626' : editor.colour));
 $('#mood-note').addEventListener('click', () => mood.addNote());
@@ -1427,28 +1446,77 @@ $('#btn-remix').addEventListener('click', () => runRemix(false));
 $('#btn-remix-again').addEventListener('click', () => runRemix(true));
 $('#btn-remix-stop').addEventListener('click', () => remixCtl && remixCtl.abort());
 // keep an idea: the preview goes onto this set's reference photos to design from
-$('#btn-remix-save').addEventListener('click', async () => {
-  if (!remixLast) return;
+/** Saves the current idea as a card (the five nails, its name, the colours and the thinking) in the set's photos. */
+async function saveIdeaCard() {
+  if (!remixLast) return null;
   const cv = $('#remix-preview');
+  const plan = remixLast;
   const out = document.createElement('canvas');
-  out.width = cv.width; out.height = cv.height + 70;
+  const W = cv.width;
   const g = out.getContext('2d');
-  g.fillStyle = '#f7f3f1'; g.fillRect(0, 0, out.width, out.height);
+  // wrap the idea sentence first so the card is the right height
+  g.font = '18px system-ui, sans-serif';
+  const words = (plan.idea || '').split(/\s+/), lines = [];
+  let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > W - 48 && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  out.width = W; out.height = cv.height + 120 + lines.length * 24;
+  g.fillStyle = '#fbf8f6'; g.fillRect(0, 0, out.width, out.height);
   g.drawImage(cv, 0, 0);
-  g.fillStyle = '#2b2626'; g.font = '600 22px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText(`Idea: ${remixLast.name}`, out.width / 2, cv.height + 42);
+  let y = cv.height + 34;
+  g.fillStyle = '#2b2626'; g.font = '600 24px system-ui, sans-serif'; g.textAlign = 'center';
+  g.fillText(`✨ ${plan.name}`, W / 2, y);
+  y += 22;
+  const hexes = [...new Set(['base', 'light', 'dark', 'aura', 'metal', 'outline'].map((k) => plan.pal[k]))];
+  hexes.forEach((hex, k) => {
+    const x = W / 2 + (k - (hexes.length - 1) / 2) * 36;
+    g.beginPath(); g.arc(x, y + 14, 13, 0, Math.PI * 2); g.fillStyle = hex; g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+  });
+  y += 52;
+  g.fillStyle = '#7d7370'; g.font = '18px system-ui, sans-serif';
+  for (const l of lines) { g.fillText(l, W / 2, y); y += 24; }
   const blob = await canvasToBlob(out, 'image/png');
-  const rec = await importPhoto(new File([blob], 'remix-idea.png', { type: 'image/png' }));
+  const rec = await importPhoto(new File([blob], 'idea.png', { type: 'image/png' }));
   rec.idea = true; // a Claude idea, not inspo: never sent back to Claude as a reference
   await db.put('photos', rec);
   meta.board.push(rec.id);
   cloud.pushPhoto(rec).catch(() => {});
   markDirty();
   renderBoard();
+  return rec;
+}
+$('#btn-remix-save').addEventListener('click', async () => {
+  if (!(await saveIdeaCard())) return;
   $('#btn-remix-save').hidden = true;
   setupRemix();
-  toast('Saved to this set’s reference photos');
+  toast('Saved to this set’s reference photos and the Board');
 });
+// ---- ✨ Idea on the Board: Claude sketches an idea from the board's inspo and pins it right there
+async function boardIdea() {
+  await setupRemix();
+  if (!remixApi) { toast('Ideas need the app opened as your Claude artifact'); return; }
+  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea);
+  if (!recs.length && !(meta.brief || '').trim()) { toast('Add some inspo photos (or what the client wants) first'); return; }
+  const btn = $('#mood-idea');
+  btn.disabled = true;
+  btn.textContent = '✨ Thinking…';
+  toast('Claude is looking at your inspo. This can take up to a minute.', null, null, 6000);
+  const before = remixLast;
+  try {
+    await runRemix(remixHistory.length > 0);
+    if (remixLast && remixLast !== before) {
+      const rec = await saveIdeaCard();
+      if (rec && boardOn) await mood.placeNear(rec.id, 'nails');
+      toast(`Idea added: ${remixLast.name}. Tap ✨ Idea again for another.`);
+    } else toast($('#remix-idea').textContent || 'No idea this time. Try again in a moment.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Idea';
+  }
+}
+$('#mood-idea').addEventListener('click', boardIdea);
+$('#mood-draw').addEventListener('click', () => mood.setDraw(mood.drawMode ? null : 'pen'));
 async function runRemix(again) {
   if (!remixApi) return;
   const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea).slice(-remixApi.maxImages);
