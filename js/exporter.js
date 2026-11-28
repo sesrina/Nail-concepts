@@ -10,7 +10,7 @@ const SOFT = '#7d7370';
 const LINE = '#e6dfdb';
 const ACCENT = '#8f4357';
 
-function drawHand(ctx, editor, hand, rect, labels = true, sizes = null) {
+function drawHand(ctx, editor, hand, rect, labels = true, sizes = null, focus = null) {
   const layout = handLayout(hand);
   const presson = editor.skin === 'presson';
   const order = LENGTHS.map((l) => l.id);
@@ -26,8 +26,15 @@ function drawHand(ctx, editor, hand, rect, labels = true, sizes = null) {
   for (const e of layout) {
     const px = 1 / (s * Math.hypot(e.matrix.a, e.matrix.b));
     ctx.setTransform(base.multiply(e.matrix));
+    const dim = focus && !focus.has((hand === 'R' ? 'R ' : 'L ') + FINGERS[e.finger].toLowerCase());
     drawFinger(ctx, px, e.finger, skinHex(editor.skin));
     drawNail(ctx, editor.hands[hand][e.finger], editor.shape, editor.length, { px, finger: e.finger, skin: skinHex(editor.skin) });
+    if (dim) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(251, 248, 246, 0.72)';
+      ctx.fillRect(-20, 0, 280, 900);
+      ctx.restore();
+    }
     const sz = sizes && sizes[e.finger];
     if (labels) drawLabel(ctx, FINGERS[e.finger] + (sz ? ' · ' + sz : ''), 30 / Math.hypot(e.matrix.a, e.matrix.b), false, presson ? BASE_Y + 40 : BASE_Y + 150);
   }
@@ -208,7 +215,7 @@ export function renderSocial(editor, meta, format = 'post') {
 }
 
 /** Both hands side by side (left hand on the left), or just the designed one, for the board. */
-export function renderHands(editor) {
+export function renderHands(editor, focus = null) {
   const hands = ['L', 'R'].filter((h) => handHasContent(editor, h));
   if (!hands.length) hands.push(editor.hand);
   const c = document.createElement('canvas');
@@ -218,7 +225,7 @@ export function renderHands(editor) {
   ctx.fillStyle = '#fbf8f6';
   ctx.fillRect(0, 0, c.width, c.height);
   const each = c.width / hands.length;
-  hands.forEach((h, i) => drawHand(ctx, editor, h, { x: i * each + 20, y: 14, w: each - 40, h: c.height - 28 }, false));
+  hands.forEach((h, i) => drawHand(ctx, editor, h, { x: i * each + 20, y: 14, w: each - 40, h: c.height - 28 }, false, null, focus));
   return c;
 }
 

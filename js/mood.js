@@ -143,6 +143,7 @@ export class MoodBoard {
     });
     const byId = new Map(photos.map((p) => [p.id, p]));
     const photoCard = (ph) => (card, pos) => {
+      if (ph.sticker) card.classList.add('mood-sticker');
       const box = document.createElement('div');
       box.className = 'mood-img';
       if (pos.crop) box.style.aspectRatio = pos.crop;
@@ -387,6 +388,22 @@ export class MoodBoard {
   }
   addNote() { const m = this.mood; return this._addItem('note', m.notes, { id: 'note-' + Date.now().toString(36), text: '', bg: NOTE_COLOURS[m.notes.length % NOTE_COLOURS.length] }); }
   addText(colour) { const m = this.mood; return this._addItem('text', m.texts, { id: 'text-' + Date.now().toString(36), text: '', font: 'script', colour: colour || '#2b2626' }); }
+  /** A cropped piece or sticker cut from a board photo: placed just beside the photo it came from. */
+  placeNear(newId, fromId) {
+    const mood = this.mood, from = mood.items[fromId] || { x: 100, y: 100, w: 300 };
+    this._checkpoint();
+    // beside the photo it came from: to the right if there's room, otherwise to the left, otherwise just below
+    const w = Math.max(140, Math.min(260, from.w * 0.6));
+    const right = from.x + from.w + 24, left = from.x - w - 24;
+    const x = right + w <= BOARD_W ? right : left >= 0 ? left : Math.min(BOARD_W - w, from.x + 30);
+    const y = right + w <= BOARD_W || left >= 0 ? from.y + 20 : from.y + (this.surface.querySelector(`[data-id="${CSS.escape(fromId)}"]`)?.offsetHeight || 300) + 24;
+    let yy = y;
+    while (Object.values(mood.items).some((q) => Math.abs(q.x - x) < 30 && Math.abs(q.y - yy) < 30)) yy += 60; // don't stack pieces exactly on top of each other
+    mood.items[newId] = { x, y: yy, w, z: this._zRange()[1] + 1 };
+    this.selected = newId;
+    this.save();
+    return this.render();
+  }
   addSwatch(hex) { const m = this.mood; return this._addItem('swatch', m.swatches, { id: 'sw-' + Date.now().toString(36), hex }); }
   setBackground(id) { this._checkpoint(); this.mood.bg = id; this.save(); this.render(); }
   /** Re-lays everything out in a layout (and brings back anything taken off the board). */
@@ -437,7 +454,7 @@ export class MoodBoard {
       g.translate(-w / 2, -h / 2);
       const kind = el.dataset.kind;
       const cs = getComputedStyle(el);
-      if (kind !== 'text') {
+      if (kind !== 'text' && !el.classList.contains('mood-sticker')) {
         g.save();
         g.shadowColor = 'rgba(60, 40, 40, 0.22)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
         g.fillStyle = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '#fff';

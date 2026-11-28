@@ -370,7 +370,7 @@ const mood = new MoodBoard({
   el: $('#mood'),
   getMeta: () => meta,
   save: () => markDirty(),
-  photos: async () => (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map((r) => ({ id: r.id, url: photoURL(r) })),
+  photos: async () => (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map((r) => ({ id: r.id, url: photoURL(r), sticker: !!r.sticker })),
   renderNails: () => renderHands(editor),
   onOpenNails: () => showBoard(false),
   onChange: () => syncMoodTools(),
@@ -405,7 +405,7 @@ function syncMoodTools() {
       cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
       bar.append(cb);
     }
-    if (kind === 'photo') bar.append(moodBtn('Crop: ' + mood.cropLabel(), () => mood.cycleCrop()));
+    if (kind === 'photo') bar.append(moodBtn('✂ Cut out a piece', () => cutFromBoard()), moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
     if (kind !== 'nails') bar.append(moodBtn('Copy', () => mood.duplicate()));
     bar.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
     bar.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
@@ -1069,6 +1069,7 @@ $('#file-camera').addEventListener('change', (e) => { addFiles([...e.target.file
 
 async function openViewer(rec) {
   viewerRec = rec;
+  $('#v-cutout').checked = false;
   $('#v-picked').hidden = true;
   await viewer.open(rec, {
     onPick: (hex) => {
@@ -1113,6 +1114,34 @@ $('#v-save-gel').addEventListener('click', () => {
   viewer.close();
   openSheet('sheet-colour');
   showGelForm();
+});
+// ---- cut a piece (or a sticker) out of a board photo
+let cutSource = null;
+async function cutFromBoard() {
+  const id = mood.selected;
+  const copyOf = (mood.mood.copies.find((c) => c.id === id) || {}).of || id;
+  const rec = await db.get('photos', copyOf);
+  if (!rec) return;
+  cutSource = id;
+  await openViewer(rec);
+  viewer.setMode('crop');
+}
+$('#v-board').addEventListener('click', async () => {
+  const sticker = $('#v-cutout').checked;
+  const { blob } = await viewer.cropBlob(sticker);
+  viewer.close();
+  const rec = await importPhoto(new File([blob], sticker ? 'sticker.png' : 'piece.png', { type: 'image/png' }), true);
+  rec.sticker = sticker;
+  rec.piece = true;
+  await db.put('photos', rec);
+  meta.board.push(rec.id);
+  cloud.pushPhoto(rec).catch(() => {});
+  markDirty();
+  renderBoard();
+  if (!boardOn) showBoard(true);
+  await mood.placeNear(rec.id, cutSource || meta.board[0]);
+  cutSource = null;
+  toast(sticker ? 'Sticker added to the board' : 'Piece added to the board');
 });
 $('#v-place').addEventListener('click', async () => {
   const { blob, img } = await viewer.cropBlob($('#v-cutout').checked);
@@ -1692,6 +1721,7 @@ function openPlan() {
   ol.innerHTML = '';
   $('#plan-tips').innerHTML = '';
   if (plan.empty) {
+    $('#plan-visual').hidden = true;
     $('#plan-summary').textContent = 'Design some nails first, then come back for a step-by-step plan.';
     return;
   }
@@ -1706,6 +1736,7 @@ function openPlan() {
   for (const s of plan.steps) {
     const li = document.createElement('li');
     li.innerHTML = '<span class="pt"></span><span class="pn"></span><span class="pd"></span>';
+
     if (s.colour) {
       const sw = document.createElement('span');
       sw.className = 'swatch';
@@ -1718,6 +1749,70 @@ function openPlan() {
     ol.append(li);
   }
   for (const t of plan.tips) $('#plan-tips').append(Object.assign(document.createElement('li'), { textContent: t }));
+  showPlanStep(plan, 0);
+}
+// ---- picture-book view: one step at a time, the set as it looks after it, its nails bright, the rest faded
+let pvStep = 0;
+function showPlanStep(plan, i) {
+  pvStep = Math.max(0, Math.min(plan.steps.length - 1, i));
+  const s = plan.steps[pvStep];
+  $('#plan-visual').hidden = false;
+  $('#pv-num').textContent = `Step ${pvStep + 1} of ${plan.steps.length}`;
+  $('#pv-title').textContent = s.title;
+  const sw = $('#pv-sw');
+  sw.hidden = !s.colour;
+  if (s.colour) sw.style.setProperty('--c', s.colour);
+  $('#pv-nails').textContent = s.nails;
+  $('#pv-detail').textContent = s.detail || '';
+  $('.pv-how').open = false;
+  $('.pv-how').hidden = !s.detail;
+  const pic = $('#pv-pic');
+  pic.innerHTML = '';
+  const cv = renderStage(plan, pvStep, s.on ? new Set(s.on) : null);
+  cv.setAttribute('aria-label', `How the set looks after step ${pvStep + 1}`);
+  pic.append(cv);
+  $('#pv-back').disabled = pvStep === 0;
+  $('#pv-next').textContent = pvStep === plan.steps.length - 1 ? 'Done ✓' : 'Next ›';
+  const dots = $('#pv-dots');
+  dots.innerHTML = '';
+  plan.steps.forEach((_, k) => {
+    const d = document.createElement('button');
+    d.className = k === pvStep ? 'on' : k < pvStep ? 'done' : '';
+    d.setAttribute('aria-label', `Go to step ${k + 1}`);
+    d.addEventListener('click', () => showPlanStep(plan, k));
+    dots.append(d);
+  });
+}
+$('#pv-back').addEventListener('click', () => lastPlan && showPlanStep(lastPlan, pvStep - 1));
+$('#pv-next').addEventListener('click', () => {
+  if (!lastPlan) return;
+  if (pvStep === lastPlan.steps.length - 1) { closeSheets(); toast('All done! 💅'); return; }
+  showPlanStep(lastPlan, pvStep + 1);
+});
+// swipe left/right on the picture to change step
+{
+  let sx = null;
+  $('#pv-pic').addEventListener('pointerdown', (e) => { sx = e.clientX; });
+  $('#pv-pic').addEventListener('pointerup', (e) => {
+    if (sx === null || !lastPlan) return;
+    const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) showPlanStep(lastPlan, pvStep + (dx < 0 ? 1 : -1));
+  });
+}
+$('#pv-list').addEventListener('click', () => {
+  const list = $('#plan-steps');
+  list.hidden = !list.hidden;
+  $('#pv-list').textContent = list.hidden ? 'See all steps as a list' : 'Hide the list';
+});
+/** The set with only the layers and pieces that are done by this step. */
+function renderStage(plan, upTo, focus = null) {
+  const saved = [];
+  for (const h of ['R', 'L']) for (const n of editor.hands[h]) {
+    for (const l of n.layers) { saved.push([l, 'visible', l.visible]); if (!(plan.reveal.get(l) <= upTo)) l.visible = false; }
+    for (const it of n.items) { saved.push([it, 'hidden', it.hidden]); if (!(plan.reveal.get(it) <= upTo)) it.hidden = true; }
+  }
+  try { return renderHands(editor, focus); }
+  finally { for (const [o, k, v] of saved) o[k] = v; }
 }
 $('#btn-layers-plan').addEventListener('click', () => openPlan());
 $('#btn-copy-plan').addEventListener('click', async () => {

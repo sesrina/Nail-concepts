@@ -64,7 +64,7 @@
 
 <div id="app">
   <header class="topbar">
-    <button class="icon-btn" id="btn-gallery" aria-label="My sets"><svg><use href="#i-grid"/></svg></button>
+    <button class="icon-btn labelled" id="btn-gallery" aria-label="My sets"><svg><use href="#i-grid"/></svg><span>Sets</span></button>
     <button class="title-btn" id="btn-details" aria-label="Set details">
       <span class="title" id="set-name">Untitled set</span>
       <span class="sub" id="set-sub">Add client &amp; appointment</span>
@@ -81,8 +81,8 @@
       <button data-mode="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg>Board</button>
     </div>
     <div class="seg" id="seg-hand" role="tablist">
-      <button data-hand="L">Left</button>
-      <button data-hand="R">Right</button>
+      <button data-hand="L" aria-label="Left hand">L<span class="long">eft</span></button>
+      <button data-hand="R" aria-label="Right hand">R<span class="long">ight</span></button>
     </div>
   </div>
 
@@ -93,9 +93,9 @@
       <button class="chip" id="btn-layers"><svg><use href="#i-layers"/></svg><span id="layer-label">Base</span></button>
     </div>
     <div class="float-tr">
-      <button class="round-btn" id="btn-fit" aria-label="Reset view"><svg><use href="#i-fit"/></svg></button>
-      <button class="round-btn" id="btn-guides" aria-label="Placement guides"><svg><use href="#i-guides"/></svg></button>
-      <button class="round-btn" id="btn-balance" aria-label="Balance check"><svg><use href="#i-balance"/></svg></button>
+      <button class="round-btn labelled" id="btn-fit" aria-label="Reset view"><svg><use href="#i-fit"/></svg><span>Fit</span></button>
+      <button class="round-btn labelled" id="btn-guides" aria-label="Placement guides"><svg><use href="#i-guides"/></svg><span>Guides</span></button>
+      <button class="round-btn labelled" id="btn-balance" aria-label="Balance check"><svg><use href="#i-balance"/></svg><span>Check</span></button>
     </div>
     <div class="finger-pill" id="finger-pill">Middle</div>
     <div class="save-status" id="save-status"></div>
@@ -164,6 +164,7 @@
       </details>
     </div>
     <div class="opt-row" data-for="brush eraser shape effect fill" id="row-size">
+      <label class="lbl" for="size">Size</label>
       <span class="size-dot" id="size-dot"></span>
       <input type="range" id="size" min="1" max="60" step="0.5" value="10" aria-label="Size">
       <output id="size-out">10</output>
@@ -221,7 +222,7 @@
         <button data-fill="edge">Edge glow</button>
         <button data-fill="outline">Outline</button>
       </div>
-      <button class="pill-btn pick-chip" data-pick><svg><use href="#i-dropper"/></svg>Pick</button>
+      <button class="pill-btn pick-chip" data-pick><svg><use href="#i-dropper"/></svg>Pick from nail</button>
       <span class="grad-to" id="grad-to-row">to <button class="swatch-btn" id="btn-colour2" aria-label="Second gradient colour"><span class="swatch" id="colour2-swatch"></span></button></span>
     </div>
     <p class="hint" data-for="fill" id="fill-hint"></p>
@@ -280,7 +281,7 @@
     <div class="picker-row">
       <span class="swatch big" id="picker-preview"></span>
       <input id="hex" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" aria-label="Hex colour">
-      <button class="pill-btn" id="btn-pick-canvas"><svg><use href="#i-dropper"/></svg>Pick</button>
+      <button class="pill-btn" id="btn-pick-canvas"><svg><use href="#i-dropper"/></svg>Pick from nail</button>
     </div>
   </div>
   <h3>Basics</h3>
@@ -322,7 +323,7 @@
   <div class="field">
     <span>Press-on sizes</span>
     <div class="sizes" id="f-sizes">
-      <i></i><b>T</b><b>I</b><b>M</b><b>R</b><b>P</b>
+      <i></i><b>Thumb</b><b>Index</b><b>Middle</b><b>Ring</b><b>Pinky</b>
       <em>Right</em><input data-h="R" data-f="0" inputmode="numeric" maxlength="2" aria-label="Right thumb size"><input data-h="R" data-f="1" inputmode="numeric" maxlength="2" aria-label="Right index size"><input data-h="R" data-f="2" inputmode="numeric" maxlength="2" aria-label="Right middle size"><input data-h="R" data-f="3" inputmode="numeric" maxlength="2" aria-label="Right ring size"><input data-h="R" data-f="4" inputmode="numeric" maxlength="2" aria-label="Right pinky size">
       <em>Left</em><input data-h="L" data-f="0" inputmode="numeric" maxlength="2" aria-label="Left thumb size"><input data-h="L" data-f="1" inputmode="numeric" maxlength="2" aria-label="Left index size"><input data-h="L" data-f="2" inputmode="numeric" maxlength="2" aria-label="Left middle size"><input data-h="L" data-f="3" inputmode="numeric" maxlength="2" aria-label="Left ring size"><input data-h="L" data-f="4" inputmode="numeric" maxlength="2" aria-label="Left pinky size">
     </div>
@@ -457,7 +458,22 @@
 <div class="sheet tall" id="sheet-plan" hidden>
   <div class="sheet-head"><h2>How to recreate</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
   <p class="plan-summary" id="plan-summary"></p>
-  <ol class="plan-steps" id="plan-steps"></ol>
+  <div class="pv" id="plan-visual" hidden>
+    <div class="pv-dots" id="pv-dots"></div>
+    <div class="pv-card">
+      <div class="pv-num" id="pv-num"></div>
+      <div class="pv-pic" id="pv-pic"></div>
+      <div class="pv-title"><span class="swatch" id="pv-sw"></span><span id="pv-title"></span></div>
+      <div class="pv-nails" id="pv-nails"></div>
+      <details class="pv-how"><summary>How?</summary><p id="pv-detail"></p></details>
+    </div>
+    <div class="pv-nav">
+      <button class="pill-btn big" id="pv-back">‹ Back</button>
+      <button class="pill-btn big primary" id="pv-next">Next ›</button>
+    </div>
+  </div>
+  <button class="text-btn pv-toggle" id="pv-list">See all steps as a list</button>
+  <ol class="plan-steps" id="plan-steps" hidden></ol>
   <h3>Working efficiently</h3>
   <ul class="plan-tips" id="plan-tips"></ul>
   <p class="hint">Times are rough estimates. Follow your products' own curing times.</p>
@@ -550,8 +566,12 @@
       <div class="v-palette" id="v-palette"></div>
       <button class="text-btn" id="v-palette-save" hidden>Save all to gels</button>
     </div>
-    <label class="crop-only v-check"><input type="checkbox" id="v-cutout"> Cut out (remove plain background)</label>
-    <button class="pill-btn primary big crop-only" id="v-place"><svg><use href="#i-nail"/></svg>Place on nail</button>
+    <p class="vhint crop-only">Drag the box around just the part you want, like one nail.</p>
+    <label class="crop-only v-check"><input type="checkbox" id="v-cutout"> Make it a sticker (removes a plain background)</label>
+    <div class="crop-only v-actions">
+      <button class="pill-btn primary big" id="v-board"><svg><use href="#i-board"/></svg>Add to board</button>
+      <button class="pill-btn primary big" id="v-place"><svg><use href="#i-nail"/></svg>Place on nail</button>
+    </div>
   </div>
 </div>
 

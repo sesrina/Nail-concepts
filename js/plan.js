@@ -2,6 +2,24 @@
 // Steps follow the technical order of a gel service (prep, base, colour, art, top coat, powders,
 // 3D gel) and batch work by product so each colour is opened once and lamp cycles are shared.
 import { FINGERS, SHAPES, LENGTHS } from './nails.js';
+import { hexToRgb, rgbToHsv } from './colour.js';
+
+/** A plain colour name for a hex code ("navy", "light lilac", "nude") when it isn't one of your gels. */
+export function colourName(hex) {
+  const { h, s, v } = rgbToHsv(hexToRgb(hex));
+  if (s < 0.12) return v > 0.93 ? 'white' : v > 0.75 ? 'light grey' : v > 0.45 ? 'grey' : v > 0.18 ? 'charcoal' : 'black';
+  if (h < 45 && s < 0.45 && v > 0.65) return v > 0.88 ? 'nude' : 'beige';
+  if (h >= 20 && h < 45 && v < 0.62) return 'brown';
+  const hues = [[12, 'red'], [22, 'coral'], [42, 'orange'], [52, 'gold'], [68, 'yellow'], [85, 'lime'], [160, 'green'], [185, 'teal'], [205, 'sky blue'], [245, 'blue'], [275, 'purple'], [300, 'lilac'], [335, 'pink'], [350, 'rose'], [361, 'red']];
+  let base = hues.find(([to]) => h < to)[1];
+  if (base === 'blue' && v < 0.45) base = 'navy';
+  if (base === 'red' && v < 0.5) base = 'burgundy';
+  if ((base === 'purple' || base === 'lilac') && v < 0.35) base = 'plum';
+  if (base === 'gold' && s < 0.5 && v > 0.8) base = 'champagne';
+  if (v < 0.24) { if (['pink', 'rose', 'lilac', 'purple'].includes(base)) return 'plum'; if (base === 'red' || base === 'coral') return 'burgundy'; if (['blue', 'sky blue', 'teal'].includes(base)) return 'navy'; if (base === 'green' || base === 'lime') return 'forest green'; return 'black'; }
+  const tone = v < 0.3 ? 'deep ' : v > 0.85 && s < 0.35 ? 'light ' : s < 0.3 ? 'soft ' : '';
+  return (base === 'navy' || base === 'burgundy' || base === 'plum') ? base : tone + base;
+}
 import { STAMPS, PATTERNS, GEL3D, GEMS, is3D, isPattern, isGem } from './art.js';
 
 // How the core steps read for each product system
@@ -83,11 +101,15 @@ function listNails(nails) {
 export function buildPlan(editor, meta, gels = []) {
   const SYS = SYSTEMS[meta.system] || SYSTEMS.gel;
   let gelOnly = false;
-  const name = (hex) => (hex ? (gels.find((g) => g.hex === hex) || {}).name || hex.toUpperCase() : 'clear');
+  const name = (hex) => (hex ? (gels.find((g) => g.hex === hex) || {}).name || colourName(hex) : 'clear');
   const steps = new Map(); // key -> { order, title, detail, colour, nails:Set, minutes }
+  // which step first shows each layer and piece, so the plan can picture the set after every step
+  const reveal = new Map();
+  let cur = null;
   const add = (key, order, title, detail, nail, minutes, colour = null) => {
     let s = steps.get(key);
     if (!s) steps.set(key, (s = { order, title, detail, colour, nails: new Set(), minutes: 0 }));
+    if (cur && !(reveal.has(cur) && reveal.get(cur).order <= s.order)) reveal.set(cur, s);
     if (nail) s.nails.add(nail);
     s.minutes += minutes;
   };
@@ -103,6 +125,7 @@ export function buildPlan(editor, meta, gels = []) {
       finishes[n.finish === 'matte' ? 'matte' : 'glossy'].add(nl);
       n.layers.forEach((layer, li) => {
         if (!layer.visible) return;
+        cur = layer;
         const base = 30 + li * 10;
         for (const op of layer.ops) {
           if (op.colour) colours.add(op.colour);
@@ -150,7 +173,9 @@ export function buildPlan(editor, meta, gels = []) {
           }
         }
       });
+      cur = null;
       for (const it of n.items) {
+        cur = it;
         if (it.hidden) continue;
         if (it.type === 'cut') { add('freehand', 214, 'Freehand detail', 'Paint with a detail brush; cure.', nl, 4); continue; }
         if (it.type !== 'art') { add('photo', 215, 'Reference artwork', 'Hand-paint from the reference photo, or use a decal/sticker cut to shape.', nl, 8); continue; }
@@ -199,6 +224,7 @@ export function buildPlan(editor, meta, gels = []) {
     });
   }
 
+  cur = null;
   if (!designed.length) return { empty: true };
 
   // fixed stages
@@ -231,13 +257,15 @@ export function buildPlan(editor, meta, gels = []) {
   add('finish', 400, 'Finish', presson ? 'Clean up, apply cuticle oil to your hands (not the tips), then pack the tips in size order with glue or adhesive tabs, a file and prep pad.' : 'Clean up and apply cuticle oil.', null, 3);
 
   const all = designed;
-  const ordered = [...steps.values()].sort((a, b) => a.order - b.order).map((s) => {
+  const sorted = [...steps.values()].sort((a, b) => a.order - b.order);
+  const stepIndex = new Map(sorted.map((s, k) => [s, k]));
+  const ordered = sorted.map((s) => {
     let detail = s.detail;
     if (s.pieces instanceof Map) detail = [...s.pieces].map(([p, tool]) => `${p}: ${tool}`).join('; ') + '. Paint everything in this colour together, then cure.';
     else if (s.pieces instanceof Set) detail = `${[...s.pieces].join(', ')}. ${detail}`;
     if (!SYS.lamp && detail) detail = detail.replace(/ Cure\./g, ' Let it dry.').replace(/; cure/g, '; let it dry').replace(/, then cure/g, ', then let it dry').replace(/ curing after each/g, ' letting each dry');
     const nails = s.nails.size ? listNails([...s.nails]) : listNails(all);
-    return { title: s.title, detail, nails, colour: s.colour, minutes: Math.round(s.minutes) };
+    return { title: s.title, detail, nails, colour: s.colour, minutes: Math.round(s.minutes), order: s.order, on: s.nails.size ? [...s.nails] : null };
   });
   const minutes = ordered.reduce((a, s) => a + s.minutes, 0);
 
@@ -255,7 +283,8 @@ export function buildPlan(editor, meta, gels = []) {
   if (!SYS.lamp) tips.push(`With ${SYS.name}, let each layer dry fully before painting art on top, or the colours will drag.`);
   if (steps.has('photo')) tips.push('Reference artwork is the slowest step; a decal or sticker saves time on busy days.');
 
-  return { empty: false, steps: ordered, tips, minutes, nails: designed.length };
+  // each layer and piece -> the number of the step that paints it, so pictures add one step at a time
+  return { empty: false, steps: ordered, tips, minutes, nails: designed.length, reveal: new Map([...reveal].map(([k, s]) => [k, stepIndex.get(s)])) };
 }
 
 /** Plain-text version for copying. */

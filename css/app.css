@@ -83,6 +83,19 @@ h3 { font-size: 11.5px; margin: 20px 0 10px; color: var(--ink-soft); font-weight
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
 }
 .seg button svg { width: 20px; height: 20px; }
+/* on phones the view and hand switches share one row, so they get a little tighter */
+@media (max-width: 480px) {
+  .subbar .seg button { padding: 0 10px; font-size: 14px; gap: 4px; }
+  .subbar .seg button svg { width: 17px; height: 17px; }
+  #seg-hand .long { display: none; }
+  #seg-hand button { min-width: 40px; justify-content: center; font-weight: 600; }
+}
+.icon-btn.labelled { width: auto; min-width: var(--tap); display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; font-weight: 600; color: var(--ink-soft); }
+.icon-btn.labelled svg { width: 22px; height: 22px; color: var(--ink); }
+.round-btn.labelled { width: 52px; height: 52px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px; }
+.round-btn.labelled svg { width: 22px; height: 22px; }
+.round-btn.labelled span { font-size: 10.5px; font-weight: 600; color: var(--ink-soft); line-height: 1; }
+#row-size .lbl { flex: none; font-size: 13px; color: var(--ink-soft); }
 .seg button.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(40, 25, 25, .14); }
 .seg.small button { min-height: 36px; font-size: 14px; }
 .seg.wide { display: flex; }
@@ -332,7 +345,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 1px sol
 
 /* press-on sizes */
 .sizes { display: grid; grid-template-columns: 48px repeat(5, 1fr); gap: 6px; align-items: center; }
-.sizes b { text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.sizes b { text-align: center; font-size: 10.5px; letter-spacing: -.01em; font-weight: 600; color: var(--ink-soft); }
 .sizes em { font-style: normal; font-size: 13px; color: var(--ink-soft); }
 .field .sizes input { min-height: 44px; padding: 8px 4px; text-align: center; font-variant-numeric: tabular-nums; }
 
@@ -526,6 +539,29 @@ a.pill-btn { text-decoration: none; }
   .topbar { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 }
 #gcal-hint { margin-bottom: 18px; }
+.v-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v-actions .pill-btn { justify-content: center; }
+.mood-card.mood-sticker { background: transparent; box-shadow: none; padding: 0; }
+.mood-card.mood-sticker img { filter: drop-shadow(0 4px 8px rgba(40, 25, 25, .28)); }
+.mood-card.mood-sticker .mood-img { overflow: visible; border-radius: 0; }
+.pv { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; }
+.pv-dots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.pv-dots button { width: 12px; height: 12px; border-radius: 50%; border: 0; background: var(--line); padding: 0; }
+.pv-dots button.done { background: #d9b8c3; }
+.pv-dots button.on { background: var(--accent); transform: scale(1.3); }
+.pv-card { position: relative; background: var(--bg); border-radius: 16px; padding: 12px 12px 14px; }
+.pv-num { position: absolute; top: 10px; left: 12px; z-index: 1; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 4px 10px; }
+.pv-pic { min-height: 120px; }
+.pv-pic canvas { width: 100%; height: auto; display: block; border-radius: 12px; background: #fbf8f6; }
+.pv-title { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; margin-top: 10px; color: var(--ink); }
+.pv-title .swatch { width: 26px; height: 26px; flex: none; }
+.pv-title .swatch[hidden] { display: none; }
+.pv-nails { color: var(--accent); font-weight: 600; font-size: 14px; margin-top: 2px; }
+.pv-how summary { font-weight: 600; color: var(--ink-soft); padding: 8px 0 0; cursor: pointer; }
+.pv-how p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.45; }
+.pv-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pv-toggle { display: block; margin: 6px auto 10px; }
+.plan-stage { grid-column: 1 / -1; width: 100%; height: auto; margin-top: 6px; border-radius: 10px; border: 1px solid var(--line); background: #fbf8f6; }
 .mood { position: absolute; inset: 0; z-index: 20; background: #f4efec; --mood-bg: #f4efec; display: flex; flex-direction: column; border-radius: inherit; overflow: hidden; }
 .mood-bar { display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; flex: none; align-items: center; scrollbar-width: none; }
 .mood-bar::-webkit-scrollbar { display: none; }

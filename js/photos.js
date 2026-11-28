@@ -4,7 +4,7 @@ import { db, uid, canvasToBlob } from './store.js';
 
 const MAX_EDGE = 2048;
 
-export async function importPhoto(file) {
+export async function importPhoto(file, keepAlpha = false) {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
@@ -12,7 +12,7 @@ export async function importPhoto(file) {
   c.width = w;
   c.height = h;
   c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-  const blob = await canvasToBlob(c, 'image/jpeg', 0.9);
+  const blob = await canvasToBlob(c, keepAlpha ? 'image/png' : 'image/jpeg', 0.9);
   const rec = { id: uid(), blob, w, h, created: Date.now() };
   await db.put('photos', rec);
   return rec;

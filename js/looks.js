@@ -268,15 +268,28 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
   const r = rng(seed * 977 + finger * 131 + look.length * 17);
 
   // start fresh: a Base layer, plus a Chrome layer if the look has metal
-  const base = new PaintLayer('Base');
+  let base = new PaintLayer('Base');
   nail.layers = [base];
   nail.active = 0;
   nail.items = [];
   nail.finish = 'glossy';
-  const g = base.ctx;
+  let g = base.ctx;
   g.setTransform(RES, 0, 0, RES, 0, 0);
-  const fill = (c) => { g.save(); g.fillStyle = c; g.fill(path); g.restore(); base.record({ op: 'fill', colour: c }); };
+  // every step after the base colour goes on its own layer (under any chrome), so each part stays
+  // editable and How to recreate can picture the set building up step by step
+  let painted = false;
+  const step = (name) => {
+    if (!painted) { painted = true; return; }
+    const layer = new PaintLayer(name);
+    const ci = nail.layers.findIndex((l) => l.name === 'Chrome');
+    if (ci < 0) nail.layers.push(layer); else nail.layers.splice(ci, 0, layer);
+    base = layer;
+    g = layer.ctx;
+    g.setTransform(RES, 0, 0, RES, 0, 0);
+  };
+  const fill = (c) => { step('Colour'); g.save(); g.fillStyle = c; g.fill(path); g.restore(); base.record({ op: 'fill', colour: c }); };
   const glow = (mode, c, opts = {}) => {
+    step({ aura: 'Aura', edge: 'Edge glow', outline: 'Outline' }[mode] || 'Glow');
     const at = P(opts.u || 0, opts.v == null ? 0.5 : opts.v);
     renderGlow(g, path, mode, c, { x: at.x, y: at.y, d: opts.d || 0, hw, L, size: opts.size || 8 });
     base.record({ op: mode, colour: c });
@@ -356,8 +369,9 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
     for (const [op, ...a] of steps) {
       switch (op) {
         case 'fill': fill(col(a[0])); break;
-        case 'tip': inClip(tipPath(a[1]), () => { g.fillStyle = col(a[0]); g.fillRect(0, 0, NW, NH); }); base.record({ op: 'shape', kind: 'french', colour: col(a[0]) }); break;
+        case 'tip': step('French tip'); inClip(tipPath(a[1]), () => { g.fillStyle = col(a[0]); g.fillRect(0, 0, NW, NH); }); base.record({ op: 'shape', kind: 'french', colour: col(a[0]) }); break;
         case 'smile': {
+          step('Line');
           // the thin bare line inside a deep round tip (double French)
           g.save(); g.clip(path); g.strokeStyle = col(a[0]); g.lineWidth = a[2] || 3; g.lineCap = 'round';
           g.stroke(frenchLinePath(top + L * FRENCH_DEPTH.deepround, wf)); g.restore();
@@ -365,6 +379,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
           break;
         }
         case 'fadetip': {
+          step('French fade');
           const gr = g.createLinearGradient(0, top, 0, top + L * FRENCH_DEPTH.gradient);
           gr.addColorStop(0, col(a[0])); gr.addColorStop(0.3, col(a[0])); gr.addColorStop(1, col(a[0]) + '00');
           g.save(); g.clip(path); g.fillStyle = gr; g.fillRect(0, 0, NW, NH); g.restore();
@@ -372,12 +387,14 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
           break;
         }
         case 'tipfx': {
+          step('Tip effect');
           const tex = effectTexture(a[0], col(a[1]), { top });
           inClip(tipPath(a[2]), () => { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(tex, 0, 0); });
           base.record({ op: 'effect', effect: a[0], style: null, colour: col(a[1]) });
           break;
         }
         case 'tippat': {
+          step('Tip pattern');
           const it = makeArt(a[0], col(a[1]), 0, 0, 0, 0, top);
           inClip(tipPath(a[2]), () => { g.translate(it.x, it.y); drawArtContent(g, it); });
           base.record({ op: 'merged', art: `${a[0]} tips`, colour: col(a[1]) });
@@ -406,6 +423,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
         }
         case 'chrome': chrome(a[0] === 'smile' ? [smileLine()] : DESIGNS[a[0]](r, ar), a[1] || 6, a[2] ? col(a[2]) : pal.metal); break;
         case 'fx': {
+          step('Effect');
           const tex = effectTexture(a[0], col(a[1]), { style: a[2] || 'classic', top });
           g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a[0] === 'jelly' || a[0] === 'glazed' ? 0.85 : 1; g.drawImage(tex, 0, 0); g.restore();
           base.record({ op: 'effect', effect: a[0], style: a[0] === 'cateye' ? (a[2] || 'classic') : null, colour: col(a[1]), whole: true });
@@ -422,6 +440,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
           break;
         }
         case 'line': {
+          step('Line');
           const pts = a[1].map(([u, v]) => P(u, v));
           g.save(); g.clip(path); g.strokeStyle = col(a[0]); g.lineWidth = a[2] || 2; g.lineCap = g.lineJoin = 'round';
           g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
@@ -466,6 +485,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
   }
   // a texture over the base (chrome, glazed, holo, glitter, shimmer, cat eye, jelly), under any 3D chrome
   if (texture && EFFECTS.some((e) => e.id === texture.effect)) {
+    step('Texture');
     const tex = effectTexture(texture.effect, texture.colour || pal.metal, { style: texture.style || 'classic', top });
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -477,7 +497,8 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
   if (finish === 'matte' || finish === 'glossy') nail.finish = finish;
   const SIZE = { small: 16, medium: 26, large: 38 };
   for (const x of gems || []) gem(x.art, x.u, x.v, SIZE[x.size] || 12, x.colour || pal.metal, x.rot || 0);
-  base.changed();
+  for (const l of nail.layers) l.changed();
+  nail.active = 0;
   nail._content = undefined;
 }
 

@@ -1997,8 +1997,8 @@ export class Editor extends EventTarget {
         selectedItem: (this.tool === 'photo' || this.tool === 'shape') && this.selected && this.selected.nail === nail ? this.selected.item : null,
       });
       const size = this.sizes && this.sizes[this.hand] && this.sizes[this.hand][e.finger];
-      const narrow = 150 * view.s * Math.hypot(e.matrix.a, e.matrix.b) < 64; // small on screen: use initials
-      drawLabel(ctx, (narrow ? FINGERS[e.finger][0] : FINGERS[e.finger]) + (size !== undefined && size !== '' && size !== null ? ' · ' + size : ''), Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger, this.skin === 'presson' ? BASE_Y + 40 : BASE_Y + 150);
+      const narrow = 150 * view.s * Math.hypot(e.matrix.a, e.matrix.b) < 64; // small on screen: smaller writing, still the full finger name
+      drawLabel(ctx, FINGERS[e.finger] + (size !== undefined && size !== '' && size !== null ? ' · ' + size : ''), narrow ? 11 * this.pxInLocal(e) : Math.max(12.5 * this.pxInLocal(e), 34 / Math.hypot(e.matrix.a, e.matrix.b)), e.finger === this.finger, this.skin === 'presson' ? BASE_Y + 40 : BASE_Y + 150);
     }
     if (act && act.type === 'lasso' && act.pts.length > 1) {
       ctx.setTransform(base.multiply(act.entry.matrix));
