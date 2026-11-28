@@ -849,6 +849,9 @@ export class Editor extends EventTarget {
         const l = this.toLocal(act.entry, p.x, p.y);
         act.item.x = act.x0 + l.x - act.l0.x;
         act.item.y = act.y0 + l.y - act.l0.y;
+        // like Canva: pieces click onto the nail's centre line, with a pink guide while they're there
+        this._snapLine = Math.abs(act.item.x - CX) < 5 && !act.item.art?.startsWith('b_french');
+        if (this._snapLine) act.item.x = CX;
         this.emit('itemselect');
         break;
       }
@@ -1434,6 +1437,7 @@ export class Editor extends EventTarget {
       case 'item-bend':
       case 'item-move':
       case 'item-xform':
+        this._snapLine = false;
         if (act.before) {
           this._pushSnap([act.before]);
           this._changed(act.nail);
@@ -1986,6 +1990,7 @@ export class Editor extends EventTarget {
         finger: e.finger,
         skin: skinHex(this.skin),
         guides: this.guides && e.finger === this.finger,
+        snapLine: !!this._snapLine && act && act.nail === nail,
         live,
         px: this.pxInLocal(e),
         selected: this.mode === 'hand' && e.finger === this.finger,

@@ -3,7 +3,7 @@ import { PALETTES, LOOKS, CATS, paintLook, planSet, mixMatch, remixPrompt, norma
 import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, frenchDefaultY, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
 import { renderExport, renderThumb, renderSocial, renderMood, renderHands } from './exporter.js';
-import { MoodBoard } from './mood.js';
+import { MoodBoard, BOARD_BGS, LAYOUTS } from './mood.js';
 import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
@@ -373,7 +373,77 @@ const mood = new MoodBoard({
   photos: async () => (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map((r) => ({ id: r.id, url: photoURL(r) })),
   renderNails: () => renderHands(editor),
   onOpenNails: () => showBoard(false),
+  onChange: () => syncMoodTools(),
 });
+// The Board's toolbar changes with what's selected, Canva-style. Every button says what it does.
+let moodPop = null;
+function moodBtn(label, fn, cls = '') {
+  const b = Object.assign(document.createElement('button'), { className: 'chip ' + cls, textContent: label });
+  b.addEventListener('click', fn);
+  return b;
+}
+function syncMoodTools() {
+  const bar = $('#mood-tools');
+  if (!bar) return;
+  bar.innerHTML = '';
+  const kind = mood.selectedKind;
+  const NAMES = { nails: 'The nails', photo: 'Photo', note: 'Note', text: 'Words', swatch: 'Colour' };
+  if (!kind) {
+    const u = moodBtn('↶ Undo', () => mood.undo()); u.disabled = !mood.undoStack.length;
+    const r = moodBtn('↷ Redo', () => mood.redo()); r.disabled = !mood.redoStack.length;
+    bar.append(u, r,
+      moodBtn('Layout', () => toggleMoodPop('layout'), moodPop === 'layout' ? 'on' : ''),
+      moodBtn('Background', () => toggleMoodPop('bg'), moodPop === 'bg' ? 'on' : ''),
+      moodBtn('Make a post', () => toggleMoodPop('post'), 'primary'));
+  } else {
+    const pos = mood.selectedPos || {};
+    bar.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: NAMES[kind] }));
+    if (kind === 'nails') bar.append(moodBtn('Design these nails', () => showBoard(false), 'primary'));
+    if (kind === 'text') {
+      bar.append(moodBtn('Font: ' + mood.fontLabel(), () => mood.cycleFont()));
+      const cb = moodBtn('Use my colour', () => mood.recolourText(editor.colour));
+      cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
+      bar.append(cb);
+    }
+    if (kind === 'photo') bar.append(moodBtn('Crop: ' + mood.cropLabel(), () => mood.cycleCrop()));
+    if (kind !== 'nails') bar.append(moodBtn('Copy', () => mood.duplicate()));
+    bar.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
+    bar.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
+    bar.append(moodBtn(kind === 'photo' || kind === 'nails' ? 'Take off board' : 'Delete', () => mood.removeSelected(), 'danger'));
+    bar.append(moodBtn('Done', () => mood.select(null)));
+  }
+  $('#mood-tip').textContent = kind === 'nails' ? 'Tap "Design these nails" to go back and keep designing.'
+    : kind ? 'Drag to move (it snaps into line). Drag the pink corner or pinch to resize.' + (pos0() ? ' It\'s locked, so it won\'t move.' : '')
+      : 'Drag things around: they snap into line. Pinch or drag the pink corner to resize. Tap something for more options.';
+  syncMoodPop();
+}
+const pos0 = () => !!(mood.selectedPos && mood.selectedPos.locked);
+function toggleMoodPop(which) { moodPop = moodPop === which ? null : which; syncMoodTools(); }
+function syncMoodPop() {
+  const pop = $('#mood-pop');
+  pop.innerHTML = '';
+  pop.hidden = !moodPop || !!mood.selectedKind;
+  if (pop.hidden) return;
+  if (moodPop === 'bg') {
+    pop.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: 'Background' }));
+    for (const b of BOARD_BGS) {
+      const sw = Object.assign(document.createElement('button'), { className: 'bgsw' + (mood.mood.bg === b.id ? ' on' : '') });
+      sw.style.background = b.css;
+      sw.setAttribute('aria-label', b.label);
+      sw.addEventListener('click', () => mood.setBackground(b.id));
+      pop.append(sw);
+    }
+  } else if (moodPop === 'layout') {
+    pop.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: 'Lay out as' }));
+    for (const l of LAYOUTS) pop.append(moodBtn(l.label, async () => {
+      if (await askConfirm(`Rearrange the board as "${l.label}"? (You can undo it.)`, 'Rearrange')) { mood.applyLayout(l.id); moodPop = null; syncMoodTools(); }
+    }, mood.mood.layout === l.id ? 'on' : ''));
+  } else if (moodPop === 'post') {
+    pop.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: 'Picture size' }));
+    pop.append(moodBtn('Post (4:5)', () => { moodPop = null; mood.select(null); exportImage('boardpost'); }));
+    pop.append(moodBtn('Story (9:16)', () => { moodPop = null; mood.select(null); exportImage('boardstory'); }));
+  }
+}
 function showBoard(on) {
   boardOn = on;
   editor.cure();
@@ -383,9 +453,9 @@ function showBoard(on) {
   $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', on ? b.dataset.mode === 'board' : b.dataset.mode === editor.mode));
   if (on) { $('#mood-swatch-c').style.setProperty('--c', editor.colour); mood.render(); }
 }
+$('#mood-text').addEventListener('click', () => mood.addText(editor.colour === '#ffffff' ? '#2b2626' : editor.colour));
 $('#mood-note').addEventListener('click', () => mood.addNote());
 $('#mood-swatch').addEventListener('click', () => mood.addSwatch(editor.colour));
-$('#mood-tidy').addEventListener('click', () => mood.tidy());
 $('#mood-photo').addEventListener('click', () => $('#mood-files').click());
 $('#mood-files').addEventListener('change', async (e) => {
   await addFiles(e.target.files);
@@ -1584,9 +1654,11 @@ $('#saved-form').addEventListener('submit', async (e) => {
 // ====================================================================== quick tour
 const TOUR = [
   ['i-hand', 'Welcome!', 'Tap a nail to pick it. Pinch with two fingers to zoom in, and drag with two fingers to move around.'],
-  ['i-brush', 'Paint', 'Pick Brush, Fill or Effects at the bottom, then paint on the nail. Hold your finger still to pick up a colour.'],
-  ['i-shapes', 'Add art', 'Art has designs, gems, 3D gel, patterns and text. Tap anything you placed to move, resize or recolour it.'],
-  ['i-undo', 'Undo in a tap', 'Tap with two fingers to undo and three fingers to redo. Layers lets you change each part of a nail on its own.'],
+  ['i-brush', 'Paint', 'Pick Brush, Fill or Effects at the bottom, then paint on the nail. To copy a colour from the nail, tap Pick colour.'],
+  ['i-shapes', 'Add art', 'Art has French tips, designs, gems, 3D gel and patterns. Tap anything you placed to move it, resize it or change it.'],
+  ['i-undo', 'Oops? Undo', 'Tap the undo arrow at the top, or tap the screen with two fingers. Three fingers brings it back.'],
+  ['i-heart-outline', 'Short on time?', 'Tap Quick looks for ready-made designs, a whole set in one tap, or an idea from your inspo photos.'],
+  ['i-board', 'Your board', 'Board shows your nails next to your inspo. Add photos, notes and words, drag them around, then tap Make a post.'],
   ['i-list', 'Make it for real', 'When you\u2019re happy, open \u22ef then How to recreate for the quickest step-by-step way to do the set.'],
 ];
 let tourStep = 0;
@@ -1678,7 +1750,10 @@ async function exportImage(format = exportFormat) {
   });
   let c;
   if (format === 'sheet') c = renderExport(editor, meta, colours);
-  else if (format === 'mood') {
+  else if (format === 'boardpost' || format === 'boardstory') {
+    if (!boardOn) { showBoard(true); await new Promise((r) => setTimeout(r, 400)); }
+    c = await mood.renderPost(format === 'boardstory' ? 'story' : 'post');
+  } else if (format === 'mood') {
     const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
     const imgs = (await Promise.all(recs.slice(-6).map((r) => createImageBitmap(r.blob).catch(() => null)))).filter(Boolean);
     // colour cards: the set's colours, most used first; fall back to colours sampled from the nails

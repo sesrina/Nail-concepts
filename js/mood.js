@@ -1,29 +1,74 @@
-// The brain-dump board: the set's nails, reference photos, notes and colour swatches on one
-// free-form page. Drag anything around, pinch or use the corner handle to resize, and it is all
-// saved with the set (meta.mood).
+// The Board: a Canva-style brain-dump page with the set's nails, reference photos, notes, words and
+// colour swatches. Drag anything (it snaps to line up), pinch or drag the corner to resize, tap to get
+// a toolbar (copy, forward/back, lock, crop, font, delete), undo/redo, layouts, backgrounds, and
+// "Make a post" turns the whole board into a picture. Saved with the set as meta.mood.
 const BOARD_W = 1000; // board units; the board is scaled to fit the screen width
+const SNAP = 9; // how close (board units) before things snap into line
 
 const NOTE_COLOURS = ['#fdf1b8', '#fbd7e1', '#d9ecf9', '#dff3e1', '#efe3fa'];
+export const BOARD_BGS = [
+  { id: 'linen', label: 'Linen', css: '#f4efec' },
+  { id: 'white', label: 'White', css: '#ffffff' },
+  { id: 'blush', label: 'Blush', css: '#f8e4e6' },
+  { id: 'sage', label: 'Sage', css: '#e4ece3' },
+  { id: 'sky', label: 'Sky', css: '#e3edf6' },
+  { id: 'stone', label: 'Stone', css: '#9c9897' },
+  { id: 'night', label: 'Night', css: '#24212a' },
+];
+export const BOARD_FONTS = [
+  { id: 'script', label: 'Script', css: '"Snell Roundhand", "Brush Script MT", "Segoe Script", cursive' },
+  { id: 'serif', label: 'Classic', css: '"Cormorant Garamond", "Playfair Display", Georgia, serif' },
+  { id: 'sans', label: 'Bold', css: '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif' },
+  { id: 'hand', label: 'Handwritten', css: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive' },
+];
+export const LAYOUTS = [
+  { id: 'centre', label: 'Nails in the middle' },
+  { id: 'grid', label: 'Neat grid' },
+  { id: 'collage', label: 'Scrapbook' },
+];
+const CROPS = [null, '1 / 1', '4 / 5', '3 / 2']; // original, square, tall, wide
+const CROP_LABEL = { null: 'Original', '1 / 1': 'Square', '4 / 5': 'Tall', '3 / 2': 'Wide' };
 
 export class MoodBoard {
-  /**
-   * opts: { el, getMeta, save, photos: () => Promise<[{id, url}]>, renderNails: () => canvas, onOpenNails, colour: () => hex }
-   */
+  /** opts: { el, getMeta, save, photos: () => Promise<[{id, url}]>, renderNails, onOpenNails, colour, onChange } */
   constructor(opts) {
     Object.assign(this, opts);
     this.surface = this.el.querySelector('.mood-surface');
     this.scroller = this.el.querySelector('.mood-scroll');
     this.scale = 1;
-    this.pointers = new Map();
+    this.selected = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.guides = [];
     new ResizeObserver(() => this.layout()).observe(this.scroller);
+    // tap empty board: deselect
+    this.scroller.addEventListener('pointerdown', (e) => { if (!e.target.closest('.mood-card')) this.select(null); });
   }
 
   get mood() {
     const meta = this.getMeta();
-    if (!meta.mood) meta.mood = { items: {}, notes: [], swatches: [] };
-    return meta.mood;
+    if (!meta.mood) meta.mood = { items: {}, notes: [], swatches: [], texts: [], copies: [], bg: 'linen', layout: 'centre' };
+    const m = meta.mood;
+    m.texts = m.texts || []; m.copies = m.copies || []; m.bg = m.bg || 'linen'; m.layout = m.layout || 'centre';
+    return m;
   }
 
+  // ---------------------------------------------------------------- history
+  _checkpoint() {
+    this.undoStack.push(JSON.stringify(this.mood));
+    if (this.undoStack.length > 50) this.undoStack.shift();
+    this.redoStack = [];
+    this.onChange && this.onChange();
+  }
+  _restore(json) {
+    this.getMeta().mood = JSON.parse(json);
+    this.save();
+    this.render();
+  }
+  undo() { if (!this.undoStack.length) return; this.redoStack.push(JSON.stringify(this.mood)); this._restore(this.undoStack.pop()); }
+  redo() { if (!this.redoStack.length) return; this.undoStack.push(JSON.stringify(this.mood)); this._restore(this.redoStack.pop()); }
+
+  // ---------------------------------------------------------------- layout
   layout() {
     const w = this.scroller.clientWidth || 360;
     this.scale = w / BOARD_W;
@@ -32,17 +77,35 @@ export class MoodBoard {
   }
   _fitHeight() {
     let maxY = 900;
-    for (const el of this.surface.children) maxY = Math.max(maxY, el.offsetTop + el.offsetHeight + 80);
+    for (const el of this.surface.querySelectorAll('.mood-card')) maxY = Math.max(maxY, el.offsetTop + el.offsetHeight + 80);
     this.surface.style.height = maxY + 'px';
     this.el.querySelector('.mood-spacer').style.height = maxY * this.scale + 'px';
   }
 
-  /** Where new things go when they have no saved place: around the nails, filling free spots. */
-  _autoPlace(id, kind, i) {
+  /** Where things go when they have no saved place, for the chosen layout. */
+  _autoPlace(kind, i) {
+    const L = this.mood.layout;
+    const tilt = (k) => (L === 'collage' ? ((k * 37) % 7 - 3) * 1.1 : 0);
+    if (L === 'grid') {
+      if (kind === 'nails') return { x: 40, y: 30, w: 920, z: 1 };
+      if (kind === 'photo') return { x: 40 + (i % 3) * 312, y: 420 + Math.floor(i / 3) * 330, w: 296, z: 2 + i };
+      if (kind === 'note') return { x: 40 + (i % 3) * 312, y: 1400 + Math.floor(i / 3) * 220, w: 296, z: 50 + i };
+      if (kind === 'text') return { x: 300, y: 330 + i * 70, w: 400, z: 70 + i };
+      return { x: 40 + i * 112, y: 330, w: 100, z: 80 + i };
+    }
+    if (L === 'collage') {
+      if (kind === 'nails') return { x: 160, y: 300, w: 680, z: 40, rot: -1.5 };
+      const spots = [[20, 20, 300], [360, 10, 280], [680, 30, 300], [10, 620, 330], [400, 660, 260], [690, 600, 290], [180, 960, 300], [520, 980, 300]];
+      if (kind === 'photo') { const [x, y, w] = spots[i % spots.length]; return { x: x + Math.floor(i / spots.length) * 40, y: y + Math.floor(i / spots.length) * 600, w, z: 2 + i, rot: tilt(i) }; }
+      if (kind === 'note') return { x: 30 + (i % 3) * 330, y: 1300 + Math.floor(i / 3) * 220, w: 220, z: 50 + i, rot: tilt(i + 3) };
+      if (kind === 'text') return { x: 250, y: 220 + i * 70, w: 500, z: 70 + i, rot: tilt(i + 5) * 0.5 };
+      return { x: 860, y: 320 + i * 120, w: 100, z: 80 + i };
+    }
+    // nails in the middle
     if (kind === 'nails') return { x: 200, y: 24, w: 600, z: 1 };
-    const col = i % 3, row = Math.floor(i / 3);
-    if (kind === 'photo') return { x: 20 + col * 330, y: 400 + row * 330, w: 300, z: 2 + i, rot: ((i * 37) % 7 - 3) * 0.6 };
+    if (kind === 'photo') return { x: 20 + (i % 3) * 330, y: 400 + Math.floor(i / 3) * 330, w: 300, z: 2 + i, rot: ((i * 37) % 7 - 3) * 0.6 };
     if (kind === 'note') return { x: 8, y: 24 + i * 175, w: 180, z: 50 + i, rot: ((i * 53) % 5 - 2) * 0.8 };
+    if (kind === 'text') return { x: 250, y: 330 + i * 70, w: 500, z: 70 + i };
     return { x: 812, y: 24 + i * 128, w: 104, z: 80 + i };
   }
 
@@ -50,59 +113,62 @@ export class MoodBoard {
     const mood = this.mood;
     const meta = this.getMeta();
     const photos = await this.photos();
+    const bg = BOARD_BGS.find((b) => b.id === mood.bg) || BOARD_BGS[0];
+    this.el.style.setProperty('--mood-bg', bg.css);
     this.surface.innerHTML = '';
-    const add = (id, kind, i, build) => {
-      const pos = mood.items[id] || (mood.items[id] = this._autoPlace(id, kind, i));
+    const counts = {};
+    const add = (id, kind, build) => {
+      const i = (counts[kind] = (counts[kind] ?? -1) + 1);
+      const pos = mood.items[id] || (mood.items[id] = this._autoPlace(kind, i));
       if (pos.hidden) return;
       const card = document.createElement('div');
       card.className = `mood-card mood-${kind}`;
       card.dataset.id = id;
-      build(card);
+      card.dataset.kind = kind;
+      build(card, pos);
       const handle = document.createElement('span');
       handle.className = 'mood-resize';
       handle.setAttribute('aria-label', 'Resize');
       card.append(handle);
-      if (kind !== 'nails') {
-        const x = document.createElement('button');
-        x.className = 'mood-x';
-        x.textContent = '×';
-        x.setAttribute('aria-label', 'Remove from board');
-        x.addEventListener('pointerdown', (e) => e.stopPropagation());
-        x.addEventListener('click', () => this.remove(id, kind));
-        card.append(x);
-      }
       this._place(card, pos);
       this._bind(card, id, kind);
       this.surface.append(card);
     };
-    add('nails', 'nails', 0, (card) => {
-      const cv = this.renderNails();
-      card.append(cv);
+    add('nails', 'nails', (card) => {
+      card.append(this.renderNails());
       const cap = document.createElement('div');
       cap.className = 'mood-cap';
       cap.textContent = meta.name || 'This set';
       card.append(cap);
     });
-    photos.forEach((ph, i) => add(ph.id, 'photo', i, (card) => {
+    const byId = new Map(photos.map((p) => [p.id, p]));
+    const photoCard = (ph) => (card, pos) => {
+      const box = document.createElement('div');
+      box.className = 'mood-img';
+      if (pos.crop) box.style.aspectRatio = pos.crop;
       const img = new Image();
       img.src = ph.url;
       img.alt = '';
       img.draggable = false;
       img.addEventListener('load', () => this._fitHeight());
-      card.append(img);
-    }));
-    mood.notes.forEach((n, i) => add(n.id, 'note', i, (card) => {
+      box.append(img);
+      card.append(box);
+    };
+    photos.forEach((ph) => add(ph.id, 'photo', photoCard(ph)));
+    mood.copies.forEach((c) => { const ph = byId.get(c.of); if (ph) add(c.id, 'photo', photoCard(ph)); });
+    mood.notes.forEach((n) => add(n.id, 'note', (card) => {
       card.style.background = n.bg;
-      const t = document.createElement('div');
-      t.className = 'mood-note-text';
-      t.contentEditable = 'true';
-      t.textContent = n.text;
-      t.dataset.placeholder = 'Ideas, client wishes, colours…';
-      t.addEventListener('pointerdown', (e) => { if (document.activeElement === t) e.stopPropagation(); });
-      t.addEventListener('input', () => { n.text = t.textContent.slice(0, 600); this.save(); });
-      card.append(t);
+      card.append(this._editable(n, 'Ideas, client wishes, colours…', 'mood-note-text'));
     }));
-    mood.swatches.forEach((s, i) => add(s.id, 'swatch', i, (card) => {
+    mood.texts.forEach((t) => add(t.id, 'text', (card, pos) => {
+      const f = BOARD_FONTS.find((x) => x.id === t.font) || BOARD_FONTS[0];
+      const el = this._editable(t, 'Type here', 'mood-text-text');
+      el.style.fontFamily = f.css;
+      el.style.color = t.colour;
+      el.style.fontSize = Math.max(14, pos.w * 0.16) + 'px';
+      card.append(el);
+    }));
+    mood.swatches.forEach((s) => add(s.id, 'swatch', (card) => {
       const chip = document.createElement('div');
       chip.className = 'mood-chip';
       chip.style.background = s.hex;
@@ -112,6 +178,23 @@ export class MoodBoard {
       card.append(chip, lbl);
     }));
     this.layout();
+    if (this.selected && !mood.items[this.selected]) this.selected = null;
+    this._markSelected();
+    this.onChange && this.onChange();
+  }
+  _editable(obj, placeholder, cls) {
+    const t = document.createElement('div');
+    t.className = cls;
+    t.contentEditable = 'true';
+    t.textContent = obj.text;
+    t.dataset.placeholder = placeholder;
+    t.addEventListener('focus', () => { this._typing = JSON.stringify(this.mood); });
+    t.addEventListener('blur', () => {
+      if (this._typing && this._typing !== JSON.stringify(this.mood)) { this.undoStack.push(this._typing); this.redoStack = []; setTimeout(() => this.onChange && this.onChange(), 350); }
+      this._typing = null;
+    });
+    t.addEventListener('input', () => { obj.text = t.textContent.slice(0, 600); this.save(); this._fitHeight(); });
+    return t;
   }
 
   _place(card, pos) {
@@ -120,47 +203,157 @@ export class MoodBoard {
     card.style.width = pos.w + 'px';
     card.style.zIndex = pos.z || 1;
     card.style.transform = pos.rot ? `rotate(${pos.rot}deg)` : '';
+    card.classList.toggle('locked', !!pos.locked);
+    if (card.dataset.kind === 'text') {
+      const el = card.querySelector('.mood-text-text');
+      if (el) el.style.fontSize = Math.max(14, pos.w * 0.16) + 'px';
+    }
   }
 
-  _front(id) {
-    const items = this.mood.items;
-    const top = Math.max(0, ...Object.values(items).map((p) => p.z || 0));
-    items[id].z = top + 1;
+  // ---------------------------------------------------------------- selection + toolbar actions
+  select(id) {
+    this.selected = id;
+    this._markSelected();
+    this.onChange && this.onChange();
+  }
+  _markSelected() {
+    for (const c of this.surface.querySelectorAll('.mood-card')) c.classList.toggle('sel', c.dataset.id === this.selected);
+  }
+  get selectedKind() {
+    const c = this.selected && this.surface.querySelector(`[data-id="${CSS.escape(this.selected)}"]`);
+    return c ? c.dataset.kind : null;
+  }
+  get selectedPos() { return this.selected ? this.mood.items[this.selected] : null; }
+  selectedText() { return this.mood.texts.find((t) => t.id === this.selected) || null; }
+
+  _zRange() { const zs = Object.values(this.mood.items).map((p) => p.z || 0); return [Math.min(0, ...zs), Math.max(0, ...zs)]; }
+  forward() { const p = this.selectedPos; if (!p) return; this._checkpoint(); p.z = this._zRange()[1] + 1; this.save(); this.render(); }
+  backward() { const p = this.selectedPos; if (!p) return; this._checkpoint(); p.z = this._zRange()[0] - 1; this.save(); this.render(); }
+  toggleLock() { const p = this.selectedPos; if (!p) return; this._checkpoint(); p.locked = !p.locked; this.save(); this.render(); }
+  cycleCrop() {
+    const p = this.selectedPos;
+    if (!p || this.selectedKind !== 'photo') return;
+    this._checkpoint();
+    p.crop = CROPS[(CROPS.indexOf(p.crop || null) + 1) % CROPS.length];
+    this.save();
+    this.render();
+    return CROP_LABEL[p.crop || null];
+  }
+  cropLabel() { const p = this.selectedPos; return CROP_LABEL[(p && p.crop) || null]; }
+  cycleFont() {
+    const t = this.selectedText();
+    if (!t) return;
+    this._checkpoint();
+    t.font = BOARD_FONTS[(BOARD_FONTS.findIndex((f) => f.id === t.font) + 1) % BOARD_FONTS.length].id;
+    this.save();
+    this.render();
+    return BOARD_FONTS.find((f) => f.id === t.font).label;
+  }
+  fontLabel() { const t = this.selectedText(); return t ? (BOARD_FONTS.find((f) => f.id === t.font) || BOARD_FONTS[0]).label : ''; }
+  recolourText(hex) { const t = this.selectedText(); if (!t) return; this._checkpoint(); t.colour = hex; this.save(); this.render(); }
+  duplicate() {
+    const id = this.selected, kind = this.selectedKind, pos = this.selectedPos;
+    if (!id || kind === 'nails') return false;
+    this._checkpoint();
+    const mood = this.mood, nid = kind + '-' + Date.now().toString(36);
+    if (kind === 'note') { const n = mood.notes.find((x) => x.id === id); mood.notes.push({ ...n, id: nid }); }
+    if (kind === 'text') { const t = mood.texts.find((x) => x.id === id); mood.texts.push({ ...t, id: nid }); }
+    if (kind === 'swatch') { const s = mood.swatches.find((x) => x.id === id); mood.swatches.push({ ...s, id: nid }); }
+    if (kind === 'photo') { const of = (mood.copies.find((c) => c.id === id) || {}).of || id; mood.copies.push({ id: nid, of }); }
+    mood.items[nid] = { ...pos, x: pos.x + 30, y: pos.y + 30, z: this._zRange()[1] + 1, locked: false };
+    this.selected = nid;
+    this.save();
+    this.render();
+    return true;
+  }
+  removeSelected() {
+    const id = this.selected, kind = this.selectedKind;
+    if (!id) return;
+    this._checkpoint();
+    const mood = this.mood;
+    if (kind === 'note') mood.notes = mood.notes.filter((n) => n.id !== id);
+    if (kind === 'text') mood.texts = mood.texts.filter((n) => n.id !== id);
+    if (kind === 'swatch') mood.swatches = mood.swatches.filter((s) => s.id !== id);
+    if (kind === 'photo' && mood.copies.some((c) => c.id === id)) mood.copies = mood.copies.filter((c) => c.id !== id);
+    else if (kind === 'photo' || kind === 'nails') { mood.items[id].hidden = true; this.selected = null; this.save(); this.render(); return; } // the photo stays in the set
+    delete mood.items[id];
+    this.selected = null;
+    this.save();
+    this.render();
   }
 
-  /** Drag to move; corner handle or two fingers to resize; a tap on the nails opens the hand view. */
+  // ---------------------------------------------------------------- dragging, snapping, resizing
+  _rects(exceptId) {
+    const out = [];
+    for (const c of this.surface.querySelectorAll('.mood-card')) {
+      if (c.dataset.id === exceptId) continue;
+      out.push({ l: c.offsetLeft, t: c.offsetTop, r: c.offsetLeft + c.offsetWidth, b: c.offsetTop + c.offsetHeight });
+    }
+    return out;
+  }
+  /** Snap a moving card to the board's centre and to other cards' edges and centres; returns guide lines. */
+  _snap(pos, card, others) {
+    const w = card.offsetWidth, h = card.offsetHeight;
+    const xs = [[pos.x, 0], [pos.x + w / 2, w / 2], [pos.x + w, w]];
+    const ys = [[pos.y, 0], [pos.y + h / 2, h / 2], [pos.y + h, h]];
+    const tx = [BOARD_W / 2, 20, BOARD_W - 20], ty = [];
+    for (const o of others) { tx.push(o.l, (o.l + o.r) / 2, o.r); ty.push(o.t, (o.t + o.b) / 2, o.b); }
+    const guides = [];
+    let bx = null, by = null;
+    for (const [v, off] of xs) for (const t of tx) if (Math.abs(v - t) < SNAP && (!bx || Math.abs(v - t) < bx.d)) bx = { d: Math.abs(v - t), x: t - off, line: t };
+    for (const [v, off] of ys) for (const t of ty) if (Math.abs(v - t) < SNAP && (!by || Math.abs(v - t) < by.d)) by = { d: Math.abs(v - t), y: t - off, line: t };
+    if (bx) { pos.x = bx.x; guides.push({ x: bx.line }); }
+    if (by) { pos.y = by.y; guides.push({ y: by.line }); }
+    return guides;
+  }
+  _showGuides(guides) {
+    for (const g of this.surface.querySelectorAll('.mood-guide')) g.remove();
+    for (const g of guides) {
+      const el = document.createElement('div');
+      el.className = 'mood-guide ' + (g.x != null ? 'v' : 'h');
+      if (g.x != null) el.style.left = g.x + 'px'; else el.style.top = g.y + 'px';
+      this.surface.append(el);
+    }
+  }
+
   _bind(card, id, kind) {
     const touches = new Map();
     let start = null;
     card.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.mood-x')) return;
-      if (e.target.isContentEditable && document.activeElement === e.target) return;
-      e.preventDefault();
+      const editing = e.target.isContentEditable && document.activeElement === e.target;
+      if (!editing) e.preventDefault(); // while typing, a tap still places the cursor
+      e.stopPropagation();
       card.setPointerCapture(e.pointerId);
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const pos = this.mood.items[id];
-      this._front(id);
-      card.style.zIndex = pos.z;
-      start = { pos: { ...pos }, pts: new Map([...touches].map(([k, v]) => [k, { ...v }])), resize: !!e.target.closest('.mood-resize'), moved: false, t: performance.now() };
+      start = { editing, pos: { ...pos }, before: JSON.stringify(this.mood), pts: new Map([...touches].map(([k, v]) => [k, { ...v }])), resize: !!e.target.closest('.mood-resize'), moved: false, t: performance.now(), others: this._rects(id) };
+      if (this.selected !== id) this.select(id);
     });
     card.addEventListener('pointermove', (e) => {
       if (!start || !touches.has(e.pointerId)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const pos = this.mood.items[id];
+      if (pos.locked) return; // locked: stays put
       const s = this.scale;
       if (touches.size >= 2) {
-        // pinch with two fingers on a card to resize it
         const [a, b] = [...touches.values()];
         const [a0, b0] = [...start.pts.values()];
         if (!b0) { start.pts = new Map([...touches].map(([k, v]) => [k, { ...v }])); start.pos = { ...pos }; return; }
         const k = Math.hypot(a.x - b.x, a.y - b.y) / Math.max(10, Math.hypot(a0.x - b0.x, a0.y - b0.y));
-        pos.w = Math.max(70, Math.min(980, start.pos.w * k));
+        pos.w = Math.max(60, Math.min(980, start.pos.w * k));
+        start.moved = true;
       } else {
         const p0 = [...start.pts.values()][0];
         const dx = (e.clientX - p0.x) / s, dy = (e.clientY - p0.y) / s;
+        if (start.editing && Math.hypot(dx, dy) < 10) return; // a small wobble while typing isn't a drag
+        if (start.editing) { document.activeElement.blur(); start.editing = false; }
         if (Math.hypot(dx, dy) > 4) start.moved = true;
-        if (start.resize) pos.w = Math.max(70, Math.min(980, start.pos.w + dx));
-        else { pos.x = Math.max(-pos.w * 0.6, Math.min(BOARD_W - 40, start.pos.x + dx)); pos.y = Math.max(0, start.pos.y + dy); }
+        if (start.resize) pos.w = Math.max(60, Math.min(980, start.pos.w + dx));
+        else {
+          pos.x = Math.max(-pos.w * 0.6, Math.min(BOARD_W - 40, start.pos.x + dx));
+          pos.y = Math.max(0, start.pos.y + dy);
+          this._showGuides(this._snap(pos, card, start.others));
+        }
       }
       this._place(card, pos);
     });
@@ -168,49 +361,121 @@ export class MoodBoard {
       if (!touches.has(e.pointerId)) return;
       touches.delete(e.pointerId);
       if (touches.size) return;
-      const tapped = start && !start.moved && !start.resize && performance.now() - start.t < 400;
+      this._showGuides([]);
+      const tapped = start && !start.moved && performance.now() - start.t < 400;
+      if (start && start.moved) { this.undoStack.push(start.before); this.redoStack = []; }
       start = null;
       this._fitHeight();
       this.save();
-      if (tapped && kind === 'nails') this.onOpenNails();
-      if (tapped && kind === 'note') card.querySelector('.mood-note-text').focus();
+      this.onChange && this.onChange();
+      if (tapped && (kind === 'note' || kind === 'text') && document.activeElement !== card.querySelector('[contenteditable]')) card.querySelector('[contenteditable]').focus();
     };
     card.addEventListener('pointerup', end);
     card.addEventListener('pointercancel', end);
   }
 
-  addNote() {
+  // ---------------------------------------------------------------- adding
+  _addItem(kind, list, obj) {
+    this._checkpoint();
     const mood = this.mood;
-    const id = 'note-' + Date.now().toString(36);
-    mood.notes.push({ id, text: '', bg: NOTE_COLOURS[mood.notes.length % NOTE_COLOURS.length] });
-    mood.items[id] = this._autoPlace(id, 'note', mood.notes.length - 1);
-    this._front(id);
+    list.push(obj);
+    mood.items[obj.id] = this._autoPlace(kind, list.length - 1);
+    mood.items[obj.id].z = this._zRange()[1] + 1;
+    this.selected = obj.id;
     this.save();
-    this.render().then(() => { const el = this.surface.querySelector(`[data-id="${id}"] .mood-note-text`); if (el) el.focus(); });
+    return this.render().then(() => { const el = this.surface.querySelector(`[data-id="${obj.id}"] [contenteditable]`); if (el) el.focus(); });
   }
-  addSwatch(hex) {
+  addNote() { const m = this.mood; return this._addItem('note', m.notes, { id: 'note-' + Date.now().toString(36), text: '', bg: NOTE_COLOURS[m.notes.length % NOTE_COLOURS.length] }); }
+  addText(colour) { const m = this.mood; return this._addItem('text', m.texts, { id: 'text-' + Date.now().toString(36), text: '', font: 'script', colour: colour || '#2b2626' }); }
+  addSwatch(hex) { const m = this.mood; return this._addItem('swatch', m.swatches, { id: 'sw-' + Date.now().toString(36), hex }); }
+  setBackground(id) { this._checkpoint(); this.mood.bg = id; this.save(); this.render(); }
+  /** Re-lays everything out in a layout (and brings back anything taken off the board). */
+  applyLayout(id) {
+    this._checkpoint();
     const mood = this.mood;
-    const id = 'sw-' + Date.now().toString(36);
-    mood.swatches.push({ id, hex });
-    mood.items[id] = this._autoPlace(id, 'swatch', mood.swatches.length - 1);
-    this._front(id);
-    this.save();
-    this.render();
-  }
-  remove(id, kind) {
-    const mood = this.mood;
-    if (kind === 'note') mood.notes = mood.notes.filter((n) => n.id !== id);
-    if (kind === 'swatch') mood.swatches = mood.swatches.filter((s) => s.id !== id);
-    if (kind === 'photo') { mood.items[id].hidden = true; this.save(); this.render(); return; } // the photo stays in the set
-    delete mood.items[id];
-    this.save();
-    this.render();
-  }
-  /** Puts everything back in a neat layout (and brings back photos taken off the board). */
-  tidy() {
-    const mood = this.mood;
+    mood.layout = id;
     mood.items = {};
+    this.selected = null;
     this.save();
     this.render();
+  }
+
+  // ---------------------------------------------------------------- the board as a post
+  /** Draws the board onto a canvas: 'post' is 1080 × 1350 (4:5), 'story' is 1080 × 1920. */
+  async renderPost(format = 'post') {
+    const W = 1080, H = format === 'story' ? 1920 : 1350;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const mood = this.mood;
+    const bg = (BOARD_BGS.find((b) => b.id === mood.bg) || BOARD_BGS[0]).css;
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    const cards = [...this.surface.querySelectorAll('.mood-card')];
+    if (!cards.length) return c;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const el of cards) { l = Math.min(l, el.offsetLeft); t = Math.min(t, el.offsetTop); r = Math.max(r, el.offsetLeft + el.offsetWidth); b = Math.max(b, el.offsetTop + el.offsetHeight); }
+    const pad = 50, k = Math.min((W - pad * 2) / (r - l), (H - pad * 2) / (b - t));
+    const ox = (W - (r - l) * k) / 2 - l * k, oy = (H - (b - t) * k) / 2 - t * k;
+    cards.sort((a, z) => (+a.style.zIndex || 0) - (+z.style.zIndex || 0));
+    const wrap = (text, maxW) => {
+      const out = [];
+      for (const para of String(text).split('\n')) {
+        let line = '';
+        for (const w of para.split(/\s+/)) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > maxW && line) { out.push(line); line = w; } else line = tryL; }
+        out.push(line);
+      }
+      return out;
+    };
+    for (const el of cards) {
+      const pos = mood.items[el.dataset.id] || {};
+      const x = el.offsetLeft, y = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+      g.save();
+      g.translate(ox + (x + w / 2) * k, oy + (y + h / 2) * k);
+      g.rotate(((pos.rot || 0) * Math.PI) / 180);
+      g.scale(k, k);
+      g.translate(-w / 2, -h / 2);
+      const kind = el.dataset.kind;
+      const cs = getComputedStyle(el);
+      if (kind !== 'text') {
+        g.save();
+        g.shadowColor = 'rgba(60, 40, 40, 0.22)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
+        g.fillStyle = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '#fff';
+        g.fillRect(0, 0, w, h);
+        g.restore();
+      }
+      const padIn = parseFloat(cs.paddingLeft) || 0, padTop = parseFloat(cs.paddingTop) || 0;
+      if (kind === 'nails' || kind === 'photo') {
+        const media = el.querySelector('canvas, img');
+        const box = el.querySelector('.mood-img') || media;
+        const bw = box.offsetWidth, bh = box.offsetHeight;
+        const mw = media.naturalWidth || media.width, mh = media.naturalHeight || media.height;
+        const cover = Math.max(bw / mw, bh / mh);
+        const sw = bw / cover, sh = bh / cover;
+        g.drawImage(media, (mw - sw) / 2, (mh - sh) / 2, sw, sh, padIn, padTop, bw, bh);
+        if (kind === 'nails') {
+          const cap = el.querySelector('.mood-cap');
+          g.fillStyle = '#2b2626'; g.textAlign = 'center'; g.font = `500 26px "Cormorant Garamond", Georgia, serif`;
+          g.fillText(cap.textContent, w / 2, padTop + bh + 30);
+        }
+      } else if (kind === 'swatch') {
+        const chip = el.querySelector('.mood-chip');
+        g.fillStyle = chip.style.background; g.fillRect(padIn, padTop, chip.offsetWidth, chip.offsetHeight);
+        g.fillStyle = '#2b2626'; g.textAlign = 'center'; g.font = '600 15px system-ui, sans-serif';
+        g.fillText(el.querySelector('.mood-chip-lbl').textContent, w / 2, padTop + chip.offsetHeight + 18);
+      } else {
+        const te = el.querySelector('[contenteditable]');
+        const ts = getComputedStyle(te);
+        const fs = parseFloat(ts.fontSize);
+        g.font = `${ts.fontWeight} ${fs}px ${ts.fontFamily}`;
+        g.fillStyle = ts.color;
+        g.textAlign = kind === 'text' ? 'center' : 'left';
+        g.textBaseline = 'top';
+        const lines = wrap(te.textContent, w - padIn * 2);
+        lines.forEach((ln, i) => g.fillText(ln, kind === 'text' ? w / 2 : padIn, padTop + i * fs * 1.3));
+      }
+      g.restore();
+    }
+    return c;
   }
 }

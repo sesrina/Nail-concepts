@@ -362,6 +362,18 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.stroke(path);
   }
 
+  if (opts.snapLine) {
+    // the centre line a piece has just snapped to
+    ctx.save();
+    ctx.clip(path);
+    ctx.strokeStyle = '#e8467a';
+    ctx.lineWidth = 2 * px;
+    ctx.beginPath();
+    ctx.moveTo(CX, top - 20);
+    ctx.lineTo(CX, BASE_Y + 20);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (opts.guides) {
     // placement guides: centre line and thirds of the nail
     ctx.save();
