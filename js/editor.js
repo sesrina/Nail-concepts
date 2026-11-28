@@ -6,7 +6,7 @@ import {
 } from './nails.js';
 import { effectTexture, chromeLines, renderGlow } from './effects.js';
 import { makeArt, isStamp, isPattern, makeBasic, isFull, setArtNail } from './art.js';
-import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
+import { drawNail, drawLabel, drawFinger, itemCorner, drawItem, itemBendHandle, canFlex } from './render.js';
 import { FINGERS, LENGTHS } from './nails.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, darken } from './colour.js';
 import { uid, canvasToBlob } from './store.js';
@@ -490,6 +490,14 @@ export class Editor extends EventTarget {
         const l = this.toLocal(entry, p.x, p.y);
         const c = itemCorner(this.selected.item);
         const px = this.pxInLocal(entry);
+        const sit = this.selected.item;
+        if (canFlex(sit)) {
+          const hb = itemBendHandle(sit);
+          if (Math.hypot(l.x - hb.x, l.y - hb.y) < 20 * px) {
+            this.action = { ...base, type: 'item-bend', entry, item: sit, nail: this.selected.nail, l0: l, st0: sit.stretch || 1, bend0: sit.bend || 0, before: null };
+            return;
+          }
+        }
         if (Math.hypot(l.x - c.x, l.y - c.y) < 22 * px) {
           const it = this.selected.item;
           this.action = {
@@ -844,6 +852,20 @@ export class Editor extends EventTarget {
         this.emit('itemselect');
         break;
       }
+      case 'item-bend': {
+        // drag the bottom handle: along the piece to stretch it, across to curve it
+        if (!act.before) act.before = this._snapshot(act.nail);
+        const l = this.toLocal(act.entry, p.x, p.y);
+        const it = act.item;
+        const dx = l.x - act.l0.x, dy = l.y - act.l0.y;
+        const c = Math.cos(-it.rot), s = Math.sin(-it.rot);
+        const du = dx * c - dy * s, dv = dx * s + dy * c;
+        const half = (it.h * it.scale) / 2;
+        it.stretch = Math.max(0.3, Math.min(4, act.st0 + dv / Math.max(4, half)));
+        it.bend = Math.max(-1.5, Math.min(1.5, act.bend0 + (du / Math.max(4, it.w * it.scale * 0.5)) * (it.flip ? -1 : 1)));
+        this.emit('itemselect');
+        break;
+      }
       case 'item-xform': {
         if (!act.before) act.before = this._snapshot(act.nail);
         const l = this.toLocal(act.entry, p.x, p.y);
@@ -906,6 +928,7 @@ export class Editor extends EventTarget {
     for (const { b, r } of live) {
       g.save();
       const R0 = r * (1.3 + b.th * 0.4) + 4; // how far this bloom's soft edge reaches
+      let press = Infinity; // distance to the nearest place it is pressed against a neighbour
       for (const { b: o, r: ro } of live) {
         if (o === b) continue;
         const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
@@ -926,6 +949,7 @@ export class Editor extends EventTarget {
         // the meeting line: a weighted bisector, kept between the two centres
         let t = (d * d + r * r - ro * ro) / (2 * d * d);
         t = Math.max(0.12, Math.min(0.88, t));
+        press = Math.min(press, d * t - GAP / 2);
         const ux = dx / d, uy = dy / d;
         const mx = b.x + dx * t - ux * GAP / 2, my = b.y + dy * t - uy * GAP / 2;
         const big = (R0 + 20) * 2;
@@ -937,15 +961,16 @@ export class Editor extends EventTarget {
         g.closePath();
         g.clip();
       }
-      this._drawBloom(g, b, r);
+      // once it's pressed, a bloom stops pushing into the corners: they stay rounded, with gel showing where three meet
+      this._drawBloom(g, b, Math.min(r, press * 1.12), press < Infinity);
       g.restore();
     }
     for (const { b, r } of live) if (b.outline) this._drawBloomOutline(g, b, r);
     this._drawVeins(g, w);
   }
-  _drawBloom(g, b, r) {
+  _drawBloom(g, b, r, pressed = false) {
     {
-      const p = b.p, feather = 0.25 + b.th * 0.4, R = r * (1 + feather);
+      const p = b.p, feather = pressed ? 0.14 : 0.25 + b.th * 0.4, R = r * (1 + feather);
       const inner = darken(b.c, 0.28 * p);
       // sheer gel collects a little more colour at the edge; pigmented colour is densest in the middle
       const body = [[0, 0.36 + 0.58 * p, inner], [0.5, 0.38 + 0.44 * p, b.c], [0.82, 0.5 + 0.02 * p, b.c]];
@@ -1406,6 +1431,7 @@ export class Editor extends EventTarget {
         break;
       }
       case 'item-depth':
+      case 'item-bend':
       case 'item-move':
       case 'item-xform':
         if (act.before) {
@@ -1539,7 +1565,7 @@ export class Editor extends EventTarget {
       const dx = l.x - it.x, dy = l.y - it.y;
       const c = Math.cos(-it.rot), s = Math.sin(-it.rot);
       const u = (dx * c - dy * s) / it.scale, v = (dx * s + dy * c) / it.scale;
-      if (Math.abs(u) <= it.w / 2 && Math.abs(v) <= it.h / 2) return it;
+      if (Math.abs(u) <= it.w / 2 + Math.abs(it.bend || 0) * it.w * 0.5 && Math.abs(v) <= (it.h * (it.stretch || 1)) / 2) return it;
     }
     return null;
   }

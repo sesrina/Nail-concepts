@@ -790,6 +790,8 @@ export const GEL3D = [
   { id: 'g3drop', label: 'Droplet' },
   { id: 'g3drops', label: 'Droplets' },
   { id: 'g3drip', label: 'Drip' },
+  { id: 'g3swoosh', label: 'Swoosh' },
+  { id: 'g3swooshes', label: 'Swooshes' },
   { id: 'g3bubbles', label: 'Bubbles' },
   { id: 'g3line', label: 'Raised line' },
   { id: 'g3swirl', label: 'Raised swirl' },
@@ -813,6 +815,31 @@ function gelParts(art) {
       p.arc(0, 20, 30, 0, Math.PI);
       p.bezierCurveTo(-30, -2, -8, -26, 0, -50);
       return [blob(p, 30)];
+    }
+    case 'g3swoosh': {
+      // the bulk sits in a round head on one side, then it thins and sweeps across in a long curved tail
+      const p = new Path2D();
+      p.moveTo(-38, -24);
+      p.arc(-16, -24, 22, Math.PI, 0);
+      p.bezierCurveTo(8, 2, 30, 18, 34, 50);
+      p.bezierCurveTo(22, 26, -6, 14, -30, -2);
+      p.quadraticCurveTo(-40, -10, -38, -24);
+      return [blob(p, 22)];
+    }
+    case 'g3swooshes': {
+      // a fan of swooshes, like 3D gel lines swept off a French tip
+      const parts = [];
+      for (const [ox, oy, k] of [[-14, -10, 0.8], [6, -2, 0.72], [24, 8, 0.6]]) {
+        const p = new Path2D();
+        const T = (x, y) => [ox + x * k, oy + y * k];
+        p.moveTo(...T(-38, -24));
+        p.arc(...T(-16, -24), 22 * k, Math.PI, 0);
+        p.bezierCurveTo(...T(8, 2), ...T(30, 18), ...T(34, 50));
+        p.bezierCurveTo(...T(22, 26), ...T(-6, 14), ...T(-30, -2));
+        p.quadraticCurveTo(...T(-40, -10), ...T(-38, -24));
+        parts.push(blob(p, 22 * k));
+      }
+      return parts;
     }
     case 'g3heart': return [blob(heartPath(0, 4, 42), 40)];
     case 'g3flower': {

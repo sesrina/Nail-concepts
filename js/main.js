@@ -8,7 +8,7 @@ import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js'
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
-import { drawNail, PRESSON } from './render.js';
+import { drawNail, PRESSON, canFlex } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
 import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, STAMP_DEFAULT, BASICS, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
 import { drawItem } from './render.js';
@@ -61,7 +61,7 @@ function syncUI() {
     $('#row-french-style [data-fdouble]').classList.toggle('on', editor.frenchDouble);
     $('#shape-hint').hidden = editing;
     $('#shape-hint').textContent = is3D(k)
-      ? 'Clear raised gel: tap to place, or drag to size and angle it. Placed pieces stay editable. Use current colour tints it like jelly 3D.'
+      ? 'Clear raised gel: tap to place, or drag to size and angle it. Tap a placed piece and drag its round bottom handle down to stretch it or sideways to curve it. Use current colour tints it like jelly 3D.'
       : isStamp(k)
       ? 'Tap a nail to place it, or drag to set its size and angle. Tap a placed design any time to move, resize, rotate or recolour it.'
       : isPattern(k)
@@ -466,6 +466,11 @@ function syncItemSliders() {
     $$('#item-fstyle [data-fstyle]').forEach((b) => b.classList.toggle('on', b.dataset.fstyle === (it.style || 'deepround')));
     $('#item-fstyle [data-fdouble]').classList.toggle('on', !!it.dbl);
   }
+  const flex = canFlex(it);
+  $('#item-stretch-row').hidden = !flex;
+  $('#item-bend-row').hidden = !flex;
+  $('#item-taper-row').hidden = !flex;
+  if (flex) { $('#item-stretch').value = it.stretch || 1; $('#item-bend').value = it.bend || 0; $('#item-taper').value = it.taper || 0; }
   $('#item-depth-row').hidden = !(it.art === 'b_french' || it.art === 'b_halfmoon') || it.style === 'natural';
   if (!$('#item-depth-row').hidden) $('#item-depth').value = it.v;
   const thick = it.art === 'b_line' || it.art === 'b_outline' || (it.art === 'b_french' && it.dbl);
@@ -480,8 +485,11 @@ $('#item-scale').addEventListener('input', (e) => {
 $('#item-rot').addEventListener('input', (e) => editor.setItemProp('rot', (+e.target.value * Math.PI) / 180));
 $('#item-opacity').addEventListener('input', (e) => editor.setItemProp('opacity', +e.target.value));
 $('#item-depth').addEventListener('input', (e) => editor.setItemProp('v', +e.target.value));
+$('#item-stretch').addEventListener('input', (e) => editor.setItemProp('stretch', +e.target.value));
+$('#item-bend').addEventListener('input', (e) => editor.setItemProp('bend', +e.target.value));
+$('#item-taper').addEventListener('input', (e) => editor.setItemProp('taper', +e.target.value));
 $('#item-thick').addEventListener('input', (e) => editor.setItemProp('thick', +e.target.value));
-for (const id of ['#item-scale', '#item-rot', '#item-opacity', '#item-depth', '#item-thick']) $(id).addEventListener('change', () => editor.commitItemProp());
+for (const id of ['#item-scale', '#item-rot', '#item-opacity', '#item-depth', '#item-thick', '#item-stretch', '#item-bend', '#item-taper']) $(id).addEventListener('change', () => editor.commitItemProp());
 $('#item-clip').addEventListener('click', () => editor.toggleItemClip());
 $('#item-flip').addEventListener('click', () => editor.flipItem());
 $('#item-flatten').addEventListener('click', () => { editor.flattenItem(); toast('Photo merged into the nail layer'); });

@@ -1,7 +1,7 @@
 // Drawing a nail (bare base, paint layer, photos, finish, outline) in nail-local units.
 import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, BED_HALF, LUNULA, widthOf, nailPath, nailTop, fingerPath, foldPath, smileCurve } from './nails.js';
 import { drawFinish } from './effects.js';
-import { drawArtContent, setArtNail } from './art.js';
+import { drawArtContent, setArtNail, isPattern } from './art.js';
 import { mix, lighten, darken, hexToRgb } from './colour.js';
 
 /** Pseudo skin value meaning "show press-on tips with no hand". */
@@ -153,10 +153,12 @@ export function drawFinger(ctx, px = 1, finger = 2, skin = null) {
   ctx.restore();
 }
 
+/** Pieces that can be stretched and curved: designs, gems and 3D gel (not text, photos or whole-nail pieces). */
+export const canFlex = (it) => it.type === 'art' && it.art !== 'text' && !/^b_(french|halfmoon|outline)$/.test(it.art) && !isPattern(it.art);
 export function itemCorner(it) {
   // top-right corner of an item, in nail-local units
   const hw = (it.w * it.scale) / 2;
-  const hh = (it.h * it.scale) / 2;
+  const hh = (it.h * it.scale * (it.stretch || 1)) / 2;
   const c = Math.cos(it.rot), s = Math.sin(it.rot);
   return { x: it.x + hw * c + hh * s, y: it.y + hw * s - hh * c };
 }
@@ -169,9 +171,58 @@ export function drawItem(ctx, it) {
   ctx.translate(it.x, it.y);
   ctx.rotate(it.rot);
   ctx.scale(it.scale * (it.flip ? -1 : 1), it.scale);
-  if (art) drawArtContent(ctx, it);
+  if (art && ((it.stretch && it.stretch !== 1) || it.bend || it.taper)) drawFlexed(ctx, it);
+  else if (art) drawArtContent(ctx, it);
   else ctx.drawImage(it.img, -it.w / 2, -it.h / 2, it.w, it.h);
   ctx.restore();
+}
+
+/** Where the stretch/curve handle sits: the middle of the piece's bottom edge, in nail units. */
+export function itemBendHandle(it) {
+  const hh = (it.h * it.scale * (it.stretch || 1)) / 2;
+  const bx = (it.bend || 0) * it.w * it.scale * 0.5; // the bottom end leans with the curve
+  const c = Math.cos(it.rot), s = Math.sin(it.rot);
+  return { x: it.x + bx * c - hh * s, y: it.y + bx * s + hh * c };
+}
+
+// A stretched or curved piece is drawn once onto its own canvas, then laid down in thin strips, each
+// shifted sideways along the curve: a droplet becomes a long, bent drop; a line of gel becomes an arc.
+const flexCache = new Map();
+function drawFlexed(ctx, it) {
+  const st = it.stretch || 1, bend = it.bend || 0, taper = it.taper || 0;
+  const K = 3; // pixels per item unit
+  const mw = it.w * 1.4, mh = it.h * 1.4; // room for shadows and highlights
+  const key = [it.art, it.colour, it.rot.toFixed(2), it.w, it.h, it.text || ''].join('|');
+  let src = flexCache.get(key);
+  if (!src) {
+    src = document.createElement('canvas');
+    src.width = Math.ceil(mw * K); src.height = Math.ceil(mh * K);
+    const g = src.getContext('2d');
+    g.setTransform(K, 0, 0, K, (mw * K) / 2, (mh * K) / 2);
+    drawArtContent(g, it);
+    if (flexCache.size > 40) flexCache.delete(flexCache.keys().next().value);
+    flexCache.set(key, src);
+  }
+  // warp into a second canvas one pixel row at a time (no seams), then lay it down in one go
+  const okey = key + '|' + st.toFixed(3) + '|' + bend.toFixed(3) + '|' + taper.toFixed(3);
+  let out = flexCache.get(okey);
+  const pad = Math.abs(bend) * it.w * 0.5 * K;
+  if (!out) {
+    out = document.createElement('canvas');
+    out.width = Math.ceil(src.width + pad * 2);
+    out.height = Math.max(1, Math.round(src.height * st));
+    const o = out.getContext('2d');
+    for (let y = 0; y < out.height; y++) {
+      const yn = ((y + 0.5) / out.height) * 2 - 1; // -1 top … 1 bottom
+      const dx = pad + bend * it.w * 0.5 * K * yn * yn; // the middle stays put; the ends lean along the curve
+      // taper: positive keeps the bulk at the top and thins the bottom; negative the other way round
+      const ws = Math.max(0.12, 1 - taper * yn * 0.88);
+      o.drawImage(src, 0, Math.min(src.height - 1, Math.floor(y / st)), src.width, 1, Math.round(dx + (src.width * (1 - ws)) / 2), y, Math.max(1, Math.round(src.width * ws)), 1);
+    }
+    if (flexCache.size > 40) flexCache.delete(flexCache.keys().next().value);
+    flexCache.set(okey, out);
+  }
+  ctx.drawImage(out, -mw / 2 - pad / K, -(mh * st) / 2, out.width / K, out.height / K);
 }
 
 /**
@@ -346,7 +397,7 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.save();
     ctx.translate(sel.x, sel.y);
     ctx.rotate(sel.rot);
-    const hw = (sel.w * sel.scale) / 2, hh = (sel.h * sel.scale) / 2;
+    const hw = (sel.w * sel.scale) / 2, hh = (sel.h * sel.scale * (sel.stretch || 1)) / 2;
     ctx.lineWidth = 2 * px;
     ctx.strokeStyle = '#ffffff';
     ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
@@ -354,6 +405,21 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.strokeStyle = '#8f4357';
     ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
     ctx.restore();
+    if (canFlex(sel)) {
+      // the stretch/curve handle: drag down to stretch, sideways to curve
+      const hb = itemBendHandle(sel);
+      ctx.beginPath();
+      ctx.arc(hb.x, hb.y, 11 * px, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.5 * px;
+      ctx.strokeStyle = '#8f4357';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hb.x - 5 * px, hb.y); ctx.lineTo(hb.x + 5 * px, hb.y);
+      ctx.moveTo(hb.x, hb.y - 5 * px); ctx.lineTo(hb.x, hb.y + 5 * px);
+      ctx.stroke();
+    }
     const c = itemCorner(sel);
     ctx.beginPath();
     ctx.arc(c.x, c.y, 13 * px, 0, Math.PI * 2);
