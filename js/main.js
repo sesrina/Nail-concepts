@@ -1297,7 +1297,24 @@ async function setupRemix() {
   const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea);
   const row = $('#remix-photos');
   row.innerHTML = '';
-  for (const r of recs.slice(-remixApi.maxImages)) row.append(Object.assign(document.createElement('img'), { src: photoURL(r), alt: '' }));
+  for (const r of recs.slice(-remixApi.maxImages)) {
+    // each thumbnail has a x to take that photo out of the set's inspo
+    const cell = document.createElement('div');
+    cell.className = 'remix-ph';
+    const img = Object.assign(document.createElement('img'), { src: photoURL(r), alt: '' });
+    const x = Object.assign(document.createElement('button'), { textContent: '\u00d7', className: 'remix-ph-x' });
+    x.setAttribute('aria-label', 'Remove this photo');
+    x.addEventListener('click', async () => {
+      if (!(await askConfirm('Remove this photo from the set\u2019s inspo?', 'Remove'))) return;
+      meta.board = meta.board.filter((id) => id !== r.id);
+      markDirty();
+      renderBoard();
+      if (boardOn) mood.render();
+      setupRemix();
+    });
+    cell.append(img, x);
+    row.append(cell);
+  }
   remixPhotoCount = recs.length;
   syncRemixButton();
 }
