@@ -559,6 +559,13 @@ a.pill-btn { text-decoration: none; }
 .pv-nails { color: var(--accent); font-weight: 600; font-size: 14px; margin-top: 2px; }
 .pv-how summary { font-weight: 600; color: var(--ink-soft); padding: 8px 0 0; cursor: pointer; }
 .pv-how p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.45; }
+.pv-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.pv-row { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.pv-row b { display: block; line-height: 1.2; }
+.pv-row small { display: block; color: var(--accent); font-weight: 600; font-size: 13px; }
+.pv-row .swatch { width: 24px; height: 24px; flex: none; }
+.pv-row .swatch.none { background: repeating-linear-gradient(45deg, #eee 0 4px, #fff 4px 8px); }
+.pv-how p { margin: 6px 0; }
 .pv-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pv-toggle { display: block; margin: 6px auto 10px; }
 .plan-stage { grid-column: 1 / -1; width: 100%; height: auto; margin-top: 6px; border-radius: 10px; border: 1px solid var(--line); background: #fbf8f6; }

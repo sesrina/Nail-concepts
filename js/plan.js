@@ -108,7 +108,7 @@ export function buildPlan(editor, meta, gels = []) {
   let cur = null;
   const add = (key, order, title, detail, nail, minutes, colour = null) => {
     let s = steps.get(key);
-    if (!s) steps.set(key, (s = { order, title, detail, colour, nails: new Set(), minutes: 0 }));
+    if (!s) steps.set(key, (s = { key, order, title, detail, colour, nails: new Set(), minutes: 0 }));
     if (cur && !(reveal.has(cur) && reveal.get(cur).order <= s.order)) reveal.set(cur, s);
     if (nail) s.nails.add(nail);
     s.minutes += minutes;
@@ -265,7 +265,7 @@ export function buildPlan(editor, meta, gels = []) {
     else if (s.pieces instanceof Set) detail = `${[...s.pieces].join(', ')}. ${detail}`;
     if (!SYS.lamp && detail) detail = detail.replace(/ Cure\./g, ' Let it dry.').replace(/; cure/g, '; let it dry').replace(/, then cure/g, ', then let it dry').replace(/ curing after each/g, ' letting each dry');
     const nails = s.nails.size ? listNails([...s.nails]) : listNails(all);
-    return { title: s.title, detail, nails, colour: s.colour, minutes: Math.round(s.minutes), order: s.order, on: s.nails.size ? [...s.nails] : null };
+    return { title: s.title, detail, nails, colour: s.colour, minutes: Math.round(s.minutes), order: s.order, on: s.nails.size ? [...s.nails] : null, lamp: s.key !== 'prep' && s.key !== 'finish', twoCoats: s.key.startsWith('fill|') && /two/i.test(SYS.coat) };
   });
   const minutes = ordered.reduce((a, s) => a + s.minutes, 0);
 
@@ -284,7 +284,34 @@ export function buildPlan(editor, meta, gels = []) {
   if (steps.has('photo')) tips.push('Reference artwork is the slowest step; a decal or sticker saves time on busy days.');
 
   // each layer and piece -> the number of the step that paints it, so pictures add one step at a time
-  return { empty: false, steps: ordered, tips, minutes, nails: designed.length, reveal: new Map([...reveal].map(([k, s]) => [k, stepIndex.get(s)])) };
+  // Lamp rounds: paint everything you can, then cure once. A step joins the earliest round after the last
+  // round that touched any of its nails, so base colours on different nails share one cure, the next layer
+  // shares the next cure, and so on. Prep and the finish need no lamp.
+  const rounds = [];
+  const lastRound = new Map(); // nail -> index of the last round that painted it
+  ordered.forEach((st, k) => {
+    const nails = st.on || designed;
+    if (!st.lamp) { rounds.push({ steps: [k], lamp: false, on: st.on }); for (const n of nails) lastRound.set(n, rounds.length - 1); return; }
+    let r = 0;
+    for (const n of nails) if (lastRound.has(n)) r = Math.max(r, lastRound.get(n) + 1);
+    // never go back before the last no-lamp step (prep) or join a no-lamp round
+    while (rounds[r] && !rounds[r].lamp) r++;
+    while (rounds.length <= r) rounds.push({ steps: [], lamp: true, on: [] });
+    rounds[r].steps.push(k);
+    for (const n of nails) lastRound.set(n, r);
+  });
+  for (const rd of rounds) {
+    if (!rd.lamp) continue;
+    const all = new Set();
+    for (const k of rd.steps) for (const n of ordered[k].on || designed) all.add(n);
+    rd.on = [...all];
+  }
+  const roundOf = new Map();
+  rounds.forEach((rd, i) => rd.steps.forEach((k) => roundOf.set(k, i)));
+  for (const rd of rounds) rd.twice = rd.steps.some((k) => ordered[k].twoCoats);
+  const cures = rounds.reduce((n, rd) => n + (rd.lamp ? (rd.twice ? 2 : 1) : 0), 0);
+  if (SYS.lamp) tips.unshift(`${cures} trips to the lamp: each picture-book page is one round. Paint everything on that page, then cure all the nails together.`);
+  return { empty: false, steps: ordered, rounds, cures, tips, minutes, nails: designed.length, reveal: new Map([...reveal].map(([k, s]) => [k, roundOf.get(stepIndex.get(s))])) };
 }
 
 /** Plain-text version for copying. */

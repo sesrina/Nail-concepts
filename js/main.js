@@ -1727,7 +1727,7 @@ function openPlan() {
   }
   $('#plan-summary').innerHTML = '';
   const sum = document.createElement('span');
-  sum.innerHTML = `<b></b> steps · about <b></b> · <b></b> nails`;
+  sum.innerHTML = `<b></b> steps · about <b></b> · <b></b> nails` + (SYS_LAMP() ? ` · <b>${plan.cures}</b> lamp rounds` : '');
   const bs = sum.querySelectorAll('b');
   bs[0].textContent = plan.steps.length;
   bs[1].textContent = plan.minutes >= 60 ? `${Math.floor(plan.minutes / 60)} h ${plan.minutes % 60} min` : `${plan.minutes} min`;
@@ -1753,40 +1753,70 @@ function openPlan() {
 }
 // ---- picture-book view: one step at a time, the set as it looks after it, its nails bright, the rest faded
 let pvStep = 0;
+// one page per lamp round: every step on the page goes on before the same cure
 function showPlanStep(plan, i) {
-  pvStep = Math.max(0, Math.min(plan.steps.length - 1, i));
-  const s = plan.steps[pvStep];
+  const rounds = plan.rounds;
+  pvStep = Math.max(0, Math.min(rounds.length - 1, i));
+  const rd = rounds[pvStep];
+  const lampNo = rounds.slice(0, pvStep + 1).filter((r) => r.lamp).length;
   $('#plan-visual').hidden = false;
-  $('#pv-num').textContent = `Step ${pvStep + 1} of ${plan.steps.length}`;
-  $('#pv-title').textContent = s.title;
-  const sw = $('#pv-sw');
-  sw.hidden = !s.colour;
-  if (s.colour) sw.style.setProperty('--c', s.colour);
-  $('#pv-nails').textContent = s.nails;
-  $('#pv-detail').textContent = s.detail || '';
+  const lampRounds = rounds.filter((r) => r.lamp).length;
+  $('#pv-num').textContent = rd.lamp && lampRounds > 1 ? `Round ${lampNo} of ${lampRounds}` : `Page ${pvStep + 1} of ${rounds.length}`;
+  const box = $('#pv-title');
+  box.innerHTML = '';
+  $('#pv-sw').hidden = true;
+  const list = document.createElement('div');
+  list.className = 'pv-list';
+  for (const k of rd.steps) {
+    const s = plan.steps[k];
+    const row = document.createElement('div');
+    row.className = 'pv-row';
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    if (s.colour) sw.style.setProperty('--c', s.colour); else sw.classList.add('none');
+    const t = document.createElement('div');
+    t.innerHTML = '<b></b><small></small>';
+    t.querySelector('b').textContent = s.title;
+    t.querySelector('small').textContent = s.nails;
+    row.append(sw, t);
+    list.append(row);
+  }
+  box.append(list);
+  $('#pv-nails').textContent = rd.lamp ? (SYS_LAMP() ? (rd.twice ? '💡 Then cure all these nails together. Do this round twice for two coats.' : '💡 Then cure all these nails together') : (rd.twice ? 'Then let them dry. Do this round twice for two coats.' : 'Then let them dry')) : '';
+  $('#pv-detail').innerHTML = '';
+  for (const k of rd.steps) {
+    const s = plan.steps[k];
+    if (!s.detail) continue;
+    const p = document.createElement('p');
+    p.innerHTML = '<b></b> ';
+    p.querySelector('b').textContent = s.title + ':';
+    p.append(document.createTextNode(s.detail));
+    $('#pv-detail').append(p);
+  }
   $('.pv-how').open = false;
-  $('.pv-how').hidden = !s.detail;
+  $('.pv-how').hidden = !$('#pv-detail').childElementCount;
   const pic = $('#pv-pic');
   pic.innerHTML = '';
-  const cv = renderStage(plan, pvStep, s.on ? new Set(s.on) : null);
-  cv.setAttribute('aria-label', `How the set looks after step ${pvStep + 1}`);
+  const cv = renderStage(plan, pvStep, rd.on ? new Set(rd.on) : null);
+  cv.setAttribute('aria-label', `How the set looks after page ${pvStep + 1}`);
   pic.append(cv);
   $('#pv-back').disabled = pvStep === 0;
-  $('#pv-next').textContent = pvStep === plan.steps.length - 1 ? 'Done ✓' : 'Next ›';
+  $('#pv-next').textContent = pvStep === rounds.length - 1 ? 'Done ✓' : 'Next ›';
   const dots = $('#pv-dots');
   dots.innerHTML = '';
-  plan.steps.forEach((_, k) => {
+  rounds.forEach((_, k) => {
     const d = document.createElement('button');
     d.className = k === pvStep ? 'on' : k < pvStep ? 'done' : '';
-    d.setAttribute('aria-label', `Go to step ${k + 1}`);
+    d.setAttribute('aria-label', `Go to page ${k + 1}`);
     d.addEventListener('click', () => showPlanStep(plan, k));
     dots.append(d);
   });
 }
+const SYS_LAMP = () => !['dip', 'polish'].includes(meta.system);
 $('#pv-back').addEventListener('click', () => lastPlan && showPlanStep(lastPlan, pvStep - 1));
 $('#pv-next').addEventListener('click', () => {
   if (!lastPlan) return;
-  if (pvStep === lastPlan.steps.length - 1) { closeSheets(); toast('All done! 💅'); return; }
+  if (pvStep === lastPlan.rounds.length - 1) { closeSheets(); toast('All done! 💅'); return; }
   showPlanStep(lastPlan, pvStep + 1);
 });
 // swipe left/right on the picture to change step
