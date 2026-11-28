@@ -106,6 +106,7 @@ export class PhotoViewer {
   }
 
   async open(rec, handlers) {
+    document.body.classList.add('viewer-open');
     this.rec = rec;
     this.handlers = handlers;
     this.bmp = await createImageBitmap(rec.blob);
@@ -127,6 +128,7 @@ export class PhotoViewer {
 
   close() {
     this.isOpen = false;
+    document.body.classList.remove('viewer-open');
     this.root.hidden = true;
     this.loupe.hidden = true;
     this.bmp = null;
@@ -216,8 +218,10 @@ export class PhotoViewer {
     const c = this._cropScreen();
     const corners = this._corners(c);
     const ci = corners.findIndex(([x, y]) => Math.hypot(p.x - x, p.y - y) < 34);
+    const inside = p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h;
     if (ci >= 0) this.drag = { id: e.pointerId, type: 'corner', ci, p0: p, c0: { ...this.crop } };
-    else this.drag = { id: e.pointerId, type: 'move', p0: p, c0: { ...this.crop } };
+    else if (inside) this.drag = { id: e.pointerId, type: 'move', p0: p, c0: { ...this.crop } };
+    else this.drag = { id: e.pointerId, type: 'new', p0: p, c0: { ...this.crop } }; // outside: draw a new box from here
   }
 
   _move(e) {
@@ -230,7 +234,12 @@ export class PhotoViewer {
     const W = this.bmp.width, H = this.bmp.height;
     const c = { ...d.c0 };
     const min = 24 / s;
-    if (d.type === 'move') {
+    if (d.type === 'new') {
+      const ax = Math.max(0, Math.min(W, (d.p0.x - this.fit.x) / s)), ay = Math.max(0, Math.min(H, (d.p0.y - this.fit.y) / s));
+      const bx = Math.max(0, Math.min(W, (p.x - this.fit.x) / s)), by = Math.max(0, Math.min(H, (p.y - this.fit.y) / s));
+      if (Math.abs(bx - ax) < min || Math.abs(by - ay) < min) return; // too small yet: keep the old box
+      Object.assign(c, { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) });
+    } else if (d.type === 'move') {
       c.x = Math.max(0, Math.min(W - c.w, c.x + dx));
       c.y = Math.max(0, Math.min(H - c.h, c.y + dy));
     } else {

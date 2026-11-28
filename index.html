@@ -553,7 +553,8 @@
       <button data-vmode="pick"><svg><use href="#i-dropper"/></svg>Sample</button>
       <button data-vmode="crop"><svg><use href="#i-crop"/></svg>Crop</button>
     </div>
-    <button class="icon-btn light" id="v-delete" aria-label="Remove from board"><svg><use href="#i-trash"/></svg></button>
+    <button class="icon-btn light pick-only" id="v-delete" aria-label="Remove from board"><svg><use href="#i-trash"/></svg></button>
+    <button class="v-accept crop-only" id="v-accept" aria-label="Add this piece to the board">✓ Add</button>
   </div>
   <canvas></canvas>
   <div class="loupe" hidden><canvas></canvas><span class="hex"></span></div>
@@ -568,7 +569,7 @@
       <div class="v-palette" id="v-palette"></div>
       <button class="text-btn" id="v-palette-save" hidden>Save all to gels</button>
     </div>
-    <p class="vhint crop-only">Drag the box around just the part you want, like one nail.</p>
+    <p class="vhint crop-only">Drag a box around just the part you want, like one nail. Drag inside it to move it, or a corner to resize.</p>
     <label class="crop-only v-check"><input type="checkbox" id="v-cutout"> Make it a sticker (removes a plain background)</label>
     <div class="crop-only v-actions">
       <button class="pill-btn primary big" id="v-board"><svg><use href="#i-board"/></svg>Add to board</button>

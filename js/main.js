@@ -1145,6 +1145,7 @@ async function cutFromBoard() {
   await openViewer(rec);
   viewer.setMode('crop');
 }
+$('#v-accept').addEventListener('click', () => $('#v-board').click());
 $('#v-board').addEventListener('click', async () => {
   const sticker = $('#v-cutout').checked;
   const { blob } = await viewer.cropBlob(sticker);

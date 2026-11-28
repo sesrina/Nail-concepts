@@ -588,7 +588,8 @@ export class Editor extends EventTarget {
             it.key = uid();
             nail.items.push(it);
           }
-          this.selected = { nail, item: it };
+          // a freshly placed tip keeps the style buttons showing, ready for the next nail; tap it again to edit it
+          this.selected = { nail, item: it, fresh: !!before };
           this.emit('itemselect');
           this.action = { ...base, type: 'item-depth', entry, nail, item: it, l0: local, v0: it.v, L, before };
           this.requestRender();
