@@ -183,7 +183,7 @@ function chrome(colour, top) {
   return paint((x, y, d, i) => {
     const u = (x - F.x0) / F.uw, v = clamp01((y - F.y0) / F.vh);
     const n = (u - 0.5) * 2; // across the curve
-    const e = Math.asin(Math.max(-1, Math.min(1, n * 0.95))) / 1.3 + (v - 0.5) * 0.35; // what the curved surface reflects
+    const e = Math.asin(Math.max(-1, Math.min(1, n * 0.95))) / 1.3; // what the curved surface reflects: straight bands down the nail
     let b = 0.5 + 0.38 * Math.sin(e * 5.4 + 0.9);
     b += 0.75 * gauss(e + 0.42, 0.045) + 0.35 * gauss(e - 0.38, 0.06); // crisp highlight + secondary
     b -= 0.25 * gauss(e - 0.05, 0.05); // horizon line
