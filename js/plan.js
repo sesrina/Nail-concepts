@@ -56,6 +56,7 @@ const PATTERN_HOW = {
   snake: ['Snakeskin', 'Darker diamond blotches first, then a stamping plate or a fine liner for the pale scale grid over the top; seal with gloss.', 8],
   croc: ['Croc', 'Draw the scale outlines with a thick, non-levelling gel or builder so they stay raised, cure, then shade with a darker gel in the gaps.', 9],
   giraffe: ['Giraffe', 'Patches with a detail brush, leaving even pale gaps between them.', 6],
+  vbands: ['Vertical bee stripes', 'Thick black stripes from cuticle to tip with a flat brush or striping tape over yellow, evenly spaced.', 4],
   bands: ['Bee stripes', 'Thick black bands with a flat brush or striping tape over yellow, curving them slightly with the nail.', 4],
   gingham: ['Gingham', 'Sheer colour stripes one way, cure, then across: the overlaps go darker by themselves. Striping tape helps.', 7],
   stripes: ['Candy stripes', 'Striping tape or a long striper brush, evenly spaced.', 5],

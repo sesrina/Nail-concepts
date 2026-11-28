@@ -898,9 +898,53 @@ export class Editor extends EventTarget {
   _bloomDone(b, now) { return (now - b.t0) / 1000 > 4 * (0.9 + b.th * 1.8); }
   /** Draws the wet layer into g (already scaled to nail units). */
   _drawWet(g, w, now) {
-    for (const b of w.blooms) {
-      const r = this._bloomR(b, now);
-      if (r <= 0) continue;
+    // Where blooms meet they press against each other instead of mixing: each bloom is cut off along
+    // the line where it meets a neighbour (weighted by size, so a bigger bloom pushes further), with a
+    // thin gap of gel between them. A drop that lands inside another pushes it out into a ring.
+    const live = w.blooms.map((b) => ({ b, r: this._bloomR(b, now) })).filter((x) => x.r > 0);
+    const GAP = 1.6;
+    for (const { b, r } of live) {
+      g.save();
+      const R0 = r * (1.3 + b.th * 0.4) + 4; // how far this bloom's soft edge reaches
+      for (const { b: o, r: ro } of live) {
+        if (o === b) continue;
+        const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
+        const Ro = ro * (1.3 + o.th * 0.4) + 4;
+        if (d >= R0 + Ro) continue; // not touching
+        if (d < 0.5 || d + ro < r * 0.92) {
+          // the other drop sits inside this one: it pushes this colour out around it
+          if (o.t0 > b.t0) {
+            g.beginPath();
+            g.rect(b.x - R0 - 10, b.y - R0 - 10, (R0 + 10) * 2, (R0 + 10) * 2);
+            g.moveTo(o.x + ro + GAP, o.y);
+            g.arc(o.x, o.y, ro + GAP, 0, Math.PI * 2, true);
+            g.clip('evenodd');
+          }
+          continue;
+        }
+        if (d + r < ro * 0.92) continue; // this one sits inside the other: it is drawn whole, the other makes room
+        // the meeting line: a weighted bisector, kept between the two centres
+        let t = (d * d + r * r - ro * ro) / (2 * d * d);
+        t = Math.max(0.12, Math.min(0.88, t));
+        const ux = dx / d, uy = dy / d;
+        const mx = b.x + dx * t - ux * GAP / 2, my = b.y + dy * t - uy * GAP / 2;
+        const big = (R0 + 20) * 2;
+        g.beginPath();
+        g.moveTo(mx - uy * big, my + ux * big);
+        g.lineTo(mx + uy * big, my - ux * big);
+        g.lineTo(mx + uy * big - ux * big, my - ux * big - uy * big);
+        g.lineTo(mx - uy * big - ux * big, my + ux * big - uy * big);
+        g.closePath();
+        g.clip();
+      }
+      this._drawBloom(g, b, r);
+      g.restore();
+    }
+    for (const { b, r } of live) if (b.outline) this._drawBloomOutline(g, b, r);
+    this._drawVeins(g, w);
+  }
+  _drawBloom(g, b, r) {
+    {
       const p = b.p, feather = 0.25 + b.th * 0.4, R = r * (1 + feather);
       const inner = darken(b.c, 0.28 * p);
       // sheer gel collects a little more colour at the edge; pigmented colour is densest in the middle
@@ -919,7 +963,9 @@ export class Editor extends EventTarget {
         g.arc(x, y, RR, 0, Math.PI * 2);
         g.fill();
       }
-      if (b.outline) {
+    }
+  }
+  _drawBloomOutline(g, b, r) {
         // leopard: broken dark marks around the bloom, added after it has spread
         g.strokeStyle = b.outline;
         g.lineCap = 'round';
@@ -931,8 +977,8 @@ export class Editor extends EventTarget {
           g.ellipse(b.x, b.y, r * 1.08, r * 0.98, b.s[2], a0, a0 + span);
           g.stroke();
         }
-      }
-    }
+  }
+  _drawVeins(g, w) {
     for (const v of w.extras) {
       // marble veins: a soft bleed with a fine line through it
       for (const [lw, al] of [[v.w * 3, 0.22], [v.w, 0.8]]) {

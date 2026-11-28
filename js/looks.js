@@ -105,6 +105,7 @@ export const RECIPES = {
   zebra_grey: { label: 'Grey zebra', cat: 'animal', steps: [['fill', '#8d9096'], ['pattern', 'zebra', 'white']] },
   giraffe_red: { label: 'Red giraffe', cat: 'animal', steps: [['fill', '#f7c6cc'], ['pattern', 'giraffe', '#d8283a']] },
   beestripe: { label: 'Bee stripes', cat: 'animal', steps: [['fill', '#f5c430'], ['pattern', 'bands', 'black']] },
+  beestripe_v: { label: 'Vertical bee stripes', cat: 'animal', steps: [['fill', '#f5c430'], ['pattern', 'vbands', 'black']] },
   ladybird_full: { label: 'Ladybird nail', cat: 'animal', steps: [['fill', 'red'], ['pattern', 'dalmatian', 'black'], ['line', 'black', [[0, 0.02], [0, 0.5], [0, 1]], 2.5]] },
   f_cow: { label: 'Cow French', cat: 'french', steps: [['fill', 'nude'], ['tip', 'white', 'deepround'], ['tippat', 'cow', 'black', 'deepround']] },
   // Patterns

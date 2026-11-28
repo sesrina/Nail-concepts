@@ -55,6 +55,7 @@ export const PATTERNS = [
   { id: 'croc', label: 'Croc' },
   { id: 'giraffe', label: 'Giraffe' },
   { id: 'bands', label: 'Bee stripes' },
+  { id: 'vbands', label: 'Vertical bee stripes' },
   { id: 'gingham', label: 'Gingham' },
   { id: 'stripes', label: 'Stripes' },
   { id: 'waves', label: 'Retro waves' },
@@ -588,10 +589,10 @@ function pattern(art, c, top) {
     }
     case 'polka': {
       g.fillStyle = c;
-      const s = 44;
+      const s = 84;
       for (let y = 0, row = 0; y < H + s; y += s, row++) {
         for (let x = (row % 2) * (s / 2); x < W + s; x += s) {
-          g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
         }
       }
       break;
@@ -684,6 +685,17 @@ function pattern(art, c, top) {
       }
       g.fillStyle = c; g.fillRect(0, 0, W, H);
       g.globalCompositeOperation = 'source-over';
+      break;
+    }
+    case 'vbands': {
+      // bee stripes running down the nail
+      g.fillStyle = c;
+      const cx = (x0 + x1) / 2;
+      for (const off of [-1, 0, 1]) {
+        const x = cx + off * 92;
+        g.beginPath(); g.moveTo(x - 16, y0 - 40); g.quadraticCurveTo(x - 16 + off * 8, (y0 + y1) / 2, x - 16, y1 + 40);
+        g.lineTo(x + 16, y1 + 40); g.quadraticCurveTo(x + 16 + off * 8, (y0 + y1) / 2, x + 16, y0 - 40); g.closePath(); g.fill();
+      }
       break;
     }
     case 'bands': {
