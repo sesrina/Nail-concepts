@@ -29,13 +29,20 @@ export const STAMPS = [
   { id: 'cloud', label: 'Cloud' },
   { id: 'ladybug', label: 'Ladybird' },
   { id: 'bee', label: 'Bee' },
-  { id: 'egg', label: 'Fried egg' },
   { id: 'eightball', label: '8-ball' },
+  { id: 'evileye', label: 'Evil eye' },
+  { id: 'moon', label: 'Moon & star' },
+  { id: 'bolt', label: 'Lightning' },
+  { id: 'sun', label: 'Sun' },
+  { id: 'lips', label: 'Kiss lips' },
+  { id: 'sakura', label: 'Cherry blossom' },
+  { id: 'sunflower', label: 'Sunflower' },
+  { id: 'snowflake', label: 'Snowflake' },
   { id: 'staroutline', label: 'Star outline' },
   { id: 'heartoutline', label: 'Heart outline' },
 ];
 // motifs that have their own natural colour when first placed
-export const STAMP_DEFAULT = { cherries: '#c71f2d', strawberry: '#d8283a', lemon: '#f2d34a', orange: '#f08a24', blueberries: '#2e4fae', smiley: '#f7d33a', starfish: '#f0a35e', shell: '#f3c9c0', flame: '#d6262e', cloud: '#ffffff', ladybug: '#d8283a', bee: '#f5c430', egg: '#f6b02a', eightball: '#1c1c1c', tulip: '#e8466a', rose: '#c8203a' };
+export const STAMP_DEFAULT = { cherries: '#c71f2d', strawberry: '#d8283a', lemon: '#f2d34a', orange: '#f08a24', blueberries: '#2e4fae', smiley: '#f7d33a', starfish: '#f0a35e', shell: '#f3c9c0', flame: '#d6262e', cloud: '#ffffff', ladybug: '#d8283a', bee: '#f5c430', egg: '#f6b02a', eightball: '#1c1c1c', tulip: '#e8466a', rose: '#c8203a' , evileye: '#1d4fb0', moon: '#e3c37a', bolt: '#f2c230', sun: '#f0a83a', lips: '#c71f3a', sakura: '#f5b8c8', sunflower: '#f2c230', snowflake: '#ffffff' };
 
 export const PATTERNS = [
   { id: 'marble', label: 'Marble' },
@@ -54,6 +61,7 @@ export const PATTERNS = [
   { id: 'snake', label: 'Snakeskin' },
   { id: 'croc', label: 'Croc' },
   { id: 'giraffe', label: 'Giraffe' },
+  { id: 'fawn', label: 'Deer (fawn)' },
   { id: 'bands', label: 'Bee stripes' },
   { id: 'vbands', label: 'Vertical bee stripes' },
   { id: 'gingham', label: 'Gingham' },
@@ -98,7 +106,74 @@ export function drawStamp(g, art, c) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
   switch (art) {
-
+    case 'evileye': {
+      g.beginPath(); g.ellipse(0, 0, 46, 30, 0, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#1d3f8f'; g.stroke();
+      g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.fillStyle = c; g.fill();
+      g.beginPath(); g.arc(0, 0, 13, 0, Math.PI * 2); g.fillStyle = '#a8d4f5'; g.fill();
+      g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
+      g.beginPath(); g.arc(-3, -3, 2.4, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+      break;
+    }
+    case 'moon': {
+      const p = new Path2D();
+      p.arc(0, 0, 40, 0.5, Math.PI * 2 - 0.5 + Math.PI * 2 * 0, false);
+      p.arc(16, -8, 32, Math.PI * 2 - 0.9, 0.9, true);
+      g.beginPath(); g.arc(-4, 0, 40, 0, Math.PI * 2); g.arc(14, -10, 33, 0, Math.PI * 2, true);
+      g.fillStyle = c; g.fill('evenodd');
+      g.fillStyle = c; g.fill(starPath(30, 26, 9));
+      break;
+    }
+    case 'bolt': {
+      g.beginPath(); g.moveTo(8, -48); g.lineTo(-24, 6); g.lineTo(-2, 6); g.lineTo(-12, 48); g.lineTo(26, -10); g.lineTo(4, -10); g.closePath();
+      g.fillStyle = c; g.fill();
+      break;
+    }
+    case 'sun': {
+      g.fillStyle = c;
+      for (let k = 0; k < 12; k++) { g.save(); g.rotate((k * Math.PI) / 6); g.beginPath(); g.moveTo(-5, -26); g.lineTo(0, -46); g.lineTo(5, -26); g.closePath(); g.fill(); g.restore(); }
+      g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.fill();
+      break;
+    }
+    case 'lips': {
+      const top = new Path2D();
+      top.moveTo(-44, 2); top.bezierCurveTo(-30, -22, -12, -24, 0, -12); top.bezierCurveTo(12, -24, 30, -22, 44, 2); top.bezierCurveTo(20, 0, -20, 0, -44, 2);
+      const bot = new Path2D();
+      bot.moveTo(-44, 2); bot.bezierCurveTo(-20, 6, 20, 6, 44, 2); bot.bezierCurveTo(30, 30, -30, 30, -44, 2);
+      g.fillStyle = c; g.fill(top); g.fill(bot);
+      g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-10, 14, 10, 4, -0.1, 0, Math.PI * 2); g.fill();
+      break;
+    }
+    case 'sakura': {
+      for (let k = 0; k < 5; k++) {
+        g.save(); g.rotate((k * Math.PI * 2) / 5);
+        g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-20, -14, -18, -40, -4, -44); g.lineTo(0, -38); g.lineTo(4, -44); g.bezierCurveTo(18, -40, 20, -14, 0, 0);
+        g.fillStyle = c; g.fill();
+        g.strokeStyle = darken(c, 0.15); g.lineWidth = 1.2; g.stroke();
+        g.restore();
+      }
+      g.fillStyle = darken(c, 0.3);
+      for (let k = 0; k < 5; k++) { const a = (k * Math.PI * 2) / 5 + 0.6; g.beginPath(); g.arc(Math.cos(a) * 9, Math.sin(a) * 9, 2.2, 0, Math.PI * 2); g.fill(); }
+      g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fillStyle = '#f5d36a'; g.fill();
+      break;
+    }
+    case 'sunflower': {
+      for (let k = 0; k < 16; k++) petal(g, 0, 0, 7, 22, (k * Math.PI * 2) / 16, k % 2 ? c : darken(c, 0.08));
+      g.beginPath(); g.arc(0, 0, 17, 0, Math.PI * 2); g.fillStyle = '#5a3314'; g.fill();
+      g.fillStyle = '#3a200b';
+      for (let k = 0; k < 14; k++) { const a = k * 2.4, r = 3 + (k % 5) * 2.6; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 1.6, 0, Math.PI * 2); g.fill(); }
+      break;
+    }
+    case 'snowflake': {
+      g.strokeStyle = c; g.lineCap = 'round'; g.lineWidth = 5;
+      for (let k = 0; k < 6; k++) {
+        g.save(); g.rotate((k * Math.PI) / 3);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44);
+        for (const d of [-18, -30]) { g.moveTo(0, d); g.lineTo(-10, d - 10); g.moveTo(0, d); g.lineTo(10, d - 10); }
+        g.stroke(); g.restore();
+      }
+      break;
+    }
     case 'cherries': {
       g.strokeStyle = '#4d7a2c'; g.lineWidth = 3.5;
       g.beginPath(); g.moveTo(4, -40); g.quadraticCurveTo(-6, -10, -17, 12); g.stroke();
@@ -513,23 +588,30 @@ function pattern(art, c, top) {
       break;
     }
     case 'leopard': {
-      // chunky rosettes packed close together: a soft centre inside 2-4 thick broken C-shaped marks, solid spots between
-      const ink = mix(darken(c, 0.78), '#111111', 0.45);
-      for (const [x, y] of spread(rand, x0, y0, x1, y1, 68, 0.7)) {
-        if (rand() < 0.15) { g.fillStyle = ink; blob(g, x, y, 6 + rand() * 6, 5 + rand() * 5, rand, 6, 0.6, rand() * 6); g.fill(); continue; }
-        const rx = 17 + rand() * 10, ry = rx * (0.72 + rand() * 0.25), rot = rand() * Math.PI;
-        g.fillStyle = c; g.globalAlpha = 0.9; blob(g, x, y, rx, ry, rand, 8, 0.4, rot); g.fill(); g.globalAlpha = 1;
+      // fewer, bigger rosettes with nude showing between: a caramel centre inside 2-3 chunky open C-marks,
+      // plus a few small solid spots filling the gaps
+      const ink = mix(darken(c, 0.82), '#140c08', 0.5);
+      const cells = spread(rand, x0, y0, x1, y1, 92, 0.6);
+      for (const [x, y] of cells) {
+        const rx = 22 + rand() * 12, ry = rx * (0.74 + rand() * 0.22), rot = rand() * Math.PI;
+        g.fillStyle = c; g.globalAlpha = 0.95; blob(g, x, y, rx * 0.92, ry * 0.92, rand, 8, 0.35, rot); g.fill(); g.globalAlpha = 1;
         g.fillStyle = ink;
-        const n = 2 + Math.floor(rand() * 3);
+        const n = 2 + Math.floor(rand() * 2);
         let a = rand() * Math.PI * 2;
         for (let k = 0; k < n; k++) {
-          const span = (Math.PI * 2 / n) * (0.55 + rand() * 0.3);
+          const span = (Math.PI * 2 / n) * (0.6 + rand() * 0.22);
           const pts = [];
-          for (let t = 0; t <= 8; t++) { const aa = a + (t / 8) * span; const rr = 1.22 + (rand() - 0.5) * 0.12; pts.push([x + Math.cos(aa) * rx * rr, y + Math.sin(aa) * ry * rr]); }
-          const th = 5.5 + rand() * 4.5;
-          taper(g, pts, (t) => th * (0.35 + 0.65 * Math.sin(Math.PI * t)) + 1);
-          a += (Math.PI * 2) / n + (rand() - 0.5) * 0.4;
+          for (let t = 0; t <= 10; t++) { const aa = a + (t / 10) * span; const rr = 1.12 + (rand() - 0.5) * 0.08; pts.push([x + Math.cos(aa) * rx * rr, y + Math.sin(aa) * ry * rr]); }
+          const th = 6.5 + rand() * 4;
+          taper(g, pts, (t) => th * (0.3 + 0.7 * Math.sin(Math.PI * t)) + 1.2);
+          a += (Math.PI * 2) / n + (rand() - 0.5) * 0.5;
         }
+      }
+      // small solid spots in the gaps between rosettes
+      g.fillStyle = ink;
+      for (const [x, y] of spread(rand, x0, y0, x1, y1, 92, 0.6)) {
+        const dx = x + 46, dy = y + 26;
+        if (rand() < 0.5) { blob(g, dx, dy, 5 + rand() * 5, 4 + rand() * 4, rand, 6, 0.5, rand() * 6); g.fill(); }
       }
       break;
     }
@@ -556,28 +638,36 @@ function pattern(art, c, top) {
       break;
     }
     case 'zebra': {
-      // bold stripes sweeping diagonally across the nail in S-curves, swelling and tapering, often forking
+      // smooth wavy stripes all flowing the same way across the nail, swelling and thinning,
+      // some running right across and some tapering off to a point partway
       g.fillStyle = c;
-      const width = x1 - x0;
-      let y = y0 - 70;
-      let side = rand() < 0.5 ? -1 : 1;
-      while (y < y1 + 70) {
+      const width = x1 - x0, span = width + 120;
+      const tilt = 0.32, gap = 31;
+      let k = 0;
+      for (let y = y0 - 120; y < y1 + 80; y += gap + (rand() - 0.5) * 8, k++) {
         const full = rand() < 0.6;
-        const len = full ? width * 1.35 : width * (0.6 + rand() * 0.35);
-        const xa = side < 0 ? x0 - 34 : x1 + 34;
-        const slope = 0.32 + rand() * 0.3, wav = 12 + rand() * 16, ph = rand() * 6;
+        const fromLeft = rand() < 0.5;
+        const len = full ? span : span * (0.45 + rand() * 0.35);
+        const ph = rand() * 6, amp = 7 + rand() * 6, th = 6 + rand() * 6;
         const pts = [];
-        for (let t = 0; t <= 18; t++) { const d = (t / 18) * len; const px = xa - side * d; pts.push([px, y + (px - x0) * slope + Math.sin((t / 18) * Math.PI * 1.8 + ph) * wav]); }
-        const th = 11 + rand() * 9;
-        taper(g, pts, (t) => th * (full ? 0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.05)) : Math.pow(1 - t, 0.7)) + 0.6);
-        if (rand() < 0.45) {
-          const k = 9 + Math.floor(rand() * 5), [fx, fy] = pts[k];
-          const fp = [];
-          for (let t = 0; t <= 9; t++) { const px = fx - side * t * 6.5; fp.push([px, fy + (px - fx) * slope + t * 4 + 4]); }
-          taper(g, fp, (t) => th * 0.55 * (1 - t) + 0.4);
+        for (let t = 0; t <= 24; t++) {
+          const d = (t / 24) * len;
+          const x = fromLeft ? x0 - 60 + d : x1 + 60 - d;
+          pts.push([x, y + (x - x0) * tilt + Math.sin((x - x0) / 46 + ph) * amp]);
         }
-        y += 34 + rand() * 14;
-        side = rand() < 0.75 ? -side : side;
+        // thickness swells and thins along the stripe; ends taper to a point
+        taper(g, pts, (t) => {
+          const swell = 0.65 + 0.35 * Math.sin(t * Math.PI * 2.2 + ph);
+          const ends = full ? Math.min(1, t * 8, (1 - t) * 8) : Math.min(1, (fromLeft ? t : 1 - t) * 8) * Math.pow(fromLeft ? 1 - t : t, 0.5);
+          return th * swell * ends + 0.4;
+        });
+        if (rand() < 0.3) {
+          // a short fork branching off
+          const j = 8 + Math.floor(rand() * 8), [fx, fy] = pts[j];
+          const fp = [];
+          for (let t = 0; t <= 8; t++) { const x = fx + (fromLeft ? 1 : -1) * t * 7; fp.push([x, fy + (x - fx) * tilt + t * 2.4]); }
+          taper(g, fp, (t) => th * 0.6 * (1 - t) + 0.3);
+        }
       }
       break;
     }
@@ -622,23 +712,34 @@ function pattern(art, c, top) {
       break;
     }
     case 'tiger': {
-      // orange deepening towards the sides, long diagonal stripes that taper to sharp points, some with a thin partner
+      // warm orange deepening towards the edges; thick curved stripes coming in from both sides,
+      // tapering to points, some forked, with nothing quite straight
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const vig = g.createRadialGradient(cx, cy, 20, cx, cy, (x1 - x0) * 1.05);
       vig.addColorStop(0, 'rgba(255, 220, 150, 0.35)'); vig.addColorStop(0.6, 'rgba(255, 220, 150, 0)'); vig.addColorStop(1, 'rgba(150, 50, 0, 0.45)');
       g.fillStyle = vig; g.fillRect(0, 0, W, H);
       g.fillStyle = c;
       const width = x1 - x0;
-      let side = rand() < 0.5 ? -1 : 1;
-      for (let y = y0 - 80; y < y1 + 50; y += 34 + rand() * 18) {
-        const len = width * (0.55 + rand() * 0.5), xa = side < 0 ? x0 - 30 : x1 + 30;
-        const slope = 0.35 + rand() * 0.3, bend = (rand() - 0.5) * 18;
-        const pts = [];
-        for (let t = 0; t <= 14; t++) { const d = (t / 14) * len; const px = xa - side * d; pts.push([px, y + (px - x0) * slope + Math.sin((t / 14) * Math.PI) * bend]); }
-        const th = 11 + rand() * 8;
-        taper(g, pts, (t) => th * Math.pow(1 - t, 1.1) + 0.3);
-        if (rand() < 0.5) { const p2 = pts.slice(0, 9).map(([px, py]) => [px, py + 15]); taper(g, p2, (t) => th * 0.4 * (1 - t) + 0.3); }
-        side = rand() < 0.7 ? -side : side;
+      for (let y = y0 - 40; y < y1 + 40; y += 44 + rand() * 18) {
+        for (const side of [-1, 1]) {
+          if (rand() < 0.12) continue;
+          const yy = y + (side > 0 ? 20 : 0) + (rand() - 0.5) * 12;
+          const len = width * (0.38 + rand() * 0.3), xa = side < 0 ? x0 - 24 : x1 + 24;
+          const drop = 18 + rand() * 22, bow = (rand() - 0.3) * 22;
+          const pts = [];
+          for (let t = 0; t <= 16; t++) {
+            const u = t / 16;
+            pts.push([xa - side * len * u, yy + drop * u * u + Math.sin(u * Math.PI) * bow]);
+          }
+          const th = 12 + rand() * 7;
+          taper(g, pts, (t) => th * Math.pow(1 - t, 0.9) * Math.min(1, 0.55 + t * 3) + 0.4);
+          if (rand() < 0.45) {
+            const j = 5 + Math.floor(rand() * 4), [fx, fy] = pts[j];
+            const fp = [];
+            for (let t = 0; t <= 8; t++) fp.push([fx - side * t * 6, fy + t * 4.5]);
+            taper(g, fp, (t) => th * 0.45 * (1 - t) + 0.3);
+          }
+        }
       }
       break;
     }
@@ -718,6 +819,30 @@ function pattern(art, c, top) {
       });
       break;
     }
+    case 'fawn': {
+      // deer (fawn) coat: a slightly darker band down the middle like a fawn's back, with soft, irregular
+      // cream spots in two loose rows either side of it, bigger near the middle and fading out to the sides
+      const cx = (x0 + x1) / 2;
+      const band = g.createLinearGradient(x0, 0, x1, 0);
+      band.addColorStop(0, 'rgba(60, 30, 10, 0)'); band.addColorStop(0.5, 'rgba(60, 30, 10, 0.22)'); band.addColorStop(1, 'rgba(60, 30, 10, 0)');
+      g.fillStyle = band; g.fillRect(0, 0, W, H);
+      for (let y = y0 + 10, row = 0; y < y1 + 30; y += 56 + rand() * 14, row++) {
+        for (const side of [-1, 1]) {
+          for (let k = 0; k < 2; k++) {
+            if (k === 1 && rand() < 0.45) continue;
+            const off = (24 + k * 48 + (row % 2) * 12) * side + (rand() - 0.5) * 10;
+            const r = (k === 0 ? 14 : 10) * (0.8 + rand() * 0.4);
+            const x = cx + off, yy = y + (rand() - 0.5) * 16 + k * 18;
+            const gr = g.createRadialGradient(x, yy, 0, x, yy, r * 1.4);
+            gr.addColorStop(0, c); gr.addColorStop(0.55, c + 'ee'); gr.addColorStop(1, c + '00');
+            g.fillStyle = gr;
+            blob(g, x, yy, r * 1.4, r * 1.05, rand, 7, 0.55, rand() * 6);
+            g.fill();
+          }
+        }
+      }
+      break;
+    }
     case 'gingham': {
       const s = 30;
       g.fillStyle = c;
@@ -778,7 +903,12 @@ export function drawArtContent(g, it) {
   } else if (it.art === 'text') {
     drawText(g, it);
   } else {
+    g.save();
+    g.shadowColor = 'rgba(70, 35, 35, 0.28)';
+    g.shadowBlur = 2.5;
+    g.shadowOffsetY = 1.2;
     drawStamp(g, it.art, it.colour);
+    g.restore();
   }
 }
 

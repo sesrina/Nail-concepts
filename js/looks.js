@@ -122,6 +122,16 @@ export const RECIPES = {
   sparkles: { label: 'Gold sparkles', cat: 'pattern', steps: [['fill', 'light'], ['scatter', 'sparkle4', 'gold', 4, 10]] },
   ombre: { label: 'Ombré', cat: 'pattern', steps: [['fill', 'light'], ['pattern', 'ombre', 'base']] },
   // Cute
+  evileye: { label: 'Evil eye', cat: 'cute', hero: true, steps: [['fill', 'nude'], ['stamp', 'evileye', '#1d4fb0', 0, 0.5, 24]] },
+  moon: { label: 'Moon & stars', cat: 'cute', steps: [['fill', 'dark'], ['stamp', 'moon', 'gold', 0, 0.45, 26], ['scatter', 'star', 'gold', 3, 5]] },
+  bolt: { label: 'Lightning', cat: 'y2k', steps: [['fill', 'nude'], ['stamp', 'bolt', '#f2c230', 0, 0.5, 26, 0.15]] },
+  sun: { label: 'Sunshine', cat: 'cute', steps: [['fill', '#bfe0f2'], ['stamp', 'sun', '#f0a83a', 0, 0.42, 26]] },
+  lips: { label: 'Kiss', cat: 'y2k', steps: [['fill', 'nude'], ['stamp', 'lips', '#c71f3a', 0, 0.5, 24, -0.2]] },
+  sakura: { label: 'Cherry blossom', cat: 'flowers', hero: true, steps: [['fill', 'light'], ['line', '#4a3326', [[-1.1, 0.8], [-0.4, 0.6], [0.2, 0.42], [0.7, 0.2]], 2.5], ['stamp', 'sakura', '#f5b8c8', -0.3, 0.58, 13], ['stamp', 'sakura', '#f5b8c8', 0.25, 0.4, 11, 1], ['stamp', 'sakura', '#f5b8c8', 0.62, 0.22, 8, 2]] },
+  sunflower: { label: 'Sunflower', cat: 'flowers', steps: [['fill', 'nude'], ['stamp', 'sunflower', '#f2c230', 0, 0.5, 28]] },
+  snowflake: { label: 'Snowflakes', cat: 'cute', steps: [['fill', '#bcd3ea'], ['stamp', 'snowflake', 'white', 0, 0.45, 22], ['scatter', 'snowflake', 'white', 3, 7]] },
+  fawn: { label: 'Deer print', cat: 'animal', steps: [['fill', '#b07445'], ['pattern', 'fawn', '#f6ead8']] },
+  fawn_fr: { label: 'Deer French', cat: 'french', steps: [['fill', 'nude'], ['tip', '#a8693a', 'deepround'], ['tippat', 'fawn', '#f4e6cf', 'deepround']] },
   smiley: { label: 'Smiley', cat: 'cute', hero: true, steps: [['fill', 'nude'], ['stamp', 'smiley', '#f7d33a', 0, 0.5, 26]] },
   smileys: { label: 'Smileys', cat: 'cute', steps: [['fill', 'base'], ['scatter', 'smiley', '#f7d33a', 3, 11]] },
   starfish: { label: 'Starfish', cat: 'cute', hero: true, steps: [['fill', 'nude'], ['stamp', 'starfish', '#f0a35e', 0, 0.45, 28, 0.2], ['stamp', 'pearl', 'white', 0.4, 0.78, 6]] },
@@ -130,7 +140,6 @@ export const RECIPES = {
   cloud: { label: 'Clouds', cat: 'cute', steps: [['fill', '#a9d4f2'], ['scatter', 'cloud', 'white', 2, 18]] },
   ladybug: { label: 'Ladybird', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'ladybug', 'red', 0.1, 0.48, 27, 0.4]] },
   bee: { label: 'Bee', cat: 'cute', steps: [['fill', '#fbeec4'], ['stamp', 'bee', '#f5c430', 0, 0.45, 28, -0.2], ['stamp', 'heart', 'red', 0.4, 0.75, 8]] },
-  egg: { label: 'Fried egg', cat: 'cute', steps: [['fill', 'base'], ['stamp', 'egg', '#f6b02a', 0, 0.5, 28]] },
   eightball: { label: '8-ball', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'eightball', '#1c1c1c', 0, 0.5, 28]] },
   bow: { label: 'Bow', cat: 'cute', steps: [['fill', 'nude'], ['stamp', 'bow', 'red', 0, 0.4, 26]] },
   butterfly: { label: 'Butterfly', cat: 'cute', steps: [['fill', 'light'], ['stamp', 'butterfly', 'base', 0, 0.48, 26, 0.2]] },
@@ -519,7 +528,7 @@ export function planSet(heroId, seed = Date.now()) {
 
 
 // ---------------------------------------------------------------- inspo remix (asks Claude about the photos)
-const GEM_IDS = ['stud', 'pearl', 'rhinestone', 'sparkle4', 'starburst', 'charmheart', 'charmstar', 'charmbow', 'heart', 'star', 'flower', 'daisy', 'leaf', 'swirl', 'wave', 'sparkle', 'butterfly', 'bow', 'g3drop', 'g3drip'];
+const GEM_IDS = ['stud', 'pearl', 'rhinestone', 'sparkle4', 'starburst', 'charmheart', 'charmstar', 'charmbow', 'heart', 'star', 'flower', 'daisy', 'leaf', 'swirl', 'wave', 'sparkle', 'butterfly', 'bow', 'evileye', 'moon', 'bolt', 'sun', 'lips', 'sakura', 'sunflower', 'snowflake', 'cherries', 'strawberry', 'g3drop', 'g3drip', 'g3swoosh'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function remixPrompt({ shape, length, avoid = [], brief = '', photos = 0 }) {
@@ -532,7 +541,7 @@ The app can only build designs from these parts:
 - A look per nail, one of: ${looks}.
 - Optional texture per nail over the base, one of: "none", "chrome", "glazed", "holo", "glitter", "shimmer", "cateye", "jelly"; with textureColour (hex) and, for cateye, catStyle: "classic", "vertical", "french", "velvet", "double" or "aura".
 - Finish per nail: "glossy" or "matte".
-- Optional extra pieces per nail (0 to 4): art one of "stud", "pearl", "rhinestone", "sparkle4" (4-point chrome sparkle), "starburst", "charmheart", "charmstar", "charmbow" (gems and charms), "heart", "star", "flower", "daisy", "leaf", "swirl", "wave", "sparkle", "butterfly", "bow" (painted motifs, give them a colour) or "g3drop", "g3drip" (clear 3D gel droplet or drip; a drip suits honey or melting looks); u from -1 (left edge) to 1 (right edge), v from 0 (tip) to 1 (cuticle); size "small", "medium" or "large"; optional colour hex.
+- Optional extra pieces per nail (0 to 4): art one of "stud", "pearl", "rhinestone", "sparkle4" (4-point chrome sparkle), "starburst", "charmheart", "charmstar", "charmbow" (gems and charms), "heart", "star", "flower", "daisy", "leaf", "swirl", "wave", "sparkle", "butterfly", "bow", "evileye", "moon", "bolt", "sun", "lips", "sakura", "sunflower", "snowflake", "cherries", "strawberry" (painted motifs, give them a colour) or "g3drop", "g3drip" (clear 3D gel droplet or drip; a drip suits honey or melting looks); u from -1 (left edge) to 1 (right edge), v from 0 (tip) to 1 (cuticle); size "small", "medium" or "large"; optional colour hex.
 
 The set is ${shape} shape, ${length} length. Plan five nails, thumb to pinky (the other hand is mirrored). Balance it like a pro: one or two statement nails (usually thumb and ring, or middle), calmer supporting nails, repeat colours and one motif across the hand so it looks like one set.${avoid.length ? `\nMake this version clearly different from these earlier ones: ${avoid.join('; ')}.` : ''}
 

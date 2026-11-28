@@ -54,7 +54,7 @@ const STAMP_HOW = {
   cherries: ['dotting tool for the cherries, liner for stems', 3], strawberry: ['detail brush, then tiny dots for seeds', 4], lemon: ['detail brush (slice) + liner for segments', 4], orange: ['detail brush (slice) + liner for segments', 4],
   blueberries: ['dotting tool, then a tiny dark star on each', 3], tulip: ['detail brush', 3], rose: ['detail brush: a dot, then curved strokes around it', 4], smiley: ['dotting tool + liner', 3],
   starfish: ['detail brush, then small dots', 4], shell: ['detail brush + liner for ridges (or 3D gel ridges)', 4], flame: ['liner brush, pulling each tongue up', 4], cloud: ['dotting tool (overlapping dots)', 2],
-  ladybug: ['dotting tool + liner', 3], bee: ['detail brush + liner', 4], egg: ['detail brush (white) + dotting tool (yolk)', 3], eightball: ['dotting tool + liner', 3],
+  ladybug: ['dotting tool + liner', 3], bee: ['detail brush + liner', 4], evileye: ['dotting tools in 4 sizes, largest first', 3], moon: ['detail brush + dotting tool for the star', 2], bolt: ['detail brush', 2], sun: ['dotting tool + liner for the rays', 3], lips: ['detail brush', 3], sakura: ['detail brush, one petal at a time', 4], sunflower: ['detail brush + dotting tool for the centre', 5], snowflake: ['liner brush', 3], eightball: ['dotting tool + liner', 3],
   staroutline: ['liner brush', 2], heartoutline: ['liner brush', 2],
 };
 const PATTERN_HOW = {
@@ -76,6 +76,7 @@ const PATTERN_HOW = {
   giraffe: ['Giraffe', 'Patches with a detail brush, leaving even pale gaps between them.', 6],
   vbands: ['Vertical bee stripes', 'Thick black stripes from cuticle to tip with a flat brush or striping tape over yellow, evenly spaced.', 4],
   bands: ['Bee stripes', 'Thick black bands with a flat brush or striping tape over yellow, curving them slightly with the nail.', 4],
+  fawn: ['Deer (fawn) print', 'Warm brown base, cure, then soft cream spots with a dotting tool in loose rows either side of the centre, bigger in the middle; tap the edges softer with a clean brush.', 5],
   gingham: ['Gingham', 'Sheer colour stripes one way, cure, then across: the overlaps go darker by themselves. Striping tape helps.', 7],
   stripes: ['Candy stripes', 'Striping tape or a long striper brush, evenly spaced.', 5],
   waves: ['Retro waves', 'Liner or flat brush in wavy bands, alternating two shades.', 6],
