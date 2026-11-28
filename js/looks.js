@@ -1,6 +1,6 @@
 // Quick looks: one tap paints a complete design (base, glow, 3D chrome, gems) onto a nail,
 // or builds a balanced full set. Everything lands in normal layers and items, so it stays editable.
-import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, widthOf, nailPath, nailTop, frenchPath, frenchLinePath, FRENCH_DEPTH } from './nails.js';
+import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, widthOf, nailPath, nailTop, frenchPath, frenchLinePath, FRENCH_DEPTH, frenchDefaultY } from './nails.js';
 import { chromeLines, renderGlow, effectTexture, EFFECTS, CAT_STYLES } from './effects.js';
 import { makeArt, makeText, drawArtContent } from './art.js';
 import { PaintLayer } from './editor.js';
@@ -344,7 +344,7 @@ export function paintLook(nail, finger, look, pal, { shape, length, seed = 1, fl
   const col = (v) => (typeof v === 'string' && v[0] === '#' ? v : pal[v] || K[v] || pal.base);
   const tipPath = (kind) => {
     const style = kind === 'deep' ? 'y2k' : kind;
-    return frenchPath(top + L * (FRENCH_DEPTH[style] ?? 0.4), style, wf);
+    return frenchPath(frenchDefaultY(style, top, L), style, wf);
   };
   // the deep round smile line in u/v: its top at v0, a rounded arch of half-width wa (in u) and height wr (in v)
   const wa = 0.8, wr = (0.8 * hw * 1.05) / L, v0 = FRENCH_DEPTH.deepround;

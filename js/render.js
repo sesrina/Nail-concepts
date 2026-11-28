@@ -1,7 +1,7 @@
 // Drawing a nail (bare base, paint layer, photos, finish, outline) in nail-local units.
 import { NW, NH, RES, CX, HALF, BASE_Y, STRESS_Y, BED_HALF, LUNULA, widthOf, nailPath, nailTop, fingerPath, foldPath, smileCurve } from './nails.js';
 import { drawFinish } from './effects.js';
-import { drawArtContent } from './art.js';
+import { drawArtContent, setArtNail } from './art.js';
 import { mix, lighten, darken, hexToRgb } from './colour.js';
 
 /** Pseudo skin value meaning "show press-on tips with no hand". */
@@ -187,6 +187,7 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
   const wf = widthOf(finger);
   const path = nailPath(shape, length, wf);
   const top = nailTop(length);
+  setArtNail({ wf, shape, length });
   const px = opts.px || 1;
 
   if (presson) {

@@ -154,6 +154,18 @@ export function buildPlan(editor, meta, gels = []) {
         if (it.type === 'cut') { add('freehand', 214, 'Freehand detail', 'Paint with a detail brush; cure.', nl, 4); continue; }
         if (it.type !== 'art') { add('photo', 215, 'Reference artwork', 'Hand-paint from the reference photo, or use a decal/sticker cut to shape.', nl, 8); continue; }
         if (it.colour) colours.add(it.colour);
+        if (it.art && it.art.startsWith('b_')) {
+          const FS = { deepround: 'deep round', deepalmond: 'deep almond', thinalmond: 'deep thin almond', thin: 'thin classic', y2k: 'Y2K', oldschool: 'old school', deepv: 'deep V', figure8: 'figure 8' };
+          if (it.art === 'b_french') {
+            const st = FS[it.style] || it.style || 'deep round';
+            add(`bfr|${it.style}|${it.dbl ? 1 : 0}|${it.colour}`, 205, `French tips (${st}${it.dbl ? ', double line' : ''}): ${name(it.colour)}`,
+              `Paint the smile line with a liner or angled brush, following the ${st} shape, then fill the tip; a silicone stamper is faster for a full set.${it.dbl ? ' For the double line, leave a thin even gap of bare nail inside the tip (or paint it back in with your base colour).' : ''}`, nl, 3, it.colour);
+          } else if (it.art === 'b_halfmoon') add(`bhm|${it.colour}`, 205, `Half moons: ${name(it.colour)}`, SHAPE_STEP.halfmoon[1], nl, 2.5, it.colour);
+          else if (it.art === 'b_outline') add(`bout|${it.colour}`, 213, `Border: ${name(it.colour)}`, 'With a long liner brush, trace the free edge and sidewalls in one steady line, turning the nail rather than your hand; cure.', nl, 3, it.colour);
+          else if (it.art === 'b_line') add(`bline|${it.colour}`, 211, `Lines: ${name(it.colour)}`, SHAPE_STEP.line[1], nl, 1.5, it.colour);
+          else add(`bdot|${it.colour}`, 211, `Dots: ${name(it.colour)}`, SHAPE_STEP.dot[1], nl, 1, it.colour);
+          continue;
+        }
         if (it.art === 'text') {
           add(`text|${it.colour}`, 212, `Lettering: ${name(it.colour)}`, 'A fine liner brush, or nail stickers or stamping for crisp letters; cure.', nl, 4, it.colour);
           continue;

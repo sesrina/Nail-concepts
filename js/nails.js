@@ -283,7 +283,6 @@ export const FRENCH_STYLES = [
   { id: 'oldschool', label: 'Old school' },
   { id: 'v', label: 'V' },
   { id: 'deepv', label: 'Deep V' },
-  { id: 'double', label: 'Double' },
   { id: 'figure8', label: 'Figure 8' },
   { id: 'gradient', label: 'Gradient' },
   { id: 'side', label: 'Side' },
@@ -299,9 +298,13 @@ const WINDOW = {
 };
 /** Where each style's smile line (the top of the bare window) sits by default, as a share of the nail's length from the tip. */
 export const FRENCH_DEPTH = {
-  deepround: 0.4, deepalmond: 0.34, thinalmond: 0.28, classic: 0.34, thin: 0.2, y2k: 0.46, modern: 0.36, shallow: 0.3,
-  oldschool: 0.33, v: 0.55, deepv: 0.66, double: 0.4, figure8: 0.5, gradient: 0.55, side: 0.42, micro: 0.1,
+  deepround: 0.27, deepalmond: 0.24, thinalmond: 0.2, classic: 0.24, thin: 0.14, y2k: 0.33, modern: 0.25, shallow: 0.22,
+  oldschool: 0.24, v: 0.36, deepv: 0.44, double: 0.27, figure8: 0.36, gradient: 0.4, side: 0.3, micro: 0.07,
 };
+/** Where a style's smile line sits by default on a nail whose free edge is at top (length L). */
+export function frenchDefaultY(style, top, L) {
+  return style === 'natural' ? STRESS_Y - 17 : top + L * (FRENCH_DEPTH[style] ?? 0.27);
+}
 function addWindow(p, y, hw, st) {
   const A = st.a * hw, ry = A * st.k, bottom = BASE_Y + 200;
   p.moveTo(CX - A, bottom);
@@ -322,10 +325,10 @@ export function frenchPath(y, style = 'deepround', wf = 1) {
   const p = new Path2D();
   const hw = HALF * wf, bottom = BASE_Y + 200;
   if (style === 'natural') {
-    const w = hw + 4;
-    p.moveTo(-60, STRESS_Y + 10); p.lineTo(CX - w, STRESS_Y + 10);
-    p.quadraticCurveTo(CX, STRESS_Y - 44, CX + w, STRESS_Y + 10);
-    p.lineTo(NW + 60, STRESS_Y + 10); p.lineTo(NW + 60, -20); p.lineTo(-60, -20); p.closePath();
+    const w = hw + 4, s = y - (STRESS_Y - 17) + STRESS_Y; // y is the top of the natural smile line
+    p.moveTo(-60, s + 10); p.lineTo(CX - w, s + 10);
+    p.quadraticCurveTo(CX, s - 44, CX + w, s + 10);
+    p.lineTo(NW + 60, s + 10); p.lineTo(NW + 60, -20); p.lineTo(-60, -20); p.closePath();
     return p;
   }
   if (style === 'v' || style === 'deepv') {
@@ -351,17 +354,40 @@ export function frenchPath(y, style = 'deepround', wf = 1) {
   }
   return p;
 }
-/** The gap line of a double French: just outside the bare window, inside the coloured tip. */
-export function frenchLinePath(y, wf = 1, style = 'deepround') {
+/**
+ * The edge of a French tip, moved off into the tip by off units: stroking it (as a gap) makes a double
+ * French in any style. Open path; anything outside the nail is clipped away.
+ */
+export function frenchEdgePath(y, style = 'deepround', wf = 1, off = 10) {
   const p = new Path2D();
-  const st = WINDOW[style] || WINDOW.deepround, hw = HALF * wf;
-  const A = st.a * hw + 10, ry = A * st.k, top = y - 10;
-  p.moveTo(CX - A, BASE_Y + 200);
+  const hw = HALF * wf, bottom = BASE_Y + 200;
+  if (style === 'natural') {
+    const w = hw + 4, s = y - (STRESS_Y - 17) + STRESS_Y - off;
+    p.moveTo(CX - w - 30, s + 10); p.lineTo(CX - w, s + 10); p.quadraticCurveTo(CX, s - 44, CX + w, s + 10); p.lineTo(CX + w + 30, s + 10);
+    return p;
+  }
+  if (style === 'v' || style === 'deepv') {
+    const rise = style === 'v' ? 0.75 : 1.5, a = y - off * Math.sqrt(1 + rise * rise);
+    p.moveTo(-60, a - (CX + 60) * rise); p.lineTo(CX, a); p.lineTo(NW + 60, a - (CX + 60) * rise);
+    return p;
+  }
+  if (style === 'side') {
+    p.moveTo(-60, y + 70 - off); p.lineTo(NW + 60, y - 110 - off);
+    return p;
+  }
+  const st = WINDOW[style] || WINDOW.deepround;
+  const A = st.a * hw + off, ry = (st.a * hw) * st.k + off, top = y - off;
+  p.moveTo(CX - A, bottom);
   p.lineTo(CX - A, top + ry);
-  p.ellipse(CX, top + ry, A, ry, 0, Math.PI, Math.PI * 2);
-  p.lineTo(CX + A, BASE_Y + 200);
+  if (st.pointed) {
+    p.bezierCurveTo(CX - A, top + ry * 0.4, CX - A * 0.3, top, CX, top);
+    p.bezierCurveTo(CX + A * 0.3, top, CX + A, top + ry * 0.4, CX + A, top + ry);
+  } else p.ellipse(CX, top + ry, A, ry, 0, Math.PI, Math.PI * 2);
+  p.lineTo(CX + A, bottom);
   return p;
 }
+/** The gap line of a double French (kept for Quick looks). */
+export function frenchLinePath(y, wf = 1, style = 'deepround') { return frenchEdgePath(y, style, wf, 10); }
 
 /** Half-moon (lunula) region: a dome at the cuticle whose top sits at y. */
 export function halfMoonPath(y) {

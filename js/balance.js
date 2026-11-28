@@ -2,6 +2,7 @@
 // then turns them into feedback based on the design guide (guide.html).
 import { NW, NH, nailPath, FINGERS, SHAPES, widthOf } from './nails.js';
 import { drawItem } from './render.js';
+import { setArtNail } from './art.js';
 import { rgbToHex, rgbToHsv } from './colour.js';
 
 const S = 0.25; // sample scale: 60 x 140 px per nail
@@ -37,6 +38,7 @@ function measure(nail, shape, length, finger) {
     g.drawImage(l.canvas, 0, 0, NW, NH);
   }
   g.globalAlpha = 1;
+  setArtNail({ wf: widthOf(finger), shape, length });
   for (const it of nail.items) if (it.clip && !it.hidden) drawItem(g, it);
   g.restore();
   const d = g.getImageData(0, 0, SW, SH).data;

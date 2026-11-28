@@ -1,15 +1,16 @@
 import { Editor, NailState } from './editor.js';
 import { PALETTES, LOOKS, CATS, paintLook, planSet, mixMatch, remixPrompt, normaliseRemix } from './looks.js';
-import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, skinHex, nailPath, NW, NH, HALF } from './nails.js';
+import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, frenchDefaultY, skinHex, nailPath, NW, NH, HALF } from './nails.js';
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
-import { renderExport, renderThumb, renderSocial, renderMood } from './exporter.js';
+import { renderExport, renderThumb, renderSocial, renderMood, renderHands } from './exporter.js';
+import { MoodBoard } from './mood.js';
 import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
 import { drawNail, PRESSON } from './render.js';
 import { EFFECTS, CAT_STYLES } from './effects.js';
-import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, STAMP_DEFAULT, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
+import { STAMPS, PATTERNS, GEL3D, GEMS, FONTS, STAMP_DEFAULT, BASICS, isStamp, isPattern, is3D, isGem, makeText, measureText } from './art.js';
 import { drawItem } from './render.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, isHex, normaliseHex, STARTER_SWATCHES } from './colour.js';
 
@@ -23,10 +24,11 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', brief: '', board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', brief: '', mood: null, board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
 function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
+let boardOn = false; // the brain-dump board is showing
 let gels = [];
 let prevTool = 'brush';
 
@@ -41,15 +43,22 @@ function syncUI() {
     $('#photo-none').hidden = !!editor.selected;
     $('#photo-edit').hidden = !editor.selected;
   }
+  if (t === 'fill') {
+    $('#photo-edit').hidden = !(editor.selected && editor.selected.item.art === 'b_outline');
+    if (!$('#photo-edit').hidden) syncItemSliders();
+  }
   if (t === 'shape') {
     const k = editor.shapeKind;
-    const editing = !!editor.selected && !editor.selected.fresh; // tap a placed design to edit it
+    const editing = !!editor.selected && !editor.selected.fresh; // tap a placed design (or a basic piece) to edit it
     // while a design is selected the panel shows its controls instead of the palette
-    $('#row-shapes').hidden = editing;
+    // a selected basic piece (French, line, dot...) keeps the Art tabs on screen so you can move straight on
+    const basicSel = editing && /^b_/.test(editor.selected.item.art || '');
+    $('#row-shapes').hidden = editing && !basicSel;
     $('#photo-edit').hidden = !editing;
     $('#row-size').hidden = editing || k === 'french' || k === 'halfmoon' || isPattern(k);
     $('#row-french-style').hidden = editing || k !== 'french';
     $$('#row-french-style [data-fstyle]').forEach((b) => b.classList.toggle('on', b.dataset.fstyle === editor.frenchStyle));
+    $('#row-french-style [data-fdouble]').classList.toggle('on', editor.frenchDouble);
     $('#shape-hint').hidden = editing;
     $('#shape-hint').textContent = is3D(k)
       ? 'Clear raised gel: tap to place, or drag to size and angle it. Placed pieces stay editable. Use current colour tints it like jelly 3D.'
@@ -58,16 +67,16 @@ function syncUI() {
       : isPattern(k)
         ? 'Tap a nail to add the pattern, then drag it, scale or rotate it with the corner handle, or change its colour.'
         : {
-          dot: 'Tap to place a dot; drag to position it before releasing.',
-          line: 'Drag to draw a straight line.',
-          french: 'Pick a style, then tap the nail where the top of the smile line should sit: lower for a deeper French. Drag to fine-tune before you let go. Natural always follows the nail\'s own smile line.',
+          dot: 'Tap to place a dot, or drag to size it. Tap it later to change its size.',
+          line: 'Drag to draw a straight line. Tap it later to change its length, angle or thickness.',
+          french: 'Pick a style (and Double line if you like), then tap a nail. Drag up or down to set the depth. Tap it again any time to change the style, depth or line.',
           halfmoon: 'Tap or drag on the nail to set the moon height.',
         }[k] || '';
   }
   $$('#row-shapes [data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === editor.shapeKind));
   if (t === 'shape') {
     $$('#art-tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === artTab));
-    $$('[data-tab-row]').forEach((r) => (r.hidden = r.dataset.tabRow !== artTab));
+    $$('[data-tab-row]').forEach((r) => (r.hidden = r.dataset.tabRow !== artTab || (!!editor.selected && !editor.selected.fresh && /^b_/.test(editor.selected.item.art || ''))));
     $$('#row-fonts [data-font]').forEach((b) => b.classList.toggle('on', b.dataset.font === textFont));
     if (artTab === 'text' && !editor.selected) {
       $('#row-size').hidden = true;
@@ -98,7 +107,7 @@ function syncUI() {
   $$('#row-cat-styles [data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === editor.effectStyle));
   if (t === 'effect') $('#row-cat-styles').hidden = editor.effect !== 'cateye';
   $$('#seg-finish [data-finish]').forEach((b) => b.classList.toggle('on', b.dataset.finish === editor.currentNail.finish));
-  $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === editor.mode));
+  $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', boardOn ? b.dataset.mode === 'board' : b.dataset.mode === editor.mode));
   $$('#seg-hand [data-hand]').forEach((b) => b.classList.toggle('on', b.dataset.hand === editor.hand));
   const shape = SHAPES.find((s) => s.id === editor.shape);
   const len = LENGTHS.find((l) => l.id === editor.length);
@@ -139,7 +148,7 @@ function formatDate(d) {
 
 editor.addEventListener('state', syncUI);
 editor.addEventListener('itemselect', () => {
-  if (editor.tool === 'photo' || editor.tool === 'shape') syncUI();
+  if (editor.tool === 'photo' || editor.tool === 'shape' || editor.tool === 'fill') syncUI();
   else syncItemSliders();
 });
 editor.addEventListener('history', syncHistory);
@@ -183,6 +192,7 @@ $('#art-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
   if (!b) return;
   artTab = b.dataset.tab;
+  editor.deselect();
   const first = $(`[data-tab-row="${artTab}"] [data-shape]`);
   if (artTab === 'text') editor.shapeKind = 'text';
   else if (first && TAB_OF(editor.shapeKind) !== artTab) editor.shapeKind = first.dataset.shape;
@@ -270,12 +280,36 @@ $('#btn-guides').addEventListener('click', () => { editor.guides = !editor.guide
 editor.addEventListener('gesture', (e) => toast(e.detail === 'undo' ? 'Undone' : 'Redone'));
 $('#item-dup').addEventListener('click', () => editor.duplicateItem());
 $('#item-clear').addEventListener('click', () => editor.recolourItem(null));
-for (const st of FRENCH_STYLES) {
-  const b = Object.assign(document.createElement('button'), { textContent: st.label });
-  b.dataset.fstyle = st.id;
-  $('#row-french-style').append(b);
+for (const row of ['#row-french-style', '#item-fstyle']) {
+  const dbl = Object.assign(document.createElement('button'), { textContent: 'Double line', className: 'toggle' });
+  dbl.dataset.fdouble = '1';
+  $(row).append(dbl);
+  for (const st of FRENCH_STYLES) {
+    const b = Object.assign(document.createElement('button'), { textContent: st.label });
+    b.dataset.fstyle = st.id;
+    $(row).append(b);
+  }
 }
+// restyle the selected French tip
+$('#item-fstyle').addEventListener('click', (e) => {
+  const sel = editor.selected;
+  if (!sel || sel.item.art !== 'b_french') return;
+  const it = sel.item;
+  const b = e.target.closest('[data-fstyle], [data-fdouble]');
+  if (!b) return;
+  if (b.dataset.fdouble) { editor.setItemProp('dbl', !it.dbl); editor.frenchDouble = it.dbl; }
+  else {
+    const n = sel.nail, len = editor.lengthOf(n), top = 545 - ({ short: 255, medium: 330, long: 420, xlong: 510 })[len], L = 545 - top;
+    editor.setItemProp('style', b.dataset.fstyle);
+    editor.setItemProp('v', (frenchDefaultY(b.dataset.fstyle, top, L) - top) / L); // each style starts at its own depth
+    editor.frenchStyle = b.dataset.fstyle;
+  }
+  editor.commitItemProp();
+  syncItemSliders();
+  savePrefs();
+});
 $('#row-french-style').addEventListener('click', (e) => {
+  if (e.target.closest('[data-fdouble]')) { editor.frenchDouble = !editor.frenchDouble; syncUI(); savePrefs(); return; }
   const b = e.target.closest('[data-fstyle]');
   if (!b) return;
   editor.frenchStyle = b.dataset.fstyle;
@@ -331,9 +365,40 @@ $('#btn-finish-all').addEventListener('click', () => {
   toast(`Finish set to ${editor.currentNail.finish} on all nails`);
 });
 
+// ---- the brain-dump board
+const mood = new MoodBoard({
+  el: $('#mood'),
+  getMeta: () => meta,
+  save: () => markDirty(),
+  photos: async () => (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map((r) => ({ id: r.id, url: photoURL(r) })),
+  renderNails: () => renderHands(editor),
+  onOpenNails: () => showBoard(false),
+});
+function showBoard(on) {
+  boardOn = on;
+  editor.cure();
+  editor.deselect();
+  $('#mood').hidden = !on;
+  document.body.classList.toggle('mood-on', on);
+  $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', on ? b.dataset.mode === 'board' : b.dataset.mode === editor.mode));
+  if (on) { $('#mood-swatch-c').style.setProperty('--c', editor.colour); mood.render(); }
+}
+$('#mood-note').addEventListener('click', () => mood.addNote());
+$('#mood-swatch').addEventListener('click', () => mood.addSwatch(editor.colour));
+$('#mood-tidy').addEventListener('click', () => mood.tidy());
+$('#mood-photo').addEventListener('click', () => $('#mood-files').click());
+$('#mood-files').addEventListener('change', async (e) => {
+  await addFiles(e.target.files);
+  e.target.value = '';
+  if (boardOn) mood.render();
+});
 $('#seg-mode').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
-  if (b) editor.setMode(b.dataset.mode);
+  if (!b) return;
+  if (b.dataset.mode === 'board') { showBoard(true); return; }
+  if (boardOn) showBoard(false);
+  editor.setMode(b.dataset.mode);
+  syncUI();
 });
 $('#seg-hand').addEventListener('click', (e) => {
   const b = e.target.closest('[data-hand]');
@@ -392,6 +457,20 @@ function syncItemSliders() {
   $('#item-text').hidden = it.art !== 'text';
   if (it.art === 'text' && document.activeElement !== $('#item-text')) $('#item-text').value = it.text || '';
   $('#item-clear').hidden = !(it.type === 'art' && is3D(it.art) && it.colour);
+  // basics: French tips and half moons get depth; lines, borders and double Frenches get thickness
+  const full = ['b_french', 'b_halfmoon', 'b_outline'].includes(it.art);
+  $('#item-scale-row').hidden = full;
+  $('#item-rot-row').hidden = full;
+  $('#item-fstyle').hidden = it.art !== 'b_french';
+  if (it.art === 'b_french') {
+    $$('#item-fstyle [data-fstyle]').forEach((b) => b.classList.toggle('on', b.dataset.fstyle === (it.style || 'deepround')));
+    $('#item-fstyle [data-fdouble]').classList.toggle('on', !!it.dbl);
+  }
+  $('#item-depth-row').hidden = !(it.art === 'b_french' || it.art === 'b_halfmoon') || it.style === 'natural';
+  if (!$('#item-depth-row').hidden) $('#item-depth').value = it.v;
+  const thick = it.art === 'b_line' || it.art === 'b_outline' || (it.art === 'b_french' && it.dbl);
+  $('#item-thick-row').hidden = !thick;
+  if (thick) { $('#item-thick').value = it.thick || 4; $('#item-thick-lbl').textContent = it.art === 'b_french' ? 'Line' : 'Thickness'; }
   $('#item-recolour-swatch').style.setProperty('--c', editor.colour);
 }
 $('#item-scale').addEventListener('input', (e) => {
@@ -400,7 +479,9 @@ $('#item-scale').addEventListener('input', (e) => {
 });
 $('#item-rot').addEventListener('input', (e) => editor.setItemProp('rot', (+e.target.value * Math.PI) / 180));
 $('#item-opacity').addEventListener('input', (e) => editor.setItemProp('opacity', +e.target.value));
-for (const id of ['#item-scale', '#item-rot', '#item-opacity']) $(id).addEventListener('change', () => editor.commitItemProp());
+$('#item-depth').addEventListener('input', (e) => editor.setItemProp('v', +e.target.value));
+$('#item-thick').addEventListener('input', (e) => editor.setItemProp('thick', +e.target.value));
+for (const id of ['#item-scale', '#item-rot', '#item-opacity', '#item-depth', '#item-thick']) $(id).addEventListener('change', () => editor.commitItemProp());
 $('#item-clip').addEventListener('click', () => editor.toggleItemClip());
 $('#item-flip').addEventListener('click', () => editor.flipItem());
 $('#item-flatten').addEventListener('click', () => { editor.flattenItem(); toast('Photo merged into the nail layer'); });
@@ -1080,7 +1161,7 @@ function layerThumb(drawFn, nail) {
   g.stroke(nailPath(editor.shapeOf(nail), editor.length, 1));
   return c;
 }
-const ART_LABEL = Object.fromEntries([...STAMPS, ...PATTERNS, ...GEL3D].map((s) => [s.id, s.label]));
+const ART_LABEL = { ...Object.fromEntries([...STAMPS, ...PATTERNS, ...GEL3D].map((s) => [s.id, s.label])), ...BASICS };
 function iconBtn(icon, label, fn) {
   const b = document.createElement('button');
   b.className = 'icon-btn';
@@ -1716,14 +1797,14 @@ function savePrefs() {
   prefsTimer = setTimeout(() => {
     db.put('kv', {
       colour: editor.colour, size: editor.size, tool: editor.tool === 'dropper' ? 'brush' : editor.tool,
-      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength, frenchStyle: editor.frenchStyle, bloomThick: editor.bloomThick, bloomDrop: editor.bloomDrop, bloomPigment: editor.bloomPigment,
+      shapeKind: editor.shapeKind, effect: editor.effect, effectStyle: editor.effectStyle, strength: editor.strength, frenchStyle: editor.frenchStyle, frenchDouble: editor.frenchDouble, bloomThick: editor.bloomThick, bloomDrop: editor.bloomDrop, bloomPigment: editor.bloomPigment,
     }, 'prefs');
   }, 400);
 }
 
 async function openSet(rec) {
   await flush();
-  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', mood: rec.mood || null, board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
   await editor.load(rec.design);
   dirty = false;
   status.textContent = '';
@@ -1780,7 +1861,7 @@ const cloud = new Cloud({
   remoteSet: async (rec) => {
     // another device changed a set: show it if it's open and has no unsaved local edits
     if (rec.id === meta.id && !dirty) {
-      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', mood: rec.mood || null, board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
       await editor.load(rec.design);
       syncMeta();
       syncUI();
@@ -1902,6 +1983,8 @@ async function start() {
       editor.tool = prefs.tool || 'brush';
       for (const k of ['bloomThick', 'bloomDrop', 'bloomPigment']) if (typeof prefs[k] === 'number') editor[k] = prefs[k];
       if (prefs.frenchStyle !== 'natural' && FRENCH_STYLES.some((x) => x.id === prefs.frenchStyle)) editor.frenchStyle = prefs.frenchStyle;
+      if (prefs.frenchStyle === 'double') { editor.frenchStyle = 'deepround'; editor.frenchDouble = true; }
+      if (typeof prefs.frenchDouble === 'boolean') editor.frenchDouble = prefs.frenchDouble;
     }
     gels = savedGels || [];
     const rec = currentId ? await db.get('sets', currentId) : null;

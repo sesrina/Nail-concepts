@@ -1,7 +1,7 @@
 // Nail art that stays editable: stamps (flowers, swirls, bows, …) and full-nail patterns
 // (marble, leopard, …). Each is a nail item { type: 'art', art, colour, x, y, w, h, scale,
 // rot, opacity, clip, flip } that can be moved, resized, rotated, recoloured or merged.
-import { NW, NH, RES, CX, HALF, BASE_Y, heartPath, starPath } from './nails.js';
+import { NW, NH, RES, CX, HALF, BASE_Y, heartPath, starPath, nailPath, nailTop, frenchPath, frenchEdgePath, halfMoonPath } from './nails.js';
 import { mix, lighten, darken, isLight } from './colour.js';
 
 export const STAMPS = [
@@ -755,7 +755,9 @@ function patternCanvas(art, c, top) {
 
 /** Draws an art item's content in item space (centred at 0,0; box w x h). */
 export function drawArtContent(g, it) {
-  if (isPattern(it.art)) {
+  if (isBasic(it.art)) {
+    drawBasic(g, it);
+  } else if (isPattern(it.art)) {
     g.drawImage(patternCanvas(it.art, it.colour, it.top ?? 215), -it.w / 2, -it.h / 2, it.w, it.h);
   } else if (is3D(it.art)) {
     draw3DGel(g, it);
@@ -1098,4 +1100,79 @@ export function drawText(g, it) {
 export function makeText(text, font, colour, x, y) {
   const w = measureText(text, font);
   return { type: 'art', art: 'text', text, font, colour, x, y, w, h: 60, scale: 1.1, rot: 0, opacity: 1, clip: true, flip: false };
+}
+
+
+// ---------------------------------------------------------------- basics as editable pieces
+// Dots, lines, French tips, half moons and borders stay editable after they're placed, so their size,
+// depth and thickness can be compared and changed. Full-nail pieces read the nail they sit on from
+// artNail (set by drawNail just before it draws a nail's items).
+export const BASICS = { b_dot: 'Dot', b_line: 'Line', b_french: 'French tip', b_halfmoon: 'Half moon', b_outline: 'Border' };
+export const isBasic = (id) => id in BASICS;
+export const isFull = (id) => isPattern(id) || id === 'b_french' || id === 'b_halfmoon' || id === 'b_outline';
+let artNail = { wf: 1, shape: 'almond', length: 'medium' };
+export function setArtNail(n) { artNail = n; }
+export function makeBasic(art, colour, extra = {}) {
+  const base = { type: 'art', art, colour, rot: 0, opacity: 1, clip: true, flip: false };
+  if (art === 'b_french' || art === 'b_halfmoon' || art === 'b_outline') return { ...base, x: CX, y: NH / 2, w: NW, h: NH, scale: 1, ...extra };
+  if (art === 'b_dot') return { ...base, x: 0, y: 0, w: STAMP_BOX, h: STAMP_BOX, scale: 0.1, ...extra };
+  return { ...base, x: 0, y: 0, w: STAMP_BOX, h: 30, scale: 0.4, thick: 3, ...extra }; // line
+}
+const dblCache = new Map();
+function drawBasic(g, it) {
+  const { wf, shape, length } = artNail;
+  const top = nailTop(length), L = BASE_Y - top;
+  if (it.art === 'b_dot') {
+    g.fillStyle = it.colour;
+    g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.fill();
+    return;
+  }
+  if (it.art === 'b_line') {
+    g.strokeStyle = it.colour;
+    g.lineCap = 'round';
+    g.lineWidth = (it.thick || 3) / Math.max(0.05, it.scale);
+    g.beginPath(); g.moveTo(-STAMP_BOX / 2, 0); g.lineTo(STAMP_BOX / 2, 0); g.stroke();
+    return;
+  }
+  g.translate(-NW / 2, -NH / 2); // full-nail pieces draw in nail units
+  if (it.art === 'b_outline') {
+    g.save();
+    g.clip(nailPath(shape, length, wf));
+    g.strokeStyle = it.colour;
+    g.lineJoin = 'round';
+    g.lineWidth = (it.thick || 5) * 2;
+    g.stroke(nailPath(shape, length, wf));
+    g.restore();
+    return;
+  }
+  if (it.art === 'b_halfmoon') {
+    g.fillStyle = it.colour;
+    g.fill(halfMoonPath(BASE_Y - (it.v ?? 0.2) * L));
+    return;
+  }
+  // French tip
+  const style = it.style || 'deepround', y = top + (it.v ?? 0.27) * L;
+  if (style === 'gradient') {
+    const gr = g.createLinearGradient(0, top, 0, Math.max(top + 30, y));
+    gr.addColorStop(0, it.colour); gr.addColorStop(0.3, it.colour); gr.addColorStop(1, it.colour + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, NW, NH);
+    return;
+  }
+  if (!it.dbl) { g.fillStyle = it.colour; g.fill(frenchPath(y, style, wf)); return; }
+  // double French: the tip with a thin bare line through it, drawn on its own so the gap shows the nail beneath
+  const key = [style, y.toFixed(1), wf, it.colour, it.thick || 4, it.gap || 12].join('|');
+  let cv = dblCache.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.width = NW * 2; cv.height = NH * 2;
+    const c = cv.getContext('2d');
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    c.fillStyle = it.colour; c.fill(frenchPath(y, style, wf));
+    c.globalCompositeOperation = 'destination-out';
+    c.lineWidth = it.thick || 4; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.stroke(frenchEdgePath(y, style, wf, it.gap || 12));
+    if (dblCache.size > 24) dblCache.delete(dblCache.keys().next().value);
+    dblCache.set(key, cv);
+  }
+  g.drawImage(cv, 0, 0, NW, NH);
 }

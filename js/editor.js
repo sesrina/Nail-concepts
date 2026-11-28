@@ -2,10 +2,10 @@
 import {
   NW, NH, RES, CX, BASE_Y, HALF, widthOf, skinHex,
   nailPath, nailTop, handLayout, singleLayout, layoutBounds,
-  frenchPath, frenchLinePath, FRENCH_DEPTH, halfMoonPath, heartPath, starPath,
+  frenchPath, frenchLinePath, FRENCH_DEPTH, frenchDefaultY, halfMoonPath, heartPath, starPath,
 } from './nails.js';
 import { effectTexture, chromeLines, renderGlow } from './effects.js';
-import { makeArt, isStamp, isPattern } from './art.js';
+import { makeArt, isStamp, isPattern, makeBasic, isFull, setArtNail } from './art.js';
 import { drawNail, drawLabel, drawFinger, itemCorner, drawItem } from './render.js';
 import { FINGERS, LENGTHS } from './nails.js';
 import { hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, darken } from './colour.js';
@@ -128,6 +128,7 @@ export class Editor extends EventTarget {
     this.wet = null;
     this.mirrorDraw = false; // paint both halves of the nail at once
     this.frenchStyle = 'deepround'; // see FRENCH_STYLES
+    this.frenchDouble = false; // add a thin bare line inside the tip
     this.fillMode = 'solid'; // solid | gradient | aura | edge | outline
     this.colour2 = '#ffffff'; // second gradient colour
     this.guides = false;
@@ -517,7 +518,7 @@ export class Editor extends EventTarget {
           this.requestRender();
           return;
         }
-        const it = this._hitItem(nail, local);
+        const it = this._hitItem(nail, local, (x) => !isFull(x.art)) || this._hitItem(nail, local);
         if (it) {
           this.selected = { nail, item: it };
           this.emit('itemselect');
@@ -530,6 +531,18 @@ export class Editor extends EventTarget {
         return;
       }
       case 'fill':
+        if (this.fillMode === 'outline') {
+          const before = this._snapshot(nail);
+          const it = makeBasic('b_outline', this.colour, { thick: Math.max(1, this.size * 0.7) });
+          it.key = uid();
+          nail.items.push(it);
+          this._pushSnap([before]);
+          this.selected = { nail, item: it };
+          this.emit('itemselect');
+          this._changed(nail);
+          return;
+        }
+        this.deselect();
         if (['aura', 'edge', 'outline'].includes(this.fillMode)) {
           this.action = { ...base, type: 'glow', mode: this.fillMode, entry, nail, local, l0: local, l: local };
           this._drawGlowPreview();
@@ -554,9 +567,39 @@ export class Editor extends EventTarget {
           this.requestRender();
           return;
         }
+        if (kind === 'french' || kind === 'halfmoon') {
+          // French tips and half moons are pieces: tap to place (or pick up the one already there), drag up or down for depth
+          const id = 'b_' + kind, len = this.lengthOf(nail), top = nailTop(len), L = BASE_Y - top;
+          let it = this._hitItem(nail, local, (x) => x.art === id);
+          let before = null;
+          if (!it) {
+            before = this._snapshot(nail);
+            it = kind === 'french'
+              ? makeBasic(id, this.colour, { style: this.frenchStyle, v: (frenchDefaultY(this.frenchStyle, top, L) - top) / L, dbl: this.frenchDouble, thick: 4, gap: 12 })
+              : makeBasic(id, this.colour, { v: 0.2 });
+            it.key = uid();
+            nail.items.push(it);
+          }
+          this.selected = { nail, item: it };
+          this.emit('itemselect');
+          this.action = { ...base, type: 'item-depth', entry, nail, item: it, l0: local, v0: it.v, L, before };
+          this.requestRender();
+          return;
+        }
+        if (kind === 'dot') {
+          const before = this._snapshot(nail);
+          const it = makeBasic('b_dot', this.colour, { x: local.x, y: local.y, scale: Math.max(3, this.size) / 100 });
+          it.key = uid();
+          nail.items.push(it);
+          this.selected = { nail, item: it };
+          this.emit('itemselect');
+          this.action = { ...base, type: 'item-create', entry, nail, item: it, l0: local, before, minR: Math.max(1.5, this.size / 2) };
+          this.requestRender();
+          return;
+        }
         const art = isStamp(kind) || isPattern(kind);
         // editable art: tap a placed piece to move it; otherwise place a new one
-        const hit = art ? this._hitItem(nail, local, (it) => it.type === 'art' && (isPattern(kind) || !isPattern(it.art))) : null;
+        const hit = art ? this._hitItem(nail, local, (it) => it.type === 'art' && (isPattern(kind) ? isPattern(it.art) : !isFull(it.art))) : null;
         if (hit) {
           this.selected = { nail, item: hit };
           this.emit('itemselect');
@@ -779,9 +822,17 @@ export class Editor extends EventTarget {
         const l = this.toLocal(act.entry, p.x, p.y);
         const d = Math.hypot(l.x - act.l0.x, l.y - act.l0.y);
         if (d > 4) {
-          act.item.scale = (Math.max(this._stampRadius() * 0.5, d) * 2) / act.item.w;
+          act.item.scale = (Math.max(act.minR ?? this._stampRadius() * 0.5, d) * 2) / act.item.w;
           act.item.rot = Math.atan2(l.y - act.l0.y, l.x - act.l0.x) + Math.PI / 2;
         }
+        this.emit('itemselect');
+        break;
+      }
+      case 'item-depth': {
+        const l = this.toLocal(act.entry, p.x, p.y);
+        if (!act.before && Math.abs(l.y - act.l0.y) > 2) act.before = this._snapshot(act.nail);
+        const dv = (l.y - act.l0.y) / act.L;
+        act.item.v = Math.max(0.02, Math.min(0.92, act.v0 + (act.item.art === 'b_halfmoon' ? -dv : dv)));
         this.emit('itemselect');
         break;
       }
@@ -1271,6 +1322,20 @@ export class Editor extends EventTarget {
         this._changed(act.nail);
         break;
       case 'shape':
+        if (this.shapeKind === 'line') {
+          this.strokeCtx.clearRect(0, 0, W, H);
+          this._push([act.nail]);
+          let { l0, l } = act;
+          if (Math.hypot(l.x - l0.x, l.y - l0.y) < 6) { l0 = { x: l.x - 20, y: l.y }; l = { x: l.x + 20, y: l.y }; }
+          const len = Math.hypot(l.x - l0.x, l.y - l0.y), sc = len / 100;
+          const it = makeBasic('b_line', this.colour, { x: (l0.x + l.x) / 2, y: (l0.y + l.y) / 2, rot: Math.atan2(l.y - l0.y, l.x - l0.x), scale: sc, h: 30 / sc, thick: Math.max(1, this.size * 0.5) });
+          it.key = uid();
+          act.nail.items.push(it);
+          this.selected = { nail: act.nail, item: it };
+          this.emit('itemselect');
+          this._changed(act.nail);
+          break;
+        }
         this._push([act.nail]);
         act.nail.ctx.drawImage(this.stroke, 0, 0);
         act.nail.layer.record({ op: 'shape', kind: this.shapeKind, colour: this.colour });
@@ -1294,6 +1359,7 @@ export class Editor extends EventTarget {
         this.emit('used', this.colour);
         break;
       }
+      case 'item-depth':
       case 'item-move':
       case 'item-xform':
         if (act.before) {
@@ -1540,7 +1606,9 @@ export class Editor extends EventTarget {
     const g = nail.ctx;
     g.save();
     g.setTransform(RES, 0, 0, RES, 0, 0);
-    if (item.clip) g.clip(nailPath(this.shapeOf(nail), this.lengthOf(nail), widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)))));
+    const fwf = widthOf(Math.max(0, this.hands[this.hand].indexOf(nail)));
+    if (item.clip) g.clip(nailPath(this.shapeOf(nail), this.lengthOf(nail), fwf));
+    setArtNail({ wf: fwf, shape: this.shapeOf(nail), length: this.lengthOf(nail) });
     drawItem(g, item);
     g.restore();
     nail.layer.record(item.type === 'art' ? { op: 'art', art: item.art, colour: item.colour || null } : { op: 'photo' });

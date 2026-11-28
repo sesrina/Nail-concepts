@@ -207,6 +207,21 @@ export function renderSocial(editor, meta, format = 'post') {
   return c;
 }
 
+/** Both hands side by side (left hand on the left), or just the designed one, for the board. */
+export function renderHands(editor) {
+  const hands = ['L', 'R'].filter((h) => handHasContent(editor, h));
+  if (!hands.length) hands.push(editor.hand);
+  const c = document.createElement('canvas');
+  c.width = hands.length === 2 ? 1400 : 760;
+  c.height = 520;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fbf8f6';
+  ctx.fillRect(0, 0, c.width, c.height);
+  const each = c.width / hands.length;
+  hands.forEach((h, i) => drawHand(ctx, editor, h, { x: i * each + 20, y: 14, w: each - 40, h: c.height - 28 }, false));
+  return c;
+}
+
 export function renderThumb(editor) {
   const c = document.createElement('canvas');
   c.width = 480;
