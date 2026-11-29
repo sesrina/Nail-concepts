@@ -1,7 +1,7 @@
 import { Editor, NailState } from './editor.js';
 import { PALETTES, LOOKS, CATS, paintLook, planSet, mixMatch, remixPrompt, normaliseRemix } from './looks.js';
 import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, frenchDefaultY, skinHex, nailPath, NW, NH, HALF } from './nails.js';
-import { db, uid, requestPersistence, canvasToBlob } from './store.js';
+import { db, uid, requestPersistence, canvasToBlob, readable } from './store.js';
 import { renderExport, renderThumb, renderSocial, renderMood, renderHands } from './exporter.js';
 import { MoodBoard, BOARD_BGS, LAYOUTS } from './mood.js';
 import { importPhoto, photoURL, thumbURL, PhotoViewer, extractPalette, decodePhoto } from './photos.js';
@@ -28,6 +28,7 @@ const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '
 function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
+let lostWarned = false; // told once that some photos couldn't be loaded
 let boardOn = false; // the brain-dump board is showing
 let boardColourPick = false; // the colour sheet was opened from the Board's Colour button
 let gels = [];
@@ -421,7 +422,17 @@ const mood = new MoodBoard({
   el: $('#mood'),
   getMeta: () => meta,
   save: () => markDirty(),
-  photos: async () => Promise.all((await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map(async (r) => ({ id: r.id, url: await thumbURL(r), sticker: !!r.sticker }))),
+  photos: async () => {
+    const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter(Boolean);
+    const ok = await Promise.all(recs.map((r) => readable(r.blob)));
+    const lost = ok.filter((x) => !x).length;
+    if (lost && !lostWarned) {
+      lostWarned = true;
+      toast(cloud.ready ? `${lost} photo${lost > 1 ? 's' : ''} couldn\u2019t be loaded on this phone. Tap ${lost > 1 ? 'each one' : 'it'}, Take off board, then add ${lost > 1 ? 'them' : 'it'} again from Photos.`
+        : 'Some photos are still loading from your account\u2026', null, null, 7000);
+    }
+    return Promise.all(recs.map(async (r) => ({ id: r.id, url: await thumbURL(r), sticker: !!r.sticker })));
+  },
   renderNails: () => renderHands(editor),
   onOpenNails: () => showBoard(false),
   onChange: () => syncMoodTools(),
@@ -1079,10 +1090,10 @@ async function renderBoard() {
   $$('.f-brief').forEach((t) => { if (document.activeElement !== t) t.value = meta.brief || ''; });
   const grid = $('#board-grid');
   grid.innerHTML = '';
-  let recs = await Promise.all(meta.board.map((id) => db.get('photos', id)));
+  let recs = await Promise.all(meta.board.map((id) => getPhoto(id)));
   if (recs.some((r) => !r) && cloud.ready) {
     await Promise.all(meta.board.map((id, i) => (recs[i] ? null : cloud.ensurePhoto(id).catch(() => {}))));
-    recs = await Promise.all(meta.board.map((id) => db.get('photos', id)));
+    recs = await Promise.all(meta.board.map((id) => getPhoto(id)));
   }
   recs = recs.filter(Boolean);
   $('#board-empty').hidden = recs.length > 0;
@@ -1280,7 +1291,7 @@ $('#v-save-gel').addEventListener('click', () => {
 let creditId = null;
 const boardPhotoId = () => { const id = mood.selected; return (mood.mood.copies.find((c) => c.id === id) || {}).of || id; };
 async function openCreditFor(id) {
-  const rec = id && (await db.get('photos', id));
+  const rec = id && (await getPhoto(id));
   if (!rec) return;
   creditId = id;
   const cr = (meta.credits || {})[id] || {};
@@ -1308,7 +1319,7 @@ $('#cr-save').addEventListener('click', () => {
   toast(who ? (meta.credits[creditId].ok ? `Credited to ${who} ✓` : `Credited to ${who}. Tick the box once you've checked they're the original artist.`) : 'Saved');
 });
 $('#cr-find').addEventListener('click', async () => {
-  const rec = creditId && (await db.get('photos', creditId));
+  const rec = creditId && (await getPhoto(creditId));
   if (!rec || !remixApi) return;
   const out = $('#cr-found');
   out.hidden = false;
@@ -1357,11 +1368,24 @@ async function copyCredits() {
 }
 // ---- cut a piece (or a sticker) out of a board photo
 let cutSource = null;
+/**
+ * A photo from this phone, checked: if its picture was lost (Safari can drop it), a fresh copy comes
+ * down from your account, and an older-style saved photo is saved again the safer way.
+ */
+const migrated = new Set();
+async function getPhoto(id) {
+  let rec = await db.get('photos', id);
+  if (rec && (await readable(rec.blob))) {
+    if (!migrated.has(id)) { migrated.add(id); db.put('photos', rec).catch(() => {}); }
+    return rec;
+  }
+  if (cloud.ready) rec = (await cloud.ensurePhoto(id).catch(() => null)) || rec;
+  return rec;
+}
 async function cutFromBoard() {
   const id = mood.selected;
   const copyOf = (mood.mood.copies.find((c) => c.id === id) || {}).of || id;
-  let rec = await db.get('photos', copyOf);
-  if ((!rec || !rec.blob) && cloud.ready) { await cloud.ensurePhoto(copyOf).catch(() => {}); rec = await db.get('photos', copyOf); }
+  let rec = await getPhoto(copyOf);
   if (!rec) { toast('That photo isn\u2019t on this phone yet. Try again in a moment.'); return; }
   cutSource = id;
   if (await openViewer(rec, id)) viewer.setMode('crop');
@@ -1376,7 +1400,7 @@ $('#v-crop').addEventListener('click', async () => {
   const { blob, img: tmpImg } = await viewer.cropBlob(sticker);
   try { tmpImg.close(); } catch (_) {}
   viewer.close();
-  const old = await db.get('photos', oldId);
+  const old = await getPhoto(oldId);
   const rec = await importPhoto(new File([blob], 'photo.png', { type: sticker ? 'image/png' : 'image/jpeg' }), sticker);
   rec.sticker = sticker;
   if (old && old.idea) rec.idea = true;
@@ -1672,7 +1696,7 @@ async function setupRemix() {
   $('#remix').hidden = !remixApi;
   if (!remixApi) return;
   $$('.f-brief').forEach((t) => (t.value = meta.brief || ''));
-  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea);
+  const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter((r) => r && !r.idea);
   const row = $('#remix-photos');
   row.innerHTML = '';
   for (const r of recs.slice(-remixApi.maxImages)) {
@@ -1756,7 +1780,7 @@ $('#btn-remix-save').addEventListener('click', async () => {
 async function boardIdea() {
   await setupRemix();
   if (!remixApi) { toast('Ideas need the app opened as your Claude artifact'); return; }
-  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea);
+  const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter((r) => r && !r.idea);
   if (!recs.length && !(meta.brief || '').trim()) { toast('Add some inspo photos (or what the client wants) first'); return; }
   const btn = $('#mood-idea');
   btn.disabled = true;
@@ -1779,7 +1803,7 @@ $('#mood-idea').addEventListener('click', boardIdea);
 $('#mood-draw').addEventListener('click', () => mood.setDraw(mood.drawMode ? null : 'pen'));
 async function runRemix(again) {
   if (!remixApi) return;
-  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter((r) => r && !r.idea).slice(-remixApi.maxImages);
+  const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter((r) => r && !r.idea).slice(-remixApi.maxImages);
   const brief = (meta.brief || '').trim();
   if (!recs.length && !brief) return;
   if (!again) remixHistory = [];
@@ -2279,7 +2303,7 @@ function syncWizShapes() {
 }
 async function syncWizPhotos() {
   const box = $('#wiz-photos');
-  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
+  const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter(Boolean);
   box.innerHTML = '';
   for (const r of recs) box.append(Object.assign(document.createElement('img'), { src: await thumbURL(r), alt: 'Inspo photo' }));
   if (!recs.length) box.append(Object.assign(document.createElement('span'), { className: 'wiz-sub', textContent: 'No photos yet. You can add them later too.' }));
@@ -2491,7 +2515,7 @@ async function exportImage(format = exportFormat) {
     if (!boardOn) { showBoard(true); await new Promise((r) => setTimeout(r, 400)); }
     c = await mood.renderPost(format === 'boardstory' ? 'story' : 'post');
   } else if (format === 'mood') {
-    const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
+    const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter(Boolean);
     const imgs = (await Promise.all(recs.slice(-6).map((r) => createImageBitmap(r.blob).catch(() => null)))).filter(Boolean);
     // colour cards: the set's colours, most used first; fall back to colours sampled from the nails
     const painted = nailColours().map((hex) => { const g = gels.find((x) => x.hex.toLowerCase() === hex.toLowerCase()); return { hex, name: g ? g.name : '' }; });
@@ -2840,6 +2864,7 @@ async function start() {
   if (!(await db.get('kv', 'toured').catch(() => true))) startTour();
   cloud.init().then((on) => {
     if (on && cloud.downloads) $('#btn-share').hidden = true;
+    if (on && boardOn) { lostWarned = false; mood.render(); } // photos lost on this phone come back from the account copy
   });
 }
 start();

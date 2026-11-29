@@ -36,10 +36,46 @@ function tx(store, mode, fn) {
   );
 }
 
+// Safari (iPhone) can lose the file behind a Blob saved in IndexedDB, most of all for a page running
+// inside another site: the record is still there but its picture can no longer be read. Raw bytes
+// are kept inside the database itself, so pictures are saved as bytes and turned back into Blobs on reading.
+const isPlain = (v) => v && typeof v === 'object' && (v.constructor === Object || Array.isArray(v));
+async function pack(v) {
+  if (v instanceof Blob) {
+    try { return { __bytes: await v.arrayBuffer(), type: v.type }; } catch (_) { return v; } // unreadable: keep as it was
+  }
+  if (Array.isArray(v)) return Promise.all(v.map(pack));
+  if (isPlain(v)) {
+    const out = {};
+    for (const [k, x] of Object.entries(v)) out[k] = await pack(x);
+    return out;
+  }
+  return v;
+}
+function unpack(v) {
+  if (!v || typeof v !== 'object') return v;
+  if (v.__bytes instanceof ArrayBuffer) return new Blob([v.__bytes], { type: v.type || '' });
+  if (Array.isArray(v)) return v.map(unpack);
+  if (v.constructor === Object) {
+    const out = {};
+    for (const [k, x] of Object.entries(v)) out[k] = unpack(x);
+    return out;
+  }
+  return v;
+}
+/** True if a Blob's contents can still be read. */
+export async function readable(blob) {
+  if (!(blob instanceof Blob) || !blob.size) return false;
+  try { await blob.slice(0, 16).arrayBuffer(); return true; } catch (_) { return false; }
+}
+
 export const db = {
-  get: (store, key) => tx(store, 'readonly', (s) => s.get(key)),
-  all: (store) => tx(store, 'readonly', (s) => s.getAll()),
-  put: (store, value, key) => tx(store, 'readwrite', (s) => (key === undefined ? s.put(value) : s.put(value, key))),
+  get: async (store, key) => unpack(await tx(store, 'readonly', (s) => s.get(key))),
+  all: async (store) => unpack(await tx(store, 'readonly', (s) => s.getAll())),
+  put: async (store, value, key) => {
+    const v = await pack(value);
+    return tx(store, 'readwrite', (s) => (key === undefined ? s.put(v) : s.put(v, key)));
+  },
   del: (store, key) => tx(store, 'readwrite', (s) => s.delete(key)),
 };
 

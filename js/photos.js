@@ -45,17 +45,21 @@ export function loadImage(url) {
   });
 }
 
+// cached per photo and version (a repaired photo gets a fresh picture)
 const urlCache = new Map();
+const verKey = (rec) => `${rec.id}:${rec.blob ? rec.blob.size : 0}`;
 export function photoURL(rec) {
-  if (!urlCache.has(rec.id)) urlCache.set(rec.id, URL.createObjectURL(rec.blob));
-  return urlCache.get(rec.id);
+  const k = verKey(rec);
+  if (!urlCache.has(k)) urlCache.set(k, URL.createObjectURL(rec.blob));
+  return urlCache.get(k);
 }
 
 /** A lighter copy (longest side 900px) for the Board, so lots of photos stay quick to draw and drag. */
 const thumbCache = new Map();
 export function thumbURL(rec) {
-  if (!thumbCache.has(rec.id)) {
-    thumbCache.set(rec.id, (async () => {
+  const k = verKey(rec);
+  if (!thumbCache.has(k)) {
+    thumbCache.set(k, (async () => {
       try {
         const bmp = await createImageBitmap(rec.blob);
         const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
@@ -75,7 +79,7 @@ export function thumbURL(rec) {
       }
     })());
   }
-  return thumbCache.get(rec.id);
+  return thumbCache.get(k);
 }
 
 /**

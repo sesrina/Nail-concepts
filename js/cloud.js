@@ -2,7 +2,7 @@
 // The local IndexedDB copy stays the working copy; each set is mirrored to the viewer's
 // private documents, with images stored as assets. Elsewhere (GitHub Pages, localhost)
 // this is inert and the app works purely on-device.
-import { db as local } from './store.js';
+import { db as local, readable } from './store.js';
 
 const PUSH_DELAY = 2500;
 
@@ -151,16 +151,21 @@ export class Cloud {
     this.hooks.remoteSet(rec);
   }
 
+  /** Make sure this phone has a readable copy of a photo, downloading it again if the saved one was lost. */
   async ensurePhoto(id) {
-    if (await local.get('photos', id)) return;
+    const mine = await local.get('photos', id);
+    if (mine && (await readable(mine.blob))) return mine;
     let body = this.cloudPhotos.get(id);
     if (!body) {
       const s = await this.photosCol.doc(id).get().catch(() => null);
       body = s && s.exists ? s.data() : null;
     }
-    if (!body) return;
+    if (!body) return mine || null;
     const blob = await this._blob(body.asset);
-    if (blob) await local.put('photos', { id, blob, w: body.w, h: body.h, created: body.created, asset: body.asset });
+    if (!blob) return mine || null;
+    const rec = { ...(mine || {}), id, blob, w: body.w, h: body.h, created: body.created, asset: body.asset };
+    await local.put('photos', rec);
+    return rec;
   }
 
   // ---------------------------------------------------------------- pushing
