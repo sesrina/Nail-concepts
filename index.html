@@ -577,7 +577,7 @@
       <button data-vmode="crop"><svg><use href="#i-crop"/></svg>Crop</button>
     </div>
     <button class="icon-btn light pick-only" id="v-delete" aria-label="Remove from board"><svg><use href="#i-trash"/></svg></button>
-    <button class="v-accept crop-only" id="v-accept" aria-label="Add this piece to the board">✓ Add</button>
+    <button class="v-accept crop-only" id="v-accept" aria-label="Crop this photo">✓ Crop</button>
   </div>
   <canvas></canvas>
   <div class="loupe" hidden><canvas></canvas><span class="hex"></span></div>
@@ -593,10 +593,11 @@
       <div class="v-palette" id="v-palette"></div>
       <button class="text-btn" id="v-palette-save" hidden>Save all to gels</button>
     </div>
-    <p class="vhint crop-only">Drag a box around just the part you want, like one nail. Drag inside it to move it, or a corner to resize.</p>
+    <p class="vhint crop-only">Drag a box around the part you want to keep. <b>Crop this photo</b> trims it; <b>Keep both</b> leaves the original and adds the piece as a new photo.</p>
     <label class="crop-only v-check"><input type="checkbox" id="v-cutout"> Make it a sticker (removes a plain background)</label>
+    <button class="pill-btn big full crop-only v-crop" id="v-crop">✓ Crop this photo</button>
     <div class="crop-only v-actions">
-      <button class="pill-btn primary big" id="v-board"><svg><use href="#i-board"/></svg>Add to board</button>
+      <button class="pill-btn primary big" id="v-board"><svg><use href="#i-board"/></svg>Keep both</button>
       <button class="pill-btn primary big" id="v-place"><svg><use href="#i-nail"/></svg>Place on nail</button>
     </div>
   </div>

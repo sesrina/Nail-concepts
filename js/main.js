@@ -426,7 +426,7 @@ function syncMoodTools() {
       cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
       bar.append(cb);
     }
-    if (kind === 'photo') bar.append(moodBtn('© Credit', () => openCreditFor(boardPhotoId())), moodBtn('✂ Cut out a piece', () => cutFromBoard()), moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
+    if (kind === 'photo') bar.append(moodBtn('✂ Crop', () => cutFromBoard()), moodBtn('© Credit', () => openCreditFor(boardPhotoId())), moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
     if (kind !== 'nails') bar.append(moodBtn('Copy', () => mood.duplicate()));
     bar.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
     bar.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
@@ -1238,7 +1238,44 @@ async function cutFromBoard() {
   await openViewer(rec);
   viewer.setMode('crop');
 }
-$('#v-accept').addEventListener('click', () => $('#v-board').click());
+$('#v-accept').addEventListener('click', () => $('#v-crop').click());
+// ✓ Crop: trims the photo itself. The cropped version takes the original's place in the set, on the
+// Board (same spot) and in the credits, so there's nothing left over to delete.
+$('#v-crop').addEventListener('click', async () => {
+  const oldId = viewerRec && viewerRec.id;
+  if (!oldId) return;
+  const sticker = $('#v-cutout').checked;
+  const { blob, img: tmpImg } = await viewer.cropBlob(sticker);
+  try { tmpImg.close(); } catch (_) {}
+  viewer.close();
+  const old = await db.get('photos', oldId);
+  const rec = await importPhoto(new File([blob], 'photo.png', { type: sticker ? 'image/png' : 'image/jpeg' }), sticker);
+  rec.sticker = sticker;
+  if (old && old.idea) rec.idea = true;
+  await db.put('photos', rec);
+  cloud.pushPhoto(rec).catch(() => {});
+  meta.board = meta.board.map((id) => (id === oldId ? rec.id : id));
+  const m = meta.mood;
+  if (m) {
+    if (m.items && m.items[oldId]) { m.items[rec.id] = { ...m.items[oldId], crop: null }; delete m.items[oldId]; }
+    for (const c of m.copies || []) if (c.of === oldId) c.of = rec.id;
+  }
+  if (meta.credits && meta.credits[oldId]) { meta.credits[rec.id] = meta.credits[oldId]; delete meta.credits[oldId]; }
+  if (mood.selected === oldId) mood.selected = rec.id;
+  markDirty();
+  renderBoard();
+  if (boardOn) await mood.render();
+  cutSource = null;
+  toast(sticker ? 'Cropped into a sticker' : 'Photo cropped', 'Undo', async () => {
+    meta.board = meta.board.map((id) => (id === rec.id ? oldId : id));
+    if (m && m.items && m.items[rec.id]) { m.items[oldId] = m.items[rec.id]; delete m.items[rec.id]; }
+    for (const c of (m && m.copies) || []) if (c.of === rec.id) c.of = oldId;
+    if (meta.credits && meta.credits[rec.id]) { meta.credits[oldId] = meta.credits[rec.id]; delete meta.credits[rec.id]; }
+    markDirty();
+    renderBoard();
+    if (boardOn) await mood.render();
+  }, 6000);
+});
 $('#v-board').addEventListener('click', async () => {
   const sticker = $('#v-cutout').checked;
   const { blob, img: tmpImg } = await viewer.cropBlob(sticker);
@@ -1255,7 +1292,7 @@ $('#v-board').addEventListener('click', async () => {
   if (!boardOn) showBoard(true);
   await mood.placeNear(rec.id, cutSource || meta.board[0]);
   cutSource = null;
-  toast(sticker ? 'Sticker added to the board' : 'Piece added to the board');
+  toast(sticker ? 'Sticker added; the original photo is still there too' : 'Piece added; the original photo is still there too');
 });
 $('#v-place').addEventListener('click', async () => {
   const { blob, img } = await viewer.cropBlob($('#v-cutout').checked);
