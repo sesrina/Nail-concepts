@@ -29,6 +29,7 @@ function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''
 
 let meta = newMeta();
 let boardOn = false; // the brain-dump board is showing
+let boardColourPick = false; // the colour sheet was opened from the Board's Colour button
 let gels = [];
 let prevTool = 'brush';
 
@@ -396,7 +397,7 @@ function syncMoodTools() {
     const widths = [[2.5, 'Thin'], [4, 'Medium'], [7, 'Thick']];
     const cur = widths.find(([w]) => w === mood.penWidth) || widths[1];
     bar.append(moodBtn('Line: ' + cur[1], () => { mood.penWidth = widths[(widths.indexOf(cur) + 1) % widths.length][0]; syncMoodTools(); }));
-    const cb = moodBtn('Colour', () => { colourTarget = 'main'; openSheet('sheet-colour'); });
+    const cb = moodBtn('Colour', () => { boardColourPick = false; colourTarget = 'main'; openSheet('sheet-colour'); });
     cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
     bar.append(cb);
     const u = moodBtn('↶ Undo', () => mood.undo()); u.disabled = !mood.undoStack.length;
@@ -476,7 +477,15 @@ function showBoard(on) {
 }
 $('#mood-text').addEventListener('click', () => mood.addText(editor.colour === '#ffffff' ? '#2b2626' : editor.colour));
 $('#mood-note').addEventListener('click', () => mood.addNote());
-$('#mood-swatch').addEventListener('click', () => mood.addSwatch(editor.colour));
+// Colour on the Board opens the picker; pick any colour (or a gel), then add it
+$('#mood-swatch').addEventListener('click', () => { boardColourPick = true; colourTarget = 'main'; openSheet('sheet-colour'); });
+$('#btn-colour-board').addEventListener('click', () => {
+  boardColourPick = false;
+  closeSheets();
+  mood.addSwatch(editor.colour);
+  $('#mood-swatch-c').style.setProperty('--c', editor.colour);
+  toast(`${editor.colour.toUpperCase()} added to the board`);
+});
 $('#mood-photo').addEventListener('click', () => $('#mood-files').click());
 $('#mood-files').addEventListener('change', async (e) => {
   await addFiles(e.target.files);
@@ -593,13 +602,15 @@ function openSheet(id) {
   $('#backdrop').hidden = false;
   const s = $('#' + id);
   s.scrollTop = 0;
-  if (id === 'sheet-colour') { hsv = rgbToHsv(hexToRgb(curColour())); syncPicker(); $('#sheet-colour h2').textContent = colourTarget === 'gradient' ? 'Second gradient colour' : 'Colour'; }
+  if (id === 'sheet-colour') { $('#btn-colour-board').hidden = !(boardOn && boardColourPick); $('#btn-pick-canvas').hidden = boardOn; hsv = rgbToHsv(hexToRgb(curColour())); syncPicker(); $('#sheet-colour h2').textContent = colourTarget === 'gradient' ? 'Second gradient colour' : 'Colour'; }
   if (id === 'sheet-shape') syncShapeSheet();
   if (id === 'sheet-details') syncDetails();
   if (id === 'sheet-board') renderBoard();
   if (id === 'sheet-layers') renderLayers();
 }
 function closeSheets() {
+  boardColourPick = false;
+  if (boardOn) $('#mood-swatch-c').style.setProperty('--c', editor.colour);
   if (colourTarget !== 'main') { colourTarget = 'main'; hsv = rgbToHsv(hexToRgb(editor.colour)); syncUI(); }
   $$('.sheet').forEach((s) => (s.hidden = true));
   $('#backdrop').hidden = true;
