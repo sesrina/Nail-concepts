@@ -1163,18 +1163,49 @@ document.addEventListener('drop', async (e) => {
 });
 $('#file-camera').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
 
-async function openViewer(rec) {
+async function openViewer(rec, cardId = null) {
   viewerRec = rec;
   $('#v-cutout').checked = false;
   $('#v-picked').hidden = true;
   try {
     return await openViewerNow(rec);
   } catch (err) {
-    console.warn(err);
-    viewer.close();
-    toast(/downloading/.test(err.message) ? err.message : 'That photo couldn\u2019t be opened. Try closing other apps, then tap it again.', null, null, 5000);
-    return false;
+    console.warn('photo would not open, repairing', err);
   }
+  // the saved copy on this phone can't be read: get a fresh copy and save it over the broken one
+  const fixed = await repairPhoto(rec, cardId);
+  if (fixed) {
+    viewerRec = fixed;
+    try { return await openViewerNow(fixed); } catch (err) { console.warn(err); }
+  }
+  viewer.close();
+  toast(!rec.blob ? 'This photo is still downloading. Try again in a moment.' : 'That photo couldn\u2019t be opened. Try adding it to the Board again.', null, null, 5000);
+  return false;
+}
+/** A readable copy of a photo: first from your account, otherwise from the picture already showing on the Board. */
+async function repairPhoto(rec, cardId) {
+  let blob = null;
+  const asset = rec.asset || ((cloud.cloudPhotos && cloud.cloudPhotos.get(rec.id)) || {}).asset;
+  if (asset && cloud.ready) {
+    try { const b = await cloud._blob(asset); if (b) { const t = await createImageBitmap(b); t.close && t.close(); blob = b; } } catch (_) { blob = null; }
+  }
+  if (!blob) {
+    const shown = [...document.querySelectorAll('.mood-card img')].find((im) => im.closest('.mood-card').dataset.id === (cardId || rec.id));
+    if (shown && shown.complete && shown.naturalWidth) {
+      const c = document.createElement('canvas');
+      c.width = shown.naturalWidth;
+      c.height = shown.naturalHeight;
+      try {
+        c.getContext('2d').drawImage(shown, 0, 0);
+        blob = await canvasToBlob(c, rec.sticker ? 'image/png' : 'image/jpeg', 0.92);
+      } catch (_) { blob = null; }
+      c.width = c.height = 0;
+    }
+  }
+  if (!blob) return null;
+  const fixed = { ...rec, blob };
+  await db.put('photos', fixed).catch(() => {});
+  return fixed;
 }
 function openViewerNow(rec) {
   return viewer.open(rec, {
@@ -1310,7 +1341,7 @@ async function cutFromBoard() {
   if ((!rec || !rec.blob) && cloud.ready) { await cloud.ensurePhoto(copyOf).catch(() => {}); rec = await db.get('photos', copyOf); }
   if (!rec) { toast('That photo isn\u2019t on this phone yet. Try again in a moment.'); return; }
   cutSource = id;
-  if (await openViewer(rec)) viewer.setMode('crop');
+  if (await openViewer(rec, id)) viewer.setMode('crop');
 }
 $('#v-accept').addEventListener('click', () => $('#v-crop').click());
 // ✓ Crop: trims the photo itself. The cropped version takes the original's place in the set, on the

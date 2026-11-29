@@ -23,17 +23,25 @@ export async function importPhoto(file, keepAlpha = false) {
   return rec;
 }
 
-/** Decode a stored photo: a bitmap where the browser can, otherwise a plain <img> (older iPhones, odd files). */
-async function decodePhoto(rec) {
+/** Decode a stored photo: a bitmap where the browser can, otherwise a plain <img> (iPhones can refuse one way and allow the other). */
+export async function decodePhoto(rec) {
   if (!rec || !rec.blob) throw new Error('This photo is still downloading. Try again in a moment.');
-  try { return await createImageBitmap(rec.blob); } catch (_) { /* fall back below */ }
-  const url = URL.createObjectURL(rec.blob);
+  // some saved photos lost their file type, which Safari needs
+  const blob = rec.blob.type ? rec.blob : new Blob([rec.blob], { type: 'image/jpeg' });
+  try { return await createImageBitmap(blob); } catch (_) { /* fall back below */ }
+  const url = URL.createObjectURL(blob);
   try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return img;
+    return await loadImage(url);
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+/** Load an <img> by its load event (Safari's img.decode() can fail on pictures that show fine). */
+export function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => (img.naturalWidth ? resolve(img) : reject(new Error('empty image')));
+    img.onerror = () => reject(new Error('image failed to load'));
+    img.src = url;
+  });
 }
 
 const urlCache = new Map();
