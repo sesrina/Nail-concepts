@@ -1167,7 +1167,17 @@ async function openViewer(rec) {
   viewerRec = rec;
   $('#v-cutout').checked = false;
   $('#v-picked').hidden = true;
-  await viewer.open(rec, {
+  try {
+    return await openViewerNow(rec);
+  } catch (err) {
+    console.warn(err);
+    viewer.close();
+    toast(/downloading/.test(err.message) ? err.message : 'That photo couldn\u2019t be opened. Try closing other apps, then tap it again.', null, null, 5000);
+    return false;
+  }
+}
+function openViewerNow(rec) {
+  return viewer.open(rec, {
     onPick: (hex) => {
       setColour(hex);
       $('#v-picked').hidden = false;
@@ -1296,11 +1306,11 @@ let cutSource = null;
 async function cutFromBoard() {
   const id = mood.selected;
   const copyOf = (mood.mood.copies.find((c) => c.id === id) || {}).of || id;
-  const rec = await db.get('photos', copyOf);
-  if (!rec) return;
+  let rec = await db.get('photos', copyOf);
+  if ((!rec || !rec.blob) && cloud.ready) { await cloud.ensurePhoto(copyOf).catch(() => {}); rec = await db.get('photos', copyOf); }
+  if (!rec) { toast('That photo isn\u2019t on this phone yet. Try again in a moment.'); return; }
   cutSource = id;
-  await openViewer(rec);
-  viewer.setMode('crop');
+  if (await openViewer(rec)) viewer.setMode('crop');
 }
 $('#v-accept').addEventListener('click', () => $('#v-crop').click());
 // ✓ Crop: trims the photo itself. The cropped version takes the original's place in the set, on the

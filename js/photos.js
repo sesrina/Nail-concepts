@@ -23,6 +23,19 @@ export async function importPhoto(file, keepAlpha = false) {
   return rec;
 }
 
+/** Decode a stored photo: a bitmap where the browser can, otherwise a plain <img> (older iPhones, odd files). */
+async function decodePhoto(rec) {
+  if (!rec || !rec.blob) throw new Error('This photo is still downloading. Try again in a moment.');
+  try { return await createImageBitmap(rec.blob); } catch (_) { /* fall back below */ }
+  const url = URL.createObjectURL(rec.blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+
 const urlCache = new Map();
 export function photoURL(rec) {
   if (!urlCache.has(rec.id)) urlCache.set(rec.id, URL.createObjectURL(rec.blob));
@@ -139,30 +152,46 @@ export class PhotoViewer {
   }
 
   async open(rec, handlers) {
-    document.body.classList.add('viewer-open');
     this.rec = rec;
     this.handlers = handlers;
     this._free();
-    const full = await createImageBitmap(rec.blob);
-    const kk = Math.min(1, 1600 / Math.max(full.width, full.height));
-    if (kk < 1) {
-      this.bmp = await createImageBitmap(full, { resizeWidth: Math.round(full.width * kk), resizeHeight: Math.round(full.height * kk), resizeQuality: 'high' });
-      freeBitmap(full);
-    } else this.bmp = full;
+    // Load the photo first. Only once it's ready is the app hidden behind it, so a photo that
+    // can't be read never leaves a blank screen.
+    const img = await decodePhoto(rec);
+    if (this.rec !== rec) { freeBitmap(img); return false; } // another photo was opened meanwhile
+    const iw = img.width, ih = img.height;
+    const kk = Math.min(1, 1600 / Math.max(iw, ih));
+    // the working copy is a plain canvas (iPhones don't all support resizing a bitmap while decoding)
     const src = document.createElement('canvas');
-    src.width = this.bmp.width;
-    src.height = this.bmp.height;
+    src.width = Math.max(1, Math.round(iw * kk));
+    src.height = Math.max(1, Math.round(ih * kk));
     const g = src.getContext('2d', { willReadFrequently: true });
-    g.drawImage(this.bmp, 0, 0);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, src.width, src.height);
+    freeBitmap(img);
+    if (img instanceof HTMLImageElement) img.src = '';
+    this.bmp = src;
     this.src = src;
     this.srcCtx = g;
-    const w = this.bmp.width, h = this.bmp.height;
+    const w = src.width, h = src.height;
     const cw = Math.min(w, h) * 0.5;
     this.crop = { x: (w - cw * 0.7) / 2, y: (h - cw) / 2, w: cw * 0.7, h: cw };
     this.isOpen = true;
     this.root.hidden = false;
+    document.body.classList.add('viewer-open');
+    this.fit = null;
     this.setMode('pick');
-    requestAnimationFrame(() => this._layout());
+    this._layoutSoon();
+    return true;
+  }
+  /** Lay out once the screen has its real size (it can be 0 for a frame on iPhone). */
+  _layoutSoon(tries = 0) {
+    requestAnimationFrame(() => {
+      if (!this.isOpen) return;
+      const r = this.cv.getBoundingClientRect();
+      if ((r.width < 40 || r.height < 40) && tries < 30) { this._layoutSoon(tries + 1); return; }
+      this._layout();
+    });
   }
 
   close() {
@@ -177,7 +206,7 @@ export class PhotoViewer {
     this.cv.height = 0;
   }
   _free() {
-    freeBitmap(this.bmp);
+    if (this.bmp !== this.src) freeBitmap(this.bmp);
     freeCanvas(this.src);
     freeCanvas(this.preview);
     this.bmp = null;
@@ -194,7 +223,9 @@ export class PhotoViewer {
   }
 
   _layout() {
+    if (!this.bmp) return;
     const r = this.cv.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) return;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.cv.width = Math.round(r.width * this.dpr);
     this.cv.height = Math.round(r.height * this.dpr);
