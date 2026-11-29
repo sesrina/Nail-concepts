@@ -10,7 +10,7 @@ the fewest lamp rounds, inspo credits, and ✨ Claude ideas.
 
 - **Published app:** https://claude.ai/artifact/XgVFXtaA8pDAzhzEPYMzLs
 - **Published guide:** https://claude.ai/artifact/7ZcBdzbSGvXKehYRPgBCF5 (from `guide.html`)
-- **Branch:** `claude/hopeful-knuth-u0ecbx`
+- **Branch:** `claude/clever-babbage-4yef1v` (earlier work: `claude/hopeful-knuth-u0ecbx`)
 
 ## Code map
 Static PWA, plain ES modules, no build step. IndexedDB stores: `sets`, `photos`, `kv`.
@@ -28,7 +28,7 @@ Static PWA, plain ES modules, no build step. IndexedDB stores: `sets`, `photos`,
 | `js/mood.js` | Board: cards, snapping, undo, drawing/arrows, post export, credit captions |
 | `js/photos.js` | Photo import and the cropper (`PhotoViewer`) |
 | `js/cloud.js` | Syncs sets and photos to the artifact's database |
-| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v63`) on every release.** |
+| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v64`) on every release.** |
 
 Gotchas:
 - Photo docs only sync `asset, w, h, created`, so photo credits live on the set (`meta.credits`).
@@ -53,14 +53,17 @@ Gotchas:
 - Tests use Playwright with the iPhone 13 device and skip the tour (`#tour-skip`).
   They need an `inspo/` folder of sample photos (not in the repo).
 
+## Done in v64
+- **?** help: `HELP` in `main.js` lists each screen's buttons (`[selector or emoji, name, text]`); the help sheet shows a copy of the real button. `?` buttons are added to every sheet that has a `HELP` entry.
+- Start a new set: `openWizard()` (client → shape & length → inspo → Board). `newSet()` opens it.
+- Favourites: `favs` in kv `favs` (local only, not synced); hearts on Quick looks and French styles.
+- Undo messages: `Editor._describe()` emits `undone` with what changed; `main.js` turns it into "Undone: French tip on right ring".
+- Board toolbar: Undo, Redo, Make a post, More (Layout, Background, Credits); for a selected thing, the main actions plus More (Copy, order, Lock, Delete).
+
 ## Ideas not done yet
 1. Use the quick model (`modelTier: 'quick'`) for ✨ Look for credit, and add a "quick idea" option, to save usage.
-2. A small **?** on each screen explaining its buttons.
-3. "Start a new set" helper: client name → shape & length → inspo → Board.
-4. Favourite (♥) looks and French styles shown first.
-5. Clearer undo toasts ("Undone: French tip on ring").
-6. Tidier Board toolbar with a **More** button.
-7. Later: a "Send to social app" export of the Board and credits, for a separate social media app.
+2. Sync favourites to the account like gels.
+3. Later: a "Send to social app" export of the Board and credits, for a separate social media app.
 
 ## How the owner likes to work
 - Visual learner: show pictures/steps rather than text.

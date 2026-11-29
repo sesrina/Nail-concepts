@@ -278,18 +278,68 @@ $('#btn-colour2').addEventListener('click', () => { colourTarget = 'gradient'; o
 $('#btn-lasso').addEventListener('click', () => { editor.lassoMode = !editor.lassoMode; editor.deselect(); syncUI(); });
 // guides
 $('#btn-guides').addEventListener('click', () => { editor.guides = !editor.guides; editor.requestRender(); syncUI(); });
-editor.addEventListener('gesture', (e) => toast(e.detail === 'undo' ? 'Undone' : 'Redone'));
+// "Undone: French tip on ring" so you can see what came back
+editor.addEventListener('undone', (e) => {
+  const { redo, kind, art, where } = e.detail;
+  const name = art && (art === 'photo' ? 'photo' : art === 'text' ? 'words' : (ART_LABEL[art] || art));
+  const hands = new Set(where.map((w) => w.hand));
+  const on = where.length === 10 ? 'all nails' : where.length === 5 && hands.size === 1 ? `the ${where[0].hand === 'R' ? 'right' : 'left'} hand` : where.length > 1 ? `${where.length} nails`
+    : where.length ? `${where[0].hand === 'R' ? 'right' : 'left'} ${FINGERS[where[0].finger].toLowerCase()}` : 'this nail';
+  const what = {
+    add: redo ? `${name} back` : name,
+    remove: redo ? `removing ${name}` : `${name} is back`,
+    edit: `change to ${name}`,
+    finish: `${art} finish`,
+    shape: 'shape change',
+    layer: 'layer change',
+    paint: 'painting',
+  }[kind];
+  toast(`${redo ? 'Redone' : 'Undone'}: ${what} on ${on}`, redo ? 'Undo' : 'Redo', () => (redo ? editor.undo() : editor.redo()), 2600);
+});
 $('#item-dup').addEventListener('click', () => editor.duplicateItem());
 $('#item-clear').addEventListener('click', () => editor.recolourItem(null));
-for (const row of ['#row-french-style', '#item-fstyle']) {
-  const dbl = Object.assign(document.createElement('button'), { textContent: 'Double line', className: 'toggle' });
-  dbl.dataset.fdouble = '1';
-  $(row).append(dbl);
-  for (const st of FRENCH_STYLES) {
-    const b = Object.assign(document.createElement('button'), { textContent: st.label });
-    b.dataset.fstyle = st.id;
-    $(row).append(b);
+// ---- favourites: a heart on Quick looks and French styles puts them first
+let favs = { looks: [], french: [] };
+const isFav = (kind, id) => favs[kind].includes(id);
+function toggleFav(kind, id) {
+  favs[kind] = isFav(kind, id) ? favs[kind].filter((x) => x !== id) : [id, ...favs[kind]];
+  db.put('kv', favs, 'favs').catch(() => {});
+  toast(isFav(kind, id) ? '♥ Added to favourites: it shows first now' : 'Removed from favourites');
+}
+const favFirst = (kind, list) => [...list.filter((x) => isFav(kind, x.id)).sort((a, b) => favs[kind].indexOf(a.id) - favs[kind].indexOf(b.id)), ...list.filter((x) => !isFav(kind, x.id))];
+function heart(kind, id) {
+  const h = Object.assign(document.createElement('span'), { className: 'fav' + (isFav(kind, id) ? ' on' : ''), textContent: isFav(kind, id) ? '♥' : '♡' });
+  h.setAttribute('role', 'button');
+  h.dataset.fav = id;
+  h.setAttribute('aria-label', isFav(kind, id) ? 'Remove from favourites' : 'Add to favourites');
+  return h;
+}
+function buildFrenchRows() {
+  for (const row of ['#row-french-style', '#item-fstyle']) {
+    $(row).innerHTML = '';
+    const dbl = Object.assign(document.createElement('button'), { textContent: 'Double line', className: 'toggle' });
+    dbl.dataset.fdouble = '1';
+    $(row).append(dbl);
+    for (const st of favFirst('french', FRENCH_STYLES)) {
+      const b = Object.assign(document.createElement('button'), { textContent: st.label });
+      b.dataset.fstyle = st.id;
+      b.append(heart('french', st.id));
+      $(row).append(b);
+    }
   }
+}
+buildFrenchRows();
+for (const row of ['#row-french-style', '#item-fstyle']) {
+  $(row).addEventListener('click', (e) => {
+    const h = e.target.closest('[data-fav]');
+    if (!h) return;
+    e.stopImmediatePropagation();
+    toggleFav('french', h.dataset.fav);
+    buildFrenchRows();
+    $(row).scrollLeft = 0;
+    syncUI();
+    if (editor.selected && editor.selected.item.art === 'b_french') syncItemSliders();
+  }, true);
 }
 // restyle the selected French tip
 $('#item-fstyle').addEventListener('click', (e) => {
@@ -411,11 +461,11 @@ function syncMoodTools() {
   if (!kind) {
     const u = moodBtn('↶ Undo', () => mood.undo()); u.disabled = !mood.undoStack.length;
     const r = moodBtn('↷ Redo', () => mood.redo()); r.disabled = !mood.redoStack.length;
+    // only the everyday buttons; Layout, Background and Credits live under More
+    const inMore = ['more', 'layout', 'bg'].includes(moodPop);
     bar.append(u, r,
-      moodBtn('Layout', () => toggleMoodPop('layout'), moodPop === 'layout' ? 'on' : ''),
-      moodBtn('Background', () => toggleMoodPop('bg'), moodPop === 'bg' ? 'on' : ''),
-      moodBtn('© Credits', () => copyCredits()),
-      moodBtn('Make a post', () => toggleMoodPop('post'), 'primary'));
+      moodBtn('Make a post', () => toggleMoodPop('post'), 'primary'),
+      moodBtn('More ▾', () => toggleMoodPop(inMore ? null : 'more'), inMore ? 'on' : ''));
   } else {
     const pos = mood.selectedPos || {};
     bar.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: NAMES[kind] }));
@@ -426,11 +476,9 @@ function syncMoodTools() {
       cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
       bar.append(cb);
     }
-    if (kind === 'photo') bar.append(moodBtn('✂ Crop', () => cutFromBoard()), moodBtn('© Credit', () => openCreditFor(boardPhotoId())), moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
-    if (kind !== 'nails') bar.append(moodBtn('Copy', () => mood.duplicate()));
-    bar.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
-    bar.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
-    bar.append(moodBtn(kind === 'photo' || kind === 'nails' ? 'Take off board' : 'Delete', () => mood.removeSelected(), 'danger'));
+    if (kind === 'photo') bar.append(moodBtn('✂ Crop', () => cutFromBoard()), moodBtn('© Credit', () => openCreditFor(boardPhotoId())));
+    const open = moodPop === 'item';
+    bar.append(moodBtn('More ▾', () => toggleMoodPop(open ? null : 'item'), open ? 'on' : ''));
     bar.append(moodBtn('Done', () => mood.select(null)));
   }
   $('#mood-tip').textContent = kind === 'nails' ? 'Tap "Design these nails" to go back and keep designing.'
@@ -443,9 +491,24 @@ function toggleMoodPop(which) { moodPop = moodPop === which ? null : which; sync
 function syncMoodPop() {
   const pop = $('#mood-pop');
   pop.innerHTML = '';
-  pop.hidden = !moodPop || !!mood.selectedKind;
+  const kind = mood.selectedKind;
+  if (kind && moodPop !== 'item') moodPop = null;
+  if (!kind && moodPop === 'item') moodPop = null;
+  pop.hidden = !moodPop;
   if (pop.hidden) return;
-  if (moodPop === 'bg') {
+  const back = () => moodBtn('‹', () => toggleMoodPop('more'));
+  if (moodPop === 'item') {
+    // the less-used options for the selected thing
+    const pos = mood.selectedPos || {};
+    if (kind === 'photo') pop.append(moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
+    if (kind !== 'nails') pop.append(moodBtn('Copy', () => mood.duplicate()));
+    pop.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
+    pop.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
+    pop.append(moodBtn(kind === 'photo' || kind === 'nails' ? 'Take off board' : 'Delete', () => mood.removeSelected(), 'danger'));
+  } else if (moodPop === 'more') {
+    pop.append(moodBtn('Layout', () => toggleMoodPop('layout')), moodBtn('Background', () => toggleMoodPop('bg')), moodBtn('© Credits', () => copyCredits()));
+  } else if (moodPop === 'bg') {
+    pop.append(back());
     pop.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: 'Background' }));
     for (const b of BOARD_BGS) {
       const sw = Object.assign(document.createElement('button'), { className: 'bgsw' + (mood.mood.bg === b.id ? ' on' : '') });
@@ -455,6 +518,7 @@ function syncMoodPop() {
       pop.append(sw);
     }
   } else if (moodPop === 'layout') {
+    pop.append(back());
     pop.append(Object.assign(document.createElement('span'), { className: 'mood-lbl', textContent: 'Lay out as' }));
     for (const l of LAYOUTS) pop.append(moodBtn(l.label, async () => {
       if (await askConfirm(`Rearrange the board as "${l.label}"? (You can undo it.)`, 'Rearrange')) { mood.applyLayout(l.id); moodPop = null; syncMoodTools(); }
@@ -1419,7 +1483,7 @@ function layerThumb(drawFn, nail) {
   g.stroke(nailPath(editor.shapeOf(nail), editor.length, 1));
   return c;
 }
-const ART_LABEL = { ...Object.fromEntries([...STAMPS, ...PATTERNS, ...GEL3D].map((s) => [s.id, s.label])), ...BASICS };
+const ART_LABEL = { ...Object.fromEntries([...STAMPS, ...PATTERNS, ...GEL3D, ...GEMS].map((s) => [s.id, s.label])), ...BASICS };
 function iconBtn(icon, label, fn) {
   const b = document.createElement('button');
   b.className = 'icon-btn';
@@ -1748,7 +1812,9 @@ function renderLookPalettes() {
 function renderLookCats() {
   const row = $('#looks-cats');
   row.innerHTML = '';
-  for (const c of CATS) {
+  if (lookCat === 'fav' && !favs.looks.length) lookCat = 'all';
+  const cats = favs.looks.length ? [CATS[0], { id: 'fav', label: '♥ Favourites' }, ...CATS.slice(1)] : CATS;
+  for (const c of cats) {
     const b = Object.assign(document.createElement('button'), { textContent: c.label, className: c.id === lookCat ? 'on' : '' });
     b.addEventListener('click', () => { lookCat = c.id; renderLookCats(); renderLookThumbs(); });
     row.append(b);
@@ -1759,13 +1825,17 @@ function renderLookThumbs() {
   grid.innerHTML = '';
   const job = ++thumbJob;
   const shape = editor.shape, length = editor.length;
-  const cards = LOOKS.filter((l) => lookCat === 'all' || l.cat === lookCat).map((look) => {
+  const cards = favFirst('looks', LOOKS.filter((l) => lookCat === 'all' || (lookCat === 'fav' ? isFav('looks', l.id) : l.cat === lookCat))).map((look) => {
     const b = document.createElement('button');
     const cv = document.createElement('canvas');
     cv.width = 112; cv.height = 224;
     b.append(cv, document.createTextNode(look.label));
     if (look.hero) b.append(Object.assign(document.createElement('small'), { textContent: 'statement' }));
-    b.addEventListener('click', () => applyLook(look.id));
+    b.append(heart('looks', look.id));
+    b.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fav]')) { toggleFav('looks', look.id); renderLookCats(); renderLookThumbs(); return; }
+      applyLook(look.id);
+    });
     grid.append(b);
     return { look, cv };
   });
@@ -1888,6 +1958,7 @@ const TOUR = [
   ['i-undo', 'Oops? Undo', 'Tap the undo arrow at the top, or tap the screen with two fingers. Three fingers brings it back.'],
   ['i-heart-outline', 'Short on time?', 'Tap Quick looks for ready-made designs, a whole set in one tap, or an idea from your inspo photos.'],
   ['i-board', 'Your board', 'Board shows your nails next to your inspo. Add photos, notes and words, drag them around, then tap Make a post.'],
+  ['i-help', 'Not sure what a button does?', 'Tap the ? at the top of any screen. It shows each button and what it does.'],
   ['i-list', 'Make it for real', 'When you\u2019re happy, open \u22ef then How to recreate for the quickest step-by-step way to do the set.'],
 ];
 let tourStep = 0;
@@ -1910,6 +1981,277 @@ function endTour() {
 }
 $('#tour-next').addEventListener('click', () => { if (++tourStep >= TOUR.length) endTour(); else showTour(); });
 $('#tour-skip').addEventListener('click', endTour);
+
+// ====================================================================== "What can I do here?" help
+// Each screen lists its buttons: a copy of the real button, then what it does. [selector or emoji, name, what it does]
+const HELP = {
+  top: ['Top of the screen', [
+    ['#btn-gallery', 'Sets', 'All your saved sets. Everything saves by itself.'],
+    ['#btn-details', 'Set name', 'Client, appointment, press-on sizes and notes.'],
+    ['#btn-undo', 'Undo', 'Takes back your last change and tells you what came back. Or tap the screen with two fingers.'],
+    ['#btn-redo', 'Redo', 'Puts it back again. Or tap with three fingers.'],
+    ['#btn-more', 'More', 'How to recreate, Start a new set, Export, Mirror, Saved designs and more.'],
+    ['#seg-mode [data-mode="hand"]', 'Hand', 'See all five nails at once.'],
+    ['#seg-mode [data-mode="single"]', 'Detail', 'One nail, big, for fine work. ‹ › moves to the next nail.'],
+    ['#seg-mode [data-mode="board"]', 'Board', 'Your nails next to your inspo photos, notes and colours.'],
+    ['#seg-hand', 'Left / Right', 'Switch hands.'],
+  ]],
+  stage: ['On the nails', [
+    ['#btn-shape', 'Shape', 'Nail shape, length and skin tone.'],
+    ['#btn-layers', 'Layers', 'Every design piece and paint layer on this nail.'],
+    ['#btn-fit', 'Fit', 'Zooms back so you can see everything.'],
+    ['#btn-guides', 'Guides', 'Lines that help you place things in the middle.'],
+    ['#btn-balance', 'Check', 'Looks at colours and balance across the set.'],
+    ['#btn-looks', 'Quick looks', 'Ready-made designs and whole sets in one tap.'],
+  ]],
+  tools: ['Bottom tools', [
+    ['#toolbar [data-tool="brush"]', 'Brush', 'Paint freehand: round, liner, airbrush, blooming gel and more.'],
+    ['#toolbar [data-tool="eraser"]', 'Eraser', 'Rub out paint.'],
+    ['#toolbar [data-tool="fill"]', 'Fill', 'Colour a whole nail, gradients, aura and edge glow.'],
+    ['#toolbar [data-tool="shape"]', 'Art', 'French tips, dots, designs, gems, 3D gel, patterns and words.'],
+    ['#toolbar [data-tool="effect"]', 'Effects', 'Chrome, cat eye, glitter and finish (glossy or matte).'],
+    ['#toolbar [data-tool="photo"]', 'Select', 'Tap a piece you placed to move, size, turn or recolour it.'],
+    ['#btn-colour', 'Colour', 'Pick a colour or one of your saved gels.'],
+  ]],
+  brush: ['Brush options', [
+    ['#row-brushes [data-brush="round"]', 'Brush types', 'Round for general painting, Liner for thin lines, Airbrush for soft fades.'],
+    ['#row-brushes [data-brush="bloom"]', 'Blooming gel', 'Drop colour and watch it spread, then tap Cure to freeze it.'],
+    ['#row-brushes [data-brush="blend"]', 'Blend', 'Smudges colours together softly.'],
+    ['#row-brushes [data-pick]', 'Pick colour', 'Touch the nail to copy a colour from it.'],
+    ['#btn-mirror-draw', 'Mirror', 'Paint one side and the other side copies it.'],
+    ['#row-size', 'Size', 'How big the brush is.'],
+  ]],
+  eraser: ['Eraser options', [['#row-size', 'Size', 'How big the eraser is.']]],
+  fill: ['Fill options', [
+    ['#seg-fill', 'Fill types', 'Solid, Gradient, Aura (smoky centre), Edge glow and Outline.'],
+    ['#seg-fill + .pick-chip', 'Pick from nail', 'Copy a colour that is already on a nail.'],
+  ]],
+  shape: ['Art options', [
+    ['#art-tabs', 'Art tabs', 'Basics, Designs, Gems, 3D gel, Patterns and Text.'],
+    ['#row-shapes [data-shape="french"]', 'French tip', 'Pick a style, then tap a nail. Drag up or down for the depth.'],
+    ['♡', 'Heart', 'Tap the heart on a French style to make it a favourite. Favourites show first.'],
+    ['#item-done', 'Done', 'When you are moving a piece, Done puts it down.'],
+  ]],
+  effect: ['Effects options', [
+    ['#row-effects', 'Effects', 'Chrome, cat eye and more. Tap a nail for the whole nail, or drag to paint.'],
+    ['#strength', 'Strength', 'How strong the effect is.'],
+    ['#seg-finish', 'Finish', 'Glossy or matte top coat. All nails sets every nail.'],
+  ]],
+  photo: ['Select options', [
+    ['#btn-lasso', 'Lasso paint', 'Draw around paint to turn it into a piece you can move.'],
+    ['#btn-open-board', 'Add a photo', 'Add inspo photos to this set.'],
+    ['#item-dup', 'Duplicate', 'Makes a copy of the selected piece.'],
+    ['#item-flip', 'Flip', 'Mirror the piece left to right.'],
+    ['#item-delete', 'Remove', 'Take the piece off the nail.'],
+  ]],
+  board: ['The Board', [
+    ['#mood-photo', 'Photo', 'Add inspo photos to the Board.'],
+    ['#mood-note', 'Note', 'A sticky note for ideas.'],
+    ['#mood-text', 'Words', 'A big title or label.'],
+    ['#mood-swatch', 'Colour', 'Add a colour swatch.'],
+    ['#mood-draw', 'Draw', 'Pen, arrows and eraser right on the Board.'],
+    ['#mood-idea', '✨ Idea', 'Claude sketches an idea from your inspo. Just for inspiration.'],
+    ['↶', 'Undo / Redo', 'Take back or bring back a Board change.'],
+    ['📮', 'Make a post', 'Turn the Board into a picture for a post or story.'],
+    ['▾', 'More', 'Layout, Background and © Credits. When something is selected: Copy, Bring forward, Send back, Lock and Delete.'],
+    ['✂', 'Crop and © Credit', 'Tap a photo to trim it or credit the artist who made the nails.'],
+  ]],
+  'sheet-looks': ['Quick looks', [
+    ['#btn-remix', 'Get an idea', 'Claude looks at your inspo and sketches an idea. Your nails don’t change.'],
+    ['#looks-scope', 'This nail / Whole set', 'Choose where the look goes.'],
+    ['#looks-pal', 'Colours', 'The colours every look uses.'],
+    ['#btn-looks-surprise', 'Surprise me', 'Builds a whole themed set.'],
+    ['#btn-looks-mix', 'Mix & match', 'Every nail gets its own design.'],
+    ['♡', 'Heart', 'Tap the heart on a look to make it a favourite. Favourites show first and get their own ♥ tab.'],
+  ]],
+  'sheet-plan': ['How to recreate', [
+    ['#pv-next', 'Next / Back', 'Step through, one lamp round at a time.'],
+    ['#pv-list', 'See all steps', 'Every step as a list.'],
+    ['#btn-copy-plan', 'Copy plan', 'Copy the steps to paste into your notes.'],
+  ]],
+  'sheet-colour': ['Colour', [
+    ['#sv', 'Colour box', 'Drag to choose how light and bright.'],
+    ['#hue', 'Rainbow bar', 'Drag to choose the colour.'],
+    ['#btn-pick-canvas', 'Pick from nail', 'Copy a colour from a nail.'],
+    ['#btn-save-gel', 'Add current', 'Save this colour as one of your gels, with its brand and shade.'],
+  ]],
+  'sheet-board': ['Reference photos', [
+    ['#sheet-board .opt-row.three', 'Photos, Camera, Paste', 'Three ways to add inspo.'],
+    ['#board-grid', 'Photos', 'Tap a photo to pick colours, crop it or credit the artist.'],
+  ]],
+  'sheet-credit': ['Credit the artist', [
+    ['#cr-who', 'Original artist', 'The person who made the nails, not who reposted them.'],
+    ['#cr-ok', 'Checked', 'Tick once you are sure it’s the original artist.'],
+    ['#cr-find', '✨ Look for credit', 'Claude reads watermarks and @handles in the photo.'],
+  ]],
+  'sheet-shape': ['Shape & hand', [
+    ['#seg-shape-scope', 'Whole set / Selected nail', 'Change every nail, or just one for a feature nail.'],
+    ['#seg-length', 'Length', 'Short to extra long.'],
+    ['#skin-row', 'Skin tone', 'Preview on a skin tone like your client’s.'],
+  ]],
+  'sheet-layers': ['Layers', [
+    ['#layer-items', 'Designs', 'Tap one to edit it.'],
+    ['#btn-add-layer', 'Add layer', 'A new paint layer on top, so you can paint without touching what’s below.'],
+  ]],
+  'sheet-export': ['Export', [
+    ['#seg-export', 'Picture types', 'Design sheet, post, story, Board or time-lapse video.'],
+    ['#btn-share', 'Share', 'Send it to another app.'],
+    ['#btn-download', 'Save image', 'Save it to your phone.'],
+  ]],
+  'sheet-saved': ['Saved designs', [
+    ['#saved-form', 'Save this nail', 'Keep a nail you love to use again in any set.'],
+  ]],
+  viewer: ['Photo screen', [
+    ['#viewer [data-vmode="pick"]', 'Sample', 'Drag over the photo to copy a colour.'],
+    ['#viewer [data-vmode="crop"]', 'Crop', 'Drag a box, then Crop, Keep both or Place on nail.'],
+    ['#v-palette-btn', 'Get palette', 'All the main colours in the photo.'],
+    ['#v-credit', '© Credit', 'Write down who made the nails.'],
+  ]],
+  gallery: ['Saved sets', [
+    ['#g-new', 'New', 'Start a new set, step by step.'],
+    ['#g-search', 'Search', 'Find a set by design, client or notes.'],
+    ['✏️', 'Edit, copy, delete', 'The buttons under each set.'],
+  ]],
+};
+function helpIcon(ref) {
+  const el = ref && /^[#.]/.test(ref) ? $(ref) : null;
+  const box = Object.assign(document.createElement('div'), { className: 'help-ico' });
+  if (!el) { box.textContent = ref || '•'; box.classList.add('emoji'); return box; }
+  const c = el.cloneNode(true);
+  c.removeAttribute('id');
+  c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+  c.hidden = false;
+  c.classList.remove('on');
+  c.setAttribute('aria-hidden', 'true');
+  c.inert = true;
+  box.append(c);
+  return box;
+}
+function openHelp(keys) {
+  const list = $('#help-list');
+  list.innerHTML = '';
+  for (const key of keys) {
+    const sec = HELP[key];
+    if (!sec) continue;
+    list.append(Object.assign(document.createElement('h3'), { textContent: sec[0] }));
+    for (const [ref, name, text] of sec[1]) {
+      if (ref === '#mood-idea' && $('#mood-idea').hidden) continue;
+      const row = Object.assign(document.createElement('div'), { className: 'help-row' });
+      const words = document.createElement('div');
+      words.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: text }));
+      row.append(helpIcon(ref), words);
+      list.append(row);
+    }
+  }
+  $('#help').hidden = false;
+  list.scrollTop = 0;
+}
+const closeHelp = () => { $('#help').hidden = true; };
+$('#help-close').addEventListener('click', closeHelp);
+$('#help-ok').addEventListener('click', closeHelp);
+$('#help').addEventListener('click', (e) => { if (e.target.id === 'help') closeHelp(); });
+$('#btn-help').addEventListener('click', () => openHelp(boardOn ? ['board', 'top'] : [editor.tool, 'tools', 'stage', 'top']));
+// a ? in every sheet that has help, next to its close button
+for (const id of Object.keys(HELP).filter((k) => k.startsWith('sheet-'))) {
+  const head = $(`#${id} .sheet-head`);
+  if (!head) continue;
+  const b = Object.assign(document.createElement('button'), { className: 'icon-btn help-btn', textContent: '?' });
+  b.dataset.help = id;
+  b.setAttribute('aria-label', 'What do these buttons do?');
+  head.querySelector('[data-close]').before(b);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-help]');
+  if (b) openHelp([b.dataset.help]);
+});
+
+// ====================================================================== start a new set, step by step
+let wizStep = 0;
+const WIZ_STEPS = 4;
+function openWizard() {
+  wizStep = 0;
+  $('#wiz-client').value = meta.client || '';
+  $('#wiz-name').value = meta.name || '';
+  $$('#wiz .f-brief').forEach((t) => (t.value = meta.brief || ''));
+  const grid = $('#wiz-shapes');
+  if (!grid.childElementCount) {
+    for (const s of SHAPES.filter((x) => !x.feature)) {
+      const b = document.createElement('button');
+      b.dataset.shape = s.id;
+      const c = document.createElement('canvas');
+      c.width = 108; c.height = 184;
+      b.append(c, Object.assign(document.createElement('span'), { textContent: s.label }));
+      grid.append(b);
+    }
+    for (const l of LENGTHS) {
+      const b = Object.assign(document.createElement('button'), { textContent: l.label });
+      b.dataset.length = l.id;
+      $('#wiz-length').append(b);
+    }
+  }
+  $('#wiz').hidden = false;
+  showWizStep();
+  setTimeout(() => $('#wiz-client').focus(), 50);
+}
+function syncWizShapes() {
+  $$('#wiz-shapes [data-shape]').forEach((b) => {
+    const on = b.dataset.shape === editor.shape;
+    b.classList.toggle('on', on);
+    const c = b.querySelector('canvas'), g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    const s = Math.min(c.width / NW, c.height / NH) * 0.98;
+    g.setTransform(s, 0, 0, s, (c.width - NW * s) / 2, (c.height - NH * s) / 2);
+    g.fillStyle = on ? '#8f4357' : '#d9cfcb';
+    g.fill(nailPath(b.dataset.shape, editor.length));
+  });
+  $$('#wiz-length [data-length]').forEach((b) => b.classList.toggle('on', b.dataset.length === editor.length));
+}
+async function syncWizPhotos() {
+  const box = $('#wiz-photos');
+  const recs = (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean);
+  box.innerHTML = '';
+  for (const r of recs) box.append(Object.assign(document.createElement('img'), { src: await thumbURL(r), alt: 'Inspo photo' }));
+  if (!recs.length) box.append(Object.assign(document.createElement('span'), { className: 'wiz-sub', textContent: 'No photos yet. You can add them later too.' }));
+}
+function showWizStep() {
+  $$('#wiz [data-wiz]').forEach((el) => (el.hidden = +el.dataset.wiz !== wizStep));
+  $('#wiz-dots').innerHTML = Array.from({ length: WIZ_STEPS }, (_, i) => `<i class="${i === wizStep ? 'on' : ''}"></i>`).join('');
+  $('#wiz-back').textContent = wizStep === 0 ? 'Skip' : '‹ Back';
+  $('#wiz-next').textContent = wizStep === WIZ_STEPS - 1 ? 'Open the Board' : 'Next ›';
+  if (wizStep === 1) syncWizShapes();
+  if (wizStep === 2) syncWizPhotos();
+  if (wizStep === 3) {
+    const shape = SHAPES.find((s) => s.id === editor.shape), len = LENGTHS.find((l) => l.id === editor.length);
+    const n = meta.board.length;
+    $('#wiz-summary').textContent = `${meta.client ? meta.client + ': ' : ''}${len.label.toLowerCase()} ${shape.label.toLowerCase()}, ${n} inspo photo${n === 1 ? '' : 's'}.`;
+  }
+}
+function saveWizText() {
+  meta.client = $('#wiz-client').value.trim();
+  meta.name = $('#wiz-name').value.trim();
+  markDirty();
+  syncMeta();
+}
+$('#wiz-shapes').addEventListener('click', (e) => { const b = e.target.closest('[data-shape]'); if (b) { editor.setShape(b.dataset.shape, false); syncWizShapes(); syncUI(); } });
+$('#wiz-length').addEventListener('click', (e) => { const b = e.target.closest('[data-length]'); if (b) { editor.setLength(b.dataset.length); syncWizShapes(); syncUI(); } });
+for (const id of ['#wiz-files', '#wiz-camera']) {
+  $(id).addEventListener('change', async (e) => { await addFiles([...e.target.files]); e.target.value = ''; syncWizPhotos(); });
+}
+$('#wiz-paste').addEventListener('click', async () => { $('#btn-paste').click(); setTimeout(syncWizPhotos, 1500); });
+$('#wiz-next').addEventListener('click', () => {
+  if (wizStep === 0) saveWizText();
+  if (wizStep < WIZ_STEPS - 1) { wizStep++; showWizStep(); return; }
+  $('#wiz').hidden = true;
+  closeSheets();
+  showBoard(true);
+  syncUI();
+});
+$('#wiz-back').addEventListener('click', () => {
+  if (wizStep === 0) { saveWizText(); $('#wiz').hidden = true; return; }
+  wizStep--;
+  showWizStep();
+});
 
 // ====================================================================== how to recreate
 let lastPlan = null;
@@ -2248,7 +2590,8 @@ async function newSet() {
   status.textContent = '';
   syncMeta();
   syncUI();
-  openSheet('sheet-details');
+  closeSheets();
+  openWizard();
 }
 
 async function duplicateSet(id) {
@@ -2399,7 +2742,8 @@ async function start() {
   buildStarter();
   requestPersistence();
   try {
-    const [prefs, savedGels, currentId] = await Promise.all([db.get('kv', 'prefs'), db.get('kv', 'gels'), db.get('kv', 'currentSet')]);
+    const [prefs, savedGels, currentId, savedFavs] = await Promise.all([db.get('kv', 'prefs'), db.get('kv', 'gels'), db.get('kv', 'currentSet'), db.get('kv', 'favs')]);
+    if (savedFavs) { favs = { looks: savedFavs.looks || [], french: savedFavs.french || [] }; buildFrenchRows(); }
     if (prefs) {
       Object.assign(editor, {
         colour: prefs.colour || editor.colour, size: prefs.size || editor.size, shapeKind: prefs.shapeKind || editor.shapeKind,

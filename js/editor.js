@@ -1936,8 +1936,11 @@ export class Editor extends EventTarget {
   _swap(from, to) {
     const e = from.pop();
     if (!e) return;
-    to.push(e.map((s) => this._snapshot(s.nail)));
+    const now = e.map((s) => this._snapshot(s.nail));
+    to.push(now);
+    const what = this._describe(now, e);
     e.forEach((s) => this._restore(s));
+    this.emit('undone', { redo: from === this.redoStack, ...what });
     this.selected = null;
     this.emit('itemselect');
     this.emit('history');
@@ -1945,6 +1948,26 @@ export class Editor extends EventTarget {
     this.emit('state');
     this.emit('layers');
     this.requestRender();
+  }
+  /** What a history step changes, for the "Undone: French tip on ring" message. */
+  _describe(now, then) {
+    const sig = (it) => JSON.stringify(it, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) && v.constructor !== Object ? undefined : v));
+    const arts = (list) => list.map((it) => (it.type === 'art' ? it.art : 'photo'));
+    let kind = 'paint', art = null;
+    for (let i = 0; i < now.length; i++) {
+      const a = now[i], b = then[i];
+      const A = arts(a.items), B = arts(b.items);
+      const extra = A.filter((x) => { const j = B.indexOf(x); if (j < 0) return true; B.splice(j, 1); return false; });
+      const lost = arts(b.items).filter((x) => { const j = A.indexOf(x); if (j < 0) return true; A.splice(j, 1); return false; });
+      if (extra.length) { kind = 'add'; art = extra[extra.length - 1]; break; }
+      if (lost.length) { kind = 'remove'; art = lost[lost.length - 1]; break; }
+      if (a.items.length && a.items.some((it, k) => sig(it) !== sig(b.items[k]))) { kind = 'edit'; art = arts(a.items)[a.items.findIndex((it, k) => sig(it) !== sig(b.items[k]))]; break; }
+      if (a.finish !== b.finish) { kind = 'finish'; art = a.finish; }
+      else if (a.shape !== b.shape || a.length !== b.length) kind = 'shape';
+      else if (a.layers.length !== b.layers.length) kind = 'layer';
+    }
+    const where = now.map((s) => { for (const h of ['R', 'L']) { const f = this.hands[h].indexOf(s.nail); if (f >= 0) return { hand: h, finger: f }; } return null; }).filter(Boolean);
+    return { kind, art, where };
   }
   clearHistory() {
     this.undoStack = [];

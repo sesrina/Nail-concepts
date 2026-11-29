@@ -69,6 +69,7 @@
       <span class="title" id="set-name">Untitled set</span>
       <span class="sub" id="set-sub">Add client &amp; appointment</span>
     </button>
+    <button class="icon-btn help-btn" id="btn-help" aria-label="What do these buttons do?">?</button>
     <button class="icon-btn" id="btn-undo" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button>
     <button class="icon-btn" id="btn-redo" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button>
     <button class="icon-btn" id="btn-more" aria-label="More actions"><svg><use href="#i-more"/></svg></button>
@@ -362,7 +363,7 @@
     <button data-act="export"><svg><use href="#i-share"/></svg><span>Export design sheet</span></button>
     <button data-act="details"><svg><use href="#i-edit"/></svg><span>Set details</span></button>
     <button data-act="duplicate"><svg><use href="#i-dup"/></svg><span>Duplicate set</span></button>
-    <button data-act="new"><svg><use href="#i-plus"/></svg><span>New set</span></button>
+    <button data-act="new"><svg><use href="#i-plus"/></svg><span>Start a new set<small>Step by step: client, shape, inspo, then the Board</small></span></button>
     <button data-act="tour"><svg><use href="#i-help"/></svg><span>Quick tour</span></button>
     <button data-act="clear" class="danger"><svg><use href="#i-trash"/></svg><span>Clear this nail</span></button>
   </div>
@@ -555,6 +556,53 @@
   <p class="empty" id="saved-empty">Nothing saved yet.</p>
 </div>
 
+<div class="tour help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="tour-card help-card">
+    <div class="help-head"><h2 id="help-title">What can I do here?</h2><button class="icon-btn" id="help-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="help-list" id="help-list"></div>
+    <button class="pill-btn primary full" id="help-ok">Got it</button>
+  </div>
+</div>
+
+<div class="tour wiz" id="wiz" hidden role="dialog" aria-modal="true" aria-labelledby="wiz-title">
+  <div class="tour-card wiz-card">
+    <div class="tour-dots" id="wiz-dots"></div>
+    <div class="wiz-step" data-wiz="0">
+      <div class="tour-art">👋</div>
+      <h2 id="wiz-title">Who's this set for?</h2>
+      <label class="field"><span>Client name</span><input id="wiz-client" autocomplete="off" placeholder="e.g. Mia"></label>
+      <label class="field"><span>Design name (optional)</span><input id="wiz-name" autocomplete="off" placeholder="e.g. Lilac chrome"></label>
+    </div>
+    <div class="wiz-step" data-wiz="1">
+      <h2>Shape &amp; length</h2>
+      <p class="wiz-sub">Tap the shape they want.</p>
+      <div class="shape-grid" id="wiz-shapes"></div>
+      <div class="seg wide" id="wiz-length"></div>
+    </div>
+    <div class="wiz-step" data-wiz="2">
+      <h2>Add inspo</h2>
+      <p class="wiz-sub">Photos the client sent you, or ones you found. Remember who made them so you can credit them.</p>
+      <div class="opt-row three">
+        <label class="pill-btn big"><svg><use href="#i-photo"/></svg>Photos<input type="file" accept="image/*" multiple id="wiz-files" hidden></label>
+        <label class="pill-btn big"><svg><use href="#i-camera"/></svg>Camera<input type="file" accept="image/*" capture="environment" id="wiz-camera" hidden></label>
+        <button class="pill-btn big" id="wiz-paste"><svg><use href="#i-paste"/></svg>Paste</button>
+      </div>
+      <div class="wiz-photos" id="wiz-photos"></div>
+      <label class="field brief"><span>What the client wants</span><textarea class="f-brief" rows="2" placeholder="e.g. short almond, pastel, nothing too busy"></textarea></label>
+    </div>
+    <div class="wiz-step" data-wiz="3">
+      <div class="tour-art">✨</div>
+      <h2>All set up!</h2>
+      <p id="wiz-summary"></p>
+      <p class="wiz-sub">Next you'll see the <b>Board</b>: your nails next to your inspo. Drag things around, add notes, then tap <b>Design these nails</b> to start painting.</p>
+    </div>
+    <div class="confirm-actions">
+      <button class="pill-btn" id="wiz-back">Skip</button>
+      <button class="pill-btn primary" id="wiz-next">Next</button>
+    </div>
+  </div>
+</div>
+
 <div class="tour" id="tour" hidden>
   <div class="tour-card">
     <div class="tour-art" id="tour-art"></div>
@@ -576,6 +624,7 @@
       <button data-vmode="pick"><svg><use href="#i-dropper"/></svg>Sample</button>
       <button data-vmode="crop"><svg><use href="#i-crop"/></svg>Crop</button>
     </div>
+    <button class="icon-btn light help-btn" data-help="viewer" aria-label="What do these buttons do?">?</button>
     <button class="icon-btn light pick-only" id="v-delete" aria-label="Remove from board"><svg><use href="#i-trash"/></svg></button>
     <button class="v-accept crop-only" id="v-accept" aria-label="Crop this photo">✓ Crop</button>
   </div>
@@ -608,6 +657,7 @@
   <header class="topbar">
     <button class="icon-btn" id="g-close" aria-label="Back to editor"><svg><use href="#i-close"/></svg></button>
     <div class="title-btn static"><span class="title">Saved sets</span><span class="sub" id="g-count"></span></div>
+    <button class="icon-btn help-btn" data-help="gallery" aria-label="What do these buttons do?">?</button>
     <button class="pill-btn primary" id="g-new"><svg><use href="#i-plus"/></svg>New</button>
   </header>
   <div class="g-search"><input type="search" id="g-search" placeholder="Search designs, clients or notes"></div>
