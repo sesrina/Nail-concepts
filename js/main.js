@@ -4,7 +4,7 @@ import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, frenchDefaultY, sk
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
 import { renderExport, renderThumb, renderSocial, renderMood, renderHands } from './exporter.js';
 import { MoodBoard, BOARD_BGS, LAYOUTS } from './mood.js';
-import { importPhoto, photoURL, thumbURL, PhotoViewer, extractPalette } from './photos.js';
+import { importPhoto, photoURL, thumbURL, PhotoViewer, extractPalette, decodePhoto } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
@@ -1182,6 +1182,29 @@ async function openViewer(rec, cardId = null) {
   toast(!rec.blob ? 'This photo is still downloading. Try again in a moment.' : 'That photo couldn\u2019t be opened. Try adding it to the Board again.', null, null, 5000);
   return false;
 }
+/**
+ * A clean copy of a photo to send to Claude: decoded and saved again as an ordinary JPEG (PNG for stickers),
+ * at most 1568px, the size Claude reads. A photo that can't be read is repaired first; null if it still can't.
+ */
+async function photoForClaude(rec) {
+  let img = null;
+  try { img = await decodePhoto(rec); } catch (_) {
+    const fixed = await repairPhoto(rec, rec.id);
+    if (fixed) try { img = await decodePhoto(fixed); } catch (_) { img = null; }
+  }
+  if (!img) return null;
+  const k = Math.min(1, 1568 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k));
+  c.height = Math.max(1, Math.round(img.height * k));
+  const g = c.getContext('2d');
+  if (!rec.sticker) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+  g.drawImage(img, 0, 0, c.width, c.height);
+  if (img.close) img.close();
+  const blob = await canvasToBlob(c, rec.sticker ? 'image/png' : 'image/jpeg', 0.88).catch(() => null);
+  c.width = c.height = 0;
+  return blob;
+}
 /** A readable copy of a photo: first from your account, otherwise from the picture already showing on the Board. */
 async function repairPhoto(rec, cardId) {
   let blob = null;
@@ -1299,7 +1322,7 @@ Look carefully at everything visible: watermarks, signatures or @handles on the 
 Rules: only report names you can actually read in the image; never guess or invent a handle. A Pinterest pinner or board name is who POSTED it, usually not the artist. A watermark on the photo or a credit in the caption is strong evidence of the artist.
 
 Reply with only this JSON:
-{"artist": "@handle or name you can read that most likely MADE the nails, or empty", "artistEvidence": "what you saw that points to them, or empty", "postedBy": "account that posted or pinned it if visible, or empty", "platform": "pinterest | instagram | tiktok | website | unknown", "link": "a full URL only if one is written in the image, else empty", "verdict": "original | repost | unclear", "confidence": "high | medium | low", "tip": "one short, practical next step to confirm or find the original artist"}`, { images: [rec.blob], cache: false });
+{"artist": "@handle or name you can read that most likely MADE the nails, or empty", "artistEvidence": "what you saw that points to them, or empty", "postedBy": "account that posted or pinned it if visible, or empty", "platform": "pinterest | instagram | tiktok | website | unknown", "link": "a full URL only if one is written in the image, else empty", "verdict": "original | repost | unclear", "confidence": "high | medium | low", "tip": "one short, practical next step to confirm or find the original artist"}`, { images: [(await photoForClaude(rec)) || rec.blob], cache: false });
     const esc = (v) => String(v || '').slice(0, 200);
     out.innerHTML = '';
     const line = (label, text, cls) => { if (!text) return; const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = label; if (cls) b.className = cls; d.append(b, document.createTextNode(esc(text))); out.append(d); };
@@ -1772,8 +1795,13 @@ async function runRemix(again) {
   $('#remix-idea').textContent = 'This can take up to a minute.';
   $('#remix-nails').innerHTML = '';
   try {
-    const raw = await remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory, brief, photos: recs.length }), {
-      images: recs.length ? recs.map((r) => r.blob) : undefined, signal: remixCtl.signal, cache: again ? false : undefined,
+    // every photo is tidied first; one that can't be read at all is left out instead of stopping the idea
+    const images = (await Promise.all(recs.map(photoForClaude))).filter(Boolean);
+    const skipped = recs.length - images.length;
+    if (skipped) toast(`${skipped} photo${skipped > 1 ? 's' : ''} couldn\u2019t be read, so Claude is using the other${images.length === 1 ? '' : 's'}.`, null, null, 5000);
+    if (!images.length && !brief) throw Object.assign(new Error('no readable photos'), { code: 'image_rejected' });
+    const raw = await remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory, brief, photos: images.length }), {
+      images: images.length ? images : undefined, signal: remixCtl.signal, cache: again ? false : undefined,
     });
     const plan = normaliseRemix(raw);
     remixHistory.push(`${plan.name} (${plan.nails.map((n) => n.look).join(', ')})`);

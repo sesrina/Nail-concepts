@@ -117,7 +117,7 @@ export class Cloud {
     if (!id) return null;
     const res = await fetch('/_blob/' + id);
     if (!res.ok) return null;
-    return res.blob();
+    return withImageType(await res.blob());
   }
 
   async _pull(body) {
@@ -287,4 +287,16 @@ function assetIds(body) {
     for (const it of n.items || []) if (it.asset) out.push(it.asset);
   }
   return out;
+}
+
+/** Downloads can come back as plain "data" with no picture type, which iPhones and Claude refuse. Work it out from the first bytes. */
+export async function withImageType(blob) {
+  if (!blob || /^image\//.test(blob.type)) return blob;
+  const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const type = b[0] === 0x89 && b[1] === 0x50 ? 'image/png'
+    : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg'
+      : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif'
+        : b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50 ? 'image/webp'
+          : 'image/jpeg';
+  return new Blob([blob], { type });
 }

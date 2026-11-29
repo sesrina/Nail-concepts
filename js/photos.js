@@ -1,6 +1,7 @@
 // Inspo photos: importing, and the full-screen viewer with colour dropper + crop.
 import { rgbToHex } from './colour.js';
 import { db, uid, canvasToBlob } from './store.js';
+import { withImageType } from './cloud.js';
 
 const MAX_EDGE = 2048;
 /** iPhones cap the memory all canvases can use together and only free it slowly, so finished canvases are emptied right away. */
@@ -27,7 +28,7 @@ export async function importPhoto(file, keepAlpha = false) {
 export async function decodePhoto(rec) {
   if (!rec || !rec.blob) throw new Error('This photo is still downloading. Try again in a moment.');
   // some saved photos lost their file type, which Safari needs
-  const blob = rec.blob.type ? rec.blob : new Blob([rec.blob], { type: 'image/jpeg' });
+  const blob = await withImageType(rec.blob);
   try { return await createImageBitmap(blob); } catch (_) { /* fall back below */ }
   const url = URL.createObjectURL(blob);
   try {

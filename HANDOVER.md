@@ -28,11 +28,12 @@ Static PWA, plain ES modules, no build step. IndexedDB stores: `sets`, `photos`,
 | `js/mood.js` | Board: cards, snapping, undo, drawing/arrows, post export, credit captions |
 | `js/photos.js` | Photo import and the cropper (`PhotoViewer`) |
 | `js/cloud.js` | Syncs sets and photos to the artifact's database |
-| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v67`) on every release.** |
+| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v68`) on every release.** |
 
 Gotchas:
 - Photo docs only sync `asset, w, h, created`, so photo credits live on the set (`meta.credits`).
 - The cropper (`PhotoViewer.open`) loads the photo *before* hiding the app (`viewer-open`), with an `<img>` fallback (load event, not `decode()`, which Safari rejects for good pictures). If the saved copy still can't be read, `repairPhoto` gets a fresh copy from the account or from the picture showing on the Board and saves it over the broken one.
+- Photos downloaded from the account can arrive with no picture type: `withImageType` (cloud.js) fixes it. Everything sent to Claude goes through `photoForClaude` (clean JPEG/PNG, ≤1568px, repaired or skipped if unreadable).
 - iOS kills the page if canvases pile up: free them (`width = height = 0`) and `.close()` bitmaps.
   `freeCanvas`/`freeBitmap` in `photos.js` do this.
 - The artifact host wraps the page in extra divs, so never hide with `body > :not(...)` rules;
