@@ -157,6 +157,13 @@ export class MoodBoard {
       img.addEventListener('load', () => this._fitHeight());
       box.append(img);
       card.append(box);
+      const cr = this.credit && this.credit(ph.id);
+      if (cr && (cr.who || cr.via)) {
+        const cap = document.createElement('div');
+        cap.className = 'mood-credit' + (cr.ok ? '' : ' unsure');
+        cap.textContent = cr.who ? `📷 ${cr.who}${cr.ok ? ' ✓' : ' ?'}` : `found via ${cr.via}`;
+        card.append(cap);
+      }
     };
     photos.forEach((ph) => add(ph.id, 'photo', photoCard(ph)));
     mood.copies.forEach((c) => { const ph = byId.get(c.of); if (ph) add(c.id, 'photo', photoCard(ph)); });
@@ -613,6 +620,11 @@ export class MoodBoard {
         const cover = Math.max(bw / mw, bh / mh);
         const sw = bw / cover, sh = bh / cover;
         g.drawImage(media, (mw - sw) / 2, (mh - sh) / 2, sw, sh, padIn, padTop, bw, bh);
+        const credit = el.querySelector('.mood-credit');
+        if (credit) {
+          g.fillStyle = '#7d7370'; g.textAlign = 'center'; g.font = '600 15px system-ui, sans-serif';
+          g.fillText(credit.textContent.replace(/ [✓?]$/, ''), w / 2, padTop + bh + 20);
+        }
         if (kind === 'nails') {
           const cap = el.querySelector('.mood-cap');
           g.fillStyle = '#2b2626'; g.textAlign = 'center'; g.font = `500 26px "Cormorant Garamond", Georgia, serif`;

@@ -24,7 +24,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', brief: '', mood: null, board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
+const newMeta = () => ({ id: uid(), name: '', client: '', date: today(), time: '', notes: '', brief: '', mood: null, credits: {}, board: [], colours: [], sizes: emptySizes(), system: 'gel', created: Date.now() });
 function emptySizes() { return { R: ['', '', '', '', ''], L: ['', '', '', '', ''] }; }
 
 let meta = newMeta();
@@ -375,6 +375,7 @@ const mood = new MoodBoard({
   onOpenNails: () => showBoard(false),
   onChange: () => syncMoodTools(),
 });
+mood.credit = (id) => (meta.credits || {})[id] || null;
 mood.penColour = () => editor.colour;
 mood.penWidth = 4;
 // The Board's toolbar changes with what's selected, Canva-style. Every button says what it does.
@@ -412,6 +413,7 @@ function syncMoodTools() {
     bar.append(u, r,
       moodBtn('Layout', () => toggleMoodPop('layout'), moodPop === 'layout' ? 'on' : ''),
       moodBtn('Background', () => toggleMoodPop('bg'), moodPop === 'bg' ? 'on' : ''),
+      moodBtn('© Credits', () => copyCredits()),
       moodBtn('Make a post', () => toggleMoodPop('post'), 'primary'));
   } else {
     const pos = mood.selectedPos || {};
@@ -423,7 +425,7 @@ function syncMoodTools() {
       cb.prepend(Object.assign(document.createElement('span'), { className: 'swatch sm', style: `--c:${editor.colour}` }));
       bar.append(cb);
     }
-    if (kind === 'photo') bar.append(moodBtn('✂ Cut out a piece', () => cutFromBoard()), moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
+    if (kind === 'photo') bar.append(moodBtn('© Credit', () => openCreditFor(boardPhotoId())), moodBtn('✂ Cut out a piece', () => cutFromBoard()), moodBtn('Shape: ' + mood.cropLabel(), () => mood.cycleCrop()));
     if (kind !== 'nails') bar.append(moodBtn('Copy', () => mood.duplicate()));
     bar.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
     bar.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
@@ -1134,6 +1136,86 @@ $('#v-save-gel').addEventListener('click', () => {
   openSheet('sheet-colour');
   showGelForm();
 });
+
+// ---- credit the original artist of an inspo photo
+let creditId = null;
+const boardPhotoId = () => { const id = mood.selected; return (mood.mood.copies.find((c) => c.id === id) || {}).of || id; };
+async function openCreditFor(id) {
+  const rec = id && (await db.get('photos', id));
+  if (!rec) return;
+  creditId = id;
+  const cr = (meta.credits || {})[id] || {};
+  $('#cr-img').src = photoURL(rec);
+  $('#cr-who').value = cr.who || '';
+  $('#cr-link').value = cr.link || '';
+  $('#cr-via').value = cr.via || '';
+  $('#cr-ok').checked = !!cr.ok;
+  $('#cr-found').hidden = true;
+  if (viewer.isOpen) viewer.close();
+  openSheet('sheet-credit');
+  await setupRemix();
+  $('#cr-find').hidden = !remixApi;
+}
+$('#v-credit').addEventListener('click', () => viewerRec && openCreditFor(viewerRec.id));
+$('#cr-save').addEventListener('click', () => {
+  if (!creditId) return;
+  meta.credits = meta.credits || {};
+  const who = $('#cr-who').value.trim(), link = $('#cr-link').value.trim(), via = $('#cr-via').value.trim();
+  if (who || link || via) meta.credits[creditId] = { who, link, via, ok: $('#cr-ok').checked };
+  else delete meta.credits[creditId];
+  markDirty();
+  closeSheets();
+  if (boardOn) mood.render();
+  toast(who ? (meta.credits[creditId].ok ? `Credited to ${who} ✓` : `Credited to ${who}. Tick the box once you've checked they're the original artist.`) : 'Saved');
+});
+$('#cr-find').addEventListener('click', async () => {
+  const rec = creditId && (await db.get('photos', creditId));
+  if (!rec || !remixApi) return;
+  const out = $('#cr-found');
+  out.hidden = false;
+  out.textContent = 'Looking for watermarks, handles and captions…';
+  $('#cr-find').disabled = true;
+  try {
+    const r = await remixApi.json(`This image is a nail art photo (often a phone screenshot from Pinterest, Instagram or TikTok) that a nail technician saved as inspiration. She wants to credit the ORIGINAL ARTIST who made the nails, not someone who reposted or pinned it.
+
+Look carefully at everything visible: watermarks, signatures or @handles on the photo itself, caption text such as "by", "credit", "📸", "inspo from", "via", the account name shown on the screen, any website or shop name, and clues such as a repost account (mixes many artists, says "repost", "dm for credit", "not mine") versus an artist's own post.
+
+Rules: only report names you can actually read in the image; never guess or invent a handle. A Pinterest pinner or board name is who POSTED it, usually not the artist. A watermark on the photo or a credit in the caption is strong evidence of the artist.
+
+Reply with only this JSON:
+{"artist": "@handle or name you can read that most likely MADE the nails, or empty", "artistEvidence": "what you saw that points to them, or empty", "postedBy": "account that posted or pinned it if visible, or empty", "platform": "pinterest | instagram | tiktok | website | unknown", "link": "a full URL only if one is written in the image, else empty", "verdict": "original | repost | unclear", "confidence": "high | medium | low", "tip": "one short, practical next step to confirm or find the original artist"}`, { images: [rec.blob], cache: false });
+    const esc = (v) => String(v || '').slice(0, 200);
+    out.innerHTML = '';
+    const line = (label, text, cls) => { if (!text) return; const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = label; if (cls) b.className = cls; d.append(b, document.createTextNode(esc(text))); out.append(d); };
+    const verdict = r.verdict === 'original' ? 'Looks like the original artist' : r.verdict === 'repost' ? 'Looks like a repost' : 'Not sure who made it';
+    const v = document.createElement('div');
+    v.className = 'verdict ' + (r.verdict === 'original' ? 'orig' : r.verdict === 'repost' ? 'repost' : '');
+    v.textContent = `${verdict}${r.confidence ? ` (${esc(r.confidence)} confidence)` : ''}`;
+    out.append(v);
+    line('Likely artist: ', r.artist);
+    line('Why: ', r.artistEvidence);
+    line('Posted or pinned by: ', r.postedBy);
+    line('Next step: ', r.tip);
+    if (r.artist && !$('#cr-who').value) $('#cr-who').value = esc(r.artist);
+    if (r.postedBy && !$('#cr-via').value && r.postedBy !== r.artist) $('#cr-via').value = esc(r.postedBy);
+    if (r.link && /^https:\/\//.test(r.link) && !$('#cr-link').value) $('#cr-link').value = esc(r.link);
+    // never tick "checked" for her: only she can confirm it's the original
+  } catch (e) {
+    out.textContent = e && e.code === 'rate_limited' ? 'Claude is busy right now. Try again in a little while.' : 'Couldn’t read this one. Try the tips below.';
+  } finally {
+    $('#cr-find').disabled = false;
+  }
+});
+/** Copies a caption-ready credits line for every credited photo on this set. */
+async function copyCredits() {
+  const cr = Object.entries(meta.credits || {}).filter(([id, c]) => meta.board.includes(id) && (c.who || c.via));
+  if (!cr.length) { toast('No credits yet: tap a photo, then © Credit'); return; }
+  const names = [...new Set(cr.map(([, c]) => c.who || `via ${c.via}`))];
+  const text = `Inspo: ${names.join(' · ')}`;
+  const unsure = cr.filter(([, c]) => !c.ok).length;
+  try { await navigator.clipboard.writeText(text); toast(unsure ? `Copied. ${unsure} credit${unsure === 1 ? ' isn’t' : 's aren’t'} confirmed as the original artist yet.` : 'Credits copied for your caption ✓', null, null, 5000); }
+  catch (_) { toast(text, null, null, 8000); }
+}
 // ---- cut a piece (or a sticker) out of a board photo
 let cutSource = null;
 async function cutFromBoard() {
@@ -2098,7 +2180,7 @@ function savePrefs() {
 
 async function openSet(rec) {
   await flush();
-  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', mood: rec.mood || null, board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+  meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', mood: rec.mood || null, credits: rec.credits || {}, board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
   await editor.load(rec.design);
   dirty = false;
   status.textContent = '';
@@ -2155,7 +2237,7 @@ const cloud = new Cloud({
   remoteSet: async (rec) => {
     // another device changed a set: show it if it's open and has no unsaved local edits
     if (rec.id === meta.id && !dirty) {
-      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', mood: rec.mood || null, board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
+      meta = { id: rec.id, name: rec.name || '', client: rec.client || '', date: rec.date || '', time: rec.time || '', notes: rec.notes || '', brief: rec.brief || '', mood: rec.mood || null, credits: rec.credits || {}, board: rec.board || [], colours: rec.colours || [], sizes: rec.sizes || emptySizes(), system: rec.system || 'gel', created: rec.created || Date.now() };
       await editor.load(rec.design);
       syncMeta();
       syncUI();

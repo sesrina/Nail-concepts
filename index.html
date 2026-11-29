@@ -482,6 +482,28 @@
   <button class="pill-btn big full" id="btn-copy-plan"><svg><use href="#i-copy"/></svg>Copy plan</button>
 </div>
 
+<div class="sheet tall" id="sheet-credit" hidden>
+  <div class="sheet-head"><h2>Credit the artist</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="cr-top"><img id="cr-img" alt=""><p class="hint">Give credit to the person who <strong>made the nails</strong>, not just whoever reposted or pinned the photo.</p></div>
+  <label class="field"><span>Original artist</span><input id="cr-who" autocomplete="off" placeholder="@handle or name"></label>
+  <label class="field"><span>Link to their post or page</span><input id="cr-link" autocomplete="off" inputmode="url" placeholder="Instagram, TikTok, website…"></label>
+  <label class="field"><span>Found it through (reposter or pinner)</span><input id="cr-via" autocomplete="off" placeholder="e.g. a Pinterest account that re-pinned it"></label>
+  <label class="v-check cr-check"><input type="checkbox" id="cr-ok"> I've checked this is the original artist</label>
+  <button class="pill-btn big full" id="cr-find" hidden>✨ Look for credit in the photo</button>
+  <div class="cr-found" id="cr-found" hidden></div>
+  <details class="howto">
+    <summary>How to find the original artist</summary>
+    <ol>
+      <li><strong>Look at the photo itself.</strong> Artists often add a watermark or @handle in a corner, or show their hand or logo. That's the strongest clue.</li>
+      <li><strong>Read the caption.</strong> "📸 @…", "by @…", "credit: @…" or "inspo from @…" points to the creator. A Pinterest pinner's name usually doesn't.</li>
+      <li><strong>Search with the picture.</strong> On iPhone, open the screenshot in Photos and tap the <em>ⓘ</em> or <em>Look Up</em> button, or use Google Lens in the Google app. Look for the <em>oldest</em> post: that's usually the original.</li>
+      <li><strong>Check the account.</strong> A nail tech's page is full of their own work (same hands, same desk, same style). A repost page mixes lots of different artists.</li>
+      <li><strong>Still not sure?</strong> Credit it as "found via @…" and leave the tick off, or ask the account who made it.</li>
+    </ol>
+  </details>
+  <button class="pill-btn big primary full" id="cr-save">Save credit</button>
+</div>
+
 <div class="sheet tall" id="sheet-looks" hidden>
   <div class="sheet-head"><h2>Quick looks</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
   <section class="remix" id="remix" hidden>
@@ -564,6 +586,7 @@
       <span class="swatch" id="v-picked-swatch"></span><span id="v-picked-hex"></span>
       <button class="pill-btn" id="v-save-gel"><svg><use href="#i-plus"/></svg>Add to library</button>
     </div>
+    <button class="pill-btn pick-only" id="v-credit">© Credit the artist</button>
     <div class="pick-only v-palette-row">
       <button class="pill-btn" id="v-palette-btn">Get palette</button>
       <div class="v-palette" id="v-palette"></div>
