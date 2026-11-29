@@ -480,7 +480,9 @@ a.pill-btn { text-decoration: none; }
 .viewer .v-actions #v-place { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
 .viewer .v-actions #v-place svg { color: #fff; }
 /* while the full-screen photo is open, the app behind it is hidden so the phone only has to draw the photo */
-body.viewer-open > :not(#viewer):not(#toast):not(script) { visibility: hidden; }
+body.viewer-open #app { visibility: hidden; }
+/* always shown, wherever the page puts them */
+body.viewer-open #viewer, body.viewer-open #toast { visibility: visible; }
 body.viewer-open .toast { bottom: auto; top: calc(64px + var(--safe-t)); }
 .vhint { color: rgba(255,255,255,.75); margin: 0; font-size: 15px; text-align: center; }
 .viewer[data-mode=pick] .crop-only, .viewer[data-mode=crop] .pick-only { display: none !important; }
