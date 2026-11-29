@@ -477,6 +477,7 @@ function syncMoodTools() {
       bar.append(cb);
     }
     if (kind === 'photo') bar.append(moodBtn('✂ Crop', () => cutFromBoard()), moodBtn('© Credit', () => openCreditFor(boardPhotoId())));
+    bar.append(moodBtn(kind === 'photo' || kind === 'nails' ? 'Take off board' : 'Delete', () => mood.removeSelected(), 'danger'));
     const open = moodPop === 'item';
     bar.append(moodBtn('More ▾', () => toggleMoodPop(open ? null : 'item'), open ? 'on' : ''));
     bar.append(moodBtn('Done', () => mood.select(null)));
@@ -504,7 +505,6 @@ function syncMoodPop() {
     if (kind !== 'nails') pop.append(moodBtn('Copy', () => mood.duplicate()));
     pop.append(moodBtn('Bring forward', () => mood.forward()), moodBtn('Send back', () => mood.backward()));
     pop.append(moodBtn(pos.locked ? 'Unlock' : 'Lock', () => mood.toggleLock(), pos.locked ? 'on' : ''));
-    pop.append(moodBtn(kind === 'photo' || kind === 'nails' ? 'Take off board' : 'Delete', () => mood.removeSelected(), 'danger'));
   } else if (moodPop === 'more') {
     pop.append(moodBtn('Layout', () => toggleMoodPop('layout')), moodBtn('Background', () => toggleMoodPop('bg')), moodBtn('© Credits', () => copyCredits()));
   } else if (moodPop === 'bg') {
@@ -2053,7 +2053,8 @@ const HELP = {
     ['#mood-idea', '✨ Idea', 'Claude sketches an idea from your inspo. Just for inspiration.'],
     ['↶', 'Undo / Redo', 'Take back or bring back a Board change.'],
     ['📮', 'Make a post', 'Turn the Board into a picture for a post or story.'],
-    ['▾', 'More', 'Layout, Background and © Credits. When something is selected: Copy, Bring forward, Send back, Lock and Delete.'],
+    ['▾', 'More', 'Layout, Background and © Credits. When something is selected: Copy, Bring forward, Send back and Lock.'],
+    ['🗑', 'Take off board', 'Tap a photo or note, then Take off board (or Delete) right next to it.'],
     ['✂', 'Crop and © Credit', 'Tap a photo to trim it or credit the artist who made the nails.'],
   ]],
   'sheet-looks': ['Quick looks', [

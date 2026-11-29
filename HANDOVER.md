@@ -28,7 +28,7 @@ Static PWA, plain ES modules, no build step. IndexedDB stores: `sets`, `photos`,
 | `js/mood.js` | Board: cards, snapping, undo, drawing/arrows, post export, credit captions |
 | `js/photos.js` | Photo import and the cropper (`PhotoViewer`) |
 | `js/cloud.js` | Syncs sets and photos to the artifact's database |
-| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v64`) on every release.** |
+| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v65`) on every release.** |
 
 Gotchas:
 - Photo docs only sync `asset, w, h, created`, so photo credits live on the set (`meta.credits`).
