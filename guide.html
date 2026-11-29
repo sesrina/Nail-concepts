@@ -1,0 +1,706 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Balancing a Nail Set</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column (~66ch) with full-width diagram plates; studio palette shared with the app. */
+:root {
+  --bg: #f6f3f0;
+  --paper: #ffffff;
+  --ink: #2b2626;
+  --soft: #6f6562;
+  --line: #e3dcd7;
+  --accent: #8f4357;
+  --good: #4f7a5a;
+  --bare: #efe5e2;
+  --bare-edge: #b9aeab;
+  --display: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1919; --paper: #262222; --ink: #efe8e5; --soft: #b3a8a4; --line: #3b3434;
+    --accent: #d98ea1; --good: #8fc29b; --bare: #3a3333; --bare-edge: #6c605d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1919; --paper: #262222; --ink: #efe8e5; --soft: #b3a8a4; --line: #3b3434;
+  --accent: #d98ea1; --good: #8fc29b; --bare: #3a3333; --bare-edge: #6c605d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 16px/1.65 var(--text);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 720px; margin: 0 auto; }
+header.intro { padding-block: 48px 28px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.eyebrow { font: 600 11.5px/1 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+h1 { font: 500 clamp(40px, 9vw, 60px)/1.02 var(--display); margin: 0 0 16px; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font: 500 clamp(30px, 6vw, 38px)/1.1 var(--display); margin: 0 0 12px; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--text); margin: 24px 0 6px; }
+p { margin: 0 0 14px; max-width: 66ch; }
+.lede { font-size: 18px; color: var(--soft); }
+section { padding-block: 40px 8px; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
+.num { font: 500 13px/1 var(--text); color: var(--soft); letter-spacing: .1em; display: block; margin-bottom: 10px; }
+ul, ol { padding-left: 1.2em; margin: 0 0 14px; max-width: 66ch; }
+li { margin-bottom: 6px; }
+strong { font-weight: 600; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.toc a { font: 500 13.5px/1 var(--text); color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 9px 12px; }
+.toc a:hover, .toc a:focus-visible { border-color: var(--ink); outline: none; }
+
+/* diagram plates */
+.plates { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 18px 0 20px; }
+.plate { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; min-width: 0; }
+.plate svg { display: block; width: 100%; height: auto; }
+.cap { display: flex; gap: 8px; align-items: baseline; margin-top: 8px; font-size: 13.5px; line-height: 1.45; color: var(--soft); }
+.tag { flex: none; font: 600 10.5px/1 var(--text); letter-spacing: .1em; text-transform: uppercase; padding: 5px 7px; border-radius: 6px; }
+.tag.yes { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.tag.no { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tag.info { color: var(--soft); background: color-mix(in srgb, var(--soft) 14%, transparent); }
+.anat text { fill: var(--ink); font: 500 9px var(--text); }
+.anat .ld { stroke: var(--soft); stroke-width: .6; fill: none; }
+.anat .dot { fill: var(--accent); }
+.anat .plate { fill: #fbf9f8; stroke: #625855; stroke-width: 1; }
+.anat .bed { fill: #f4d9d3; }
+.anat .band { stroke: #e2a096; stroke-opacity: .6; stroke-width: 4; fill: none; }
+.anat .lun { fill: #fffaf8; opacity: .75; }
+.anat .fold { fill: #f3e0d8; stroke: #625855; stroke-opacity: .35; stroke-width: .7; }
+.anat .finger { stroke: #625855; stroke-width: 1; fill: none; }
+.lbl { fill: var(--soft); font: 500 7px var(--text); letter-spacing: .08em; text-transform: uppercase; }
+.bar-bg { fill: var(--line); }
+.bar { fill: var(--accent); }
+
+.callout { background: var(--paper); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 14px 16px; margin: 18px 0; }
+.callout p:last-child { margin: 0; }
+.ratio { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 10px 0 6px; border: 1px solid var(--line); }
+.ratio span { display: grid; place-items: center; font: 600 12px var(--text); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.tablewrap { overflow-x: auto; margin: 14px 0 18px; }
+th, td { text-align: left; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 11.5px var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+.checks { list-style: none; padding: 0; }
+.checks li { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.checks b { display: block; }
+footer { padding-top: 28px; font-size: 13.5px; color: var(--soft); }
+footer a { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <p class="eyebrow">Design guide · Nail Concepts</p>
+    <h1>Balancing a nail set</h1>
+    <p class="lede">The composition rules taught in art and design classes, translated to ten small canvases. Use it to plan sets that look intentional from across the room and still reward a close look.</p>
+    <nav class="toc" aria-label="Contents">
+      <a href="#weight">Visual weight</a><a href="#balance">Balance</a><a href="#focal">Focal point</a><a href="#rhythm">Rhythm</a>
+      <a href="#colour">Colour</a><a href="#scale">Scale &amp; placement</a><a href="#unity">Unity</a><a href="#recipes">Layouts</a><a href="#checks">Final checks</a><a href="#anatomy">Nail anatomy</a><a href="#shapes">Shapes</a><a href="#wear">Application &amp; wear</a><a href="#finishes">Finishes</a><a href="#app">Using the app</a>
+    </nav>
+  </header>
+
+  <section id="set">
+    <span class="num">00</span>
+    <h2>Think of the set as one picture</h2>
+    <p>Art classes teach you to judge the whole canvas before the details. A nail set works the same way, except the canvas is split into five pieces per hand. People read a hand as one image: the eye takes in the row of nails, finds the strongest nail, then moves along the others.</p>
+    <p>A few facts about that canvas shape every decision below:</p>
+    <ul>
+      <li><strong>The middle finger is the visual centre</strong> of each hand. Weight is judged left and right of it.</li>
+      <li><strong>The thumb sits apart.</strong> It is the largest nail but is often turned sideways in photos and in conversation, so it reads as a separate, supporting piece.</li>
+      <li><strong>The ring finger is the traditional accent.</strong> Clients expect it, so it feels "right" without explanation. You can break that convention, but do it on purpose.</li>
+      <li><strong>Two hands are seen together</strong> when clients take photos (hands side by side, or one hand holding a cup). Plan both.</li>
+    </ul>
+    <div class="plates"><div class="plate" data-hand="R" data-nails="bare,bare,bare,#f2dcd3|dots|#8f4357,bare" data-labels="1"></div></div>
+  </section>
+
+  <section id="weight">
+    <span class="num">01</span>
+    <h2>Visual weight</h2>
+    <p>Everything you put on a nail has <strong>visual weight</strong>: how strongly it pulls the eye. Balance is about distributing that weight, so you have to be able to judge it. These make a nail feel heavier:</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Heavier</th><th>Lighter</th></tr></thead>
+      <tbody>
+        <tr><td>Dark or highly saturated colour</td><td>Sheer, milky or nude tones</td></tr>
+        <tr><td>Strong contrast (black on white, white on burgundy)</td><td>Tone-on-tone, close values</td></tr>
+        <tr><td>Dense detail, small busy patterns</td><td>One simple motif, open space</td></tr>
+        <tr><td>Reflective or textured finishes: chrome, glitter, cat eye, 3D charms</td><td>Matte or plain gloss</td></tr>
+        <tr><td>Full coverage</td><td>Partial coverage: French, half moon, micro dots</td></tr>
+        <tr><td>Bigger nails (thumb, middle)</td><td>Smaller nails (pinky)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f2dcd3,#e8aab2,#8c1c2c,#8c1c2c|glitter|#d4af6a,#111111" data-bars="0.12,0.3,0.62,0.85,0.7"><p class="cap"><span class="tag info">Weight</span>The bars show how much each nail pulls the eye. Glitter on a dark base is the heaviest; a sheer nude barely registers.</p></div>
+    </div>
+    <p>A quick way to train your eye: squint at the set, or look at a photo in black and white. The nails you still notice are the heavy ones.</p>
+  </section>
+
+  <section id="balance">
+    <span class="num">02</span>
+    <h2>Balance</h2>
+    <p>Design classes describe three kinds of balance. Two of them matter for nails.</p>
+    <h3>Symmetrical balance</h3>
+    <p>Mirror the hand around the middle finger: index matches ring, thumb matches pinky. It feels calm, classic and bridal. The risk is that it can feel static, which is why many symmetrical sets still put a small accent in the centre.</p>
+    <h3>Asymmetrical balance</h3>
+    <p>Different nails, equal weight on each side. One heavy accent can be balanced by two lighter nails on the other side, the way a small dark shape balances a large pale one in a painting. This is where most interesting sets live.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f6efe9|french|#ffffff,#f6efe9|dots|#b98670,#b98670,#f6efe9|dots|#b98670,#f6efe9|french|#ffffff"><p class="cap"><span class="tag yes">Balanced</span>Symmetrical: thumb mirrors pinky, index mirrors ring, the middle anchors.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f4d4d6,#f4d4d6|line|#5a1622,#f4d4d6,#5a1622|heart|#f4d4d6,#f4d4d6|dots|#5a1622"><p class="cap"><span class="tag yes">Balanced</span>Asymmetrical: the dark ring accent is answered by detail on the index and pinky.</p></div>
+      <div class="plate" data-hand="R" data-nails="#5a1622|glitter|#d4af6a,#5a1622|chrome|#b9a7cf,#5a1622,#f4d4d6,#f4d4d6"><p class="cap"><span class="tag no">Leaning</span>All the weight sits on the thumb side. The hand looks tipped over.</p></div>
+    </div>
+    <h3>Balancing two hands</h3>
+    <ul>
+      <li><strong>Mirror</strong>: the left hand is a reflection of the right. Safest for clients who want a cohesive photo with both hands together.</li>
+      <li><strong>Echo</strong>: same palette and motifs, but the hero nail and details move. It looks more hand-painted and less stamped.</li>
+      <li><strong>Continue</strong>: the design runs across both hands (a gradient from left pinky to right pinky, or a line that flows across all ten). Check the total weight of each hand is similar.</li>
+    </ul>
+  </section>
+
+  <section id="focal">
+    <span class="num">03</span>
+    <h2>Focal point and emphasis</h2>
+    <p>Every strong composition has somewhere for the eye to land first. In a set that is the <strong>hero nail</strong>. Emphasis comes from contrast: the hero is darker, brighter, shinier, more detailed or more textured than the nails around it.</p>
+    <p>The common mistake is giving every nail a statement. When everything is emphasised, nothing is, and the set reads as noise. A useful structure per hand:</p>
+    <ul>
+      <li><strong>One hero</strong>: the most detailed or highest-contrast nail.</li>
+      <li><strong>One or two supporting nails</strong>: a simpler echo of the hero (a single line, a few dots, the same chrome without the art).</li>
+      <li><strong>The rest are rest</strong>: plain colour that lets the hero breathe.</li>
+    </ul>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#e7dff0,#e7dff0|dots|#8e7cd6,#e7dff0,#b9a7cf|chrome|#e7dff0,#e7dff0"><p class="cap"><span class="tag yes">One hero</span>Chrome ring nail leads, the dotted index supports, the rest stay quiet.</p></div>
+      <div class="plate" data-hand="R" data-nails="#8e7cd6|glitter|#ffffff,#e7dff0|heart|#c9707f,#111111|line|#ffffff,#b9a7cf|chrome|#e7dff0,#a3b8c9|dots|#ffffff"><p class="cap"><span class="tag no">Competing</span>Five statements. Each nail is nice alone, but there is nowhere to look first.</p></div>
+    </div>
+    <div class="callout"><p><strong>In the app:</strong> build the hero nail first, save it under ⋯ → Saved designs, then use <em>Apply this nail to all nails</em> to put a simpler echo on the supporting nails and tidy them up.</p></div>
+    <div class="callout"><p><strong>Rule of thumb:</strong> on short nails, use one hero per hand. On long nails, there is room for two, ideally on non-adjacent fingers (index and ring, or thumb and ring).</p></div>
+  </section>
+
+  <section id="rhythm">
+    <span class="num">04</span>
+    <h2>Rhythm and repetition</h2>
+    <p>Rhythm is how the eye travels from nail to nail. Design teaching names several kinds of rhythm, and each gives a set a different mood.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff,#f2dcd3|french|#ffffff"><p class="cap"><span class="tag info">Regular</span>The same treatment on every nail. Calm, polished, professional.</p></div>
+      <div class="plate" data-hand="R" data-nails="#111111,#f6efe9|dots|#111111,#111111,#f6efe9|dots|#111111,#111111"><p class="cap"><span class="tag info">Alternating</span>A–B–A–B–A. Playful but ordered. It works best with only two treatments.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f4d4d6,#e8aab2,#c9707f,#b3203a,#5a1622"><p class="cap"><span class="tag info">Progressive</span>A step change across the fingers: a gradient, or dots that grow. It leads the eye in one direction.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357,#f6efe9|swirl|#8f4357"><p class="cap"><span class="tag info">Flowing</span>Lines or waves that seem to continue from one nail to the next. Organic and modern.</p></div>
+    </div>
+    <p>In the app, the <em>Gradient</em> fill and a skittle set made with <em>Apply this nail to all nails</em> (then recolouring each copy) are the quickest ways to build progressive rhythm. The <em>Liner</em> brush with guides on is the easiest way to keep flowing lines continuous from nail to nail.</p>
+    <p>Regular spacing feels calm; irregular spacing feels energetic. Choose the rhythm to match the client's brief before you choose motifs.</p>
+  </section>
+
+  <section id="colour">
+    <span class="num">05</span>
+    <h2>Colour</h2>
+    <h3>Value first, hue second</h3>
+    <p>Value means how light or dark a colour is. It does most of the work: a design reads from a distance only if its parts have different values. Two different hues with the same value (a mid pink next to a mid lilac) blur together from across a table. If fine detail disappears, change the value of the detail colour, not its hue.</p>
+    <h3>Proportion</h3>
+    <p>A palette feels settled when one colour clearly leads. Interior designers use a 60-30-10 split as a starting point: a main colour, a supporting colour and a small accent. On nails, the main colour is usually the base on most nails, the supporting colour carries the art, and the accent is the pop on the hero nail. Treat the numbers as a guide, not a law.</p>
+    <div class="ratio" role="img" aria-label="Example proportion: 60 percent nude, 30 percent rose, 10 percent gold">
+      <span style="flex:60;background:#f2dcd3;color:#5a3a33">Main · 60%</span>
+      <span style="flex:30;background:#c9707f;color:#fff">Support · 30%</span>
+      <span style="flex:10;background:#d4af6a;color:#3a2c12">10%</span>
+    </div>
+    <p style="font-size:13.5px;color:var(--soft)">When every colour gets an equal share, none of them leads, and the set can look undecided.</p>
+    <h3>Harmony</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Scheme</th><th>What it is</th><th>Feels</th></tr></thead>
+      <tbody>
+        <tr><td>Monochrome</td><td>One hue in several values (blush, rose, berry)</td><td>Elegant, safe, easy to balance</td></tr>
+        <tr><td>Analogous</td><td>Neighbours on the colour wheel (pink, coral, peach)</td><td>Soft, cohesive, seasonal</td></tr>
+        <tr><td>Complementary</td><td>Opposites (sage and blush, navy and gold)</td><td>High energy. Let one side lead and use the other as the accent</td></tr>
+        <tr><td>Neutral plus pop</td><td>Nudes, whites and greys with one saturated colour</td><td>Modern and wearable, and the pop is the obvious focal point</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Temperature and the client</h3>
+    <p>Warm colours (reds, corals, golds) advance; cool colours (blues, lilacs, silver) recede. Many artists match the base temperature to the client's skin undertone and jewellery (warm golds or cool silvers), then use the opposite temperature for small accents. Hold the shade against the client's hand before committing. It is the only reliable test.</p>
+  </section>
+
+  <section id="scale">
+    <span class="num">06</span>
+    <h2>Scale and placement</h2>
+    <p>Proportion is the size of the parts relative to the whole. A motif that suits a long coffin swamps a short squoval.</p>
+    <ul>
+      <li><strong>Size motifs to the nail.</strong> On short nails, use fewer, smaller elements and keep them clear of the edges. Long and extra-long nails can carry bigger, elongated designs.</li>
+      <li><strong>Use the thirds.</strong> Divide the nail into thirds lengthwise. Motifs placed on a third line, slightly off centre, look more natural than motifs dead in the middle.</li>
+      <li><strong>Vertical lines lengthen</strong>, horizontal bands shorten. Use this to flatter short nail beds or wide nails.</li>
+      <li><strong>Respect the shape.</strong> Almond and stiletto narrow to a point, so keep dense detail in the wider lower two thirds, or use the taper to lead the eye to the tip. Coffin and square give you a flat free edge that suits French and bold tips.</li>
+      <li><strong>Use the guides.</strong> The guides button shows the centre line and thirds on the selected nail; <em>Mirror</em> on the brush keeps symmetric designs even.</li>
+      <li><strong>Leave negative space.</strong> Bare or sheer areas are part of the design. They give the eye a rest and make the detail look deliberate.</li>
+    </ul>
+    <div class="plates">
+      <div class="plate" data-hand="single" data-nails="#f6efe9|bigheart|#b3203a" data-short="1"><p class="cap"><span class="tag no">Crowded</span>The motif fills a short nail edge to edge.</p></div>
+      <div class="plate" data-hand="single" data-nails="#f6efe9|heart|#b3203a" data-short="1"><p class="cap"><span class="tag yes">Fitted</span>Smaller and placed on the lower third, with space around it.</p></div>
+    </div>
+  </section>
+
+  <section id="unity">
+    <span class="num">07</span>
+    <h2>Unity and variety</h2>
+    <p>Art teachers pair these two: unity makes a piece feel like one thing, and variety keeps it interesting. A set with no variety is flat; a set with no unity looks like ten different appointments.</p>
+    <p>The working method: <strong>change one thing at a time.</strong> If the hero nail has a new motif, keep it in the set's palette. If it introduces a new colour, repeat that colour somewhere else, even as a single dot or a thin line on another nail. Each nail should share at least one element with the others: colour, motif, finish, line direction or base.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#a3b8c9,#f6efe9|dots|#a3b8c9,#f6efe9,#d4af6a|chrome|#f6efe9,#f6efe9|line|#d4af6a"><p class="cap"><span class="tag yes">Tied in</span>The gold of the hero nail returns as a line on the pinky; the blue thumb returns as dots.</p></div>
+      <div class="plate" data-hand="R" data-nails="#a3b8c9,#f6efe9|dots|#a3b8c9,#f6efe9,#b3203a|glitter|#111111,#f6efe9"><p class="cap"><span class="tag no">Disconnected</span>The red glitter ring shares nothing with the rest, so it looks like a mistake rather than an accent.</p></div>
+    </div>
+  </section>
+
+  <section id="recipes">
+    <span class="num">08</span>
+    <h2>Layouts that work</h2>
+    <p>Reliable starting structures. Sketch one in the app, then adjust weight until the balance check is happy.</p>
+    <div class="plates">
+      <div class="plate" data-hand="R" data-nails="#f2dcd3,#f2dcd3,#f2dcd3,#c9707f|dots|#ffffff,#f2dcd3"><p class="cap"><span class="tag info">Classic accent</span>Plain set, one ring statement. Quick, timeless, good for first-time clients.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f6efe9,#f6efe9|heart|#c9707f,#f6efe9,#f6efe9|heart|#c9707f,#f6efe9"><p class="cap"><span class="tag info">Paired accents</span>Index and ring share the art; the middle anchors between them.</p></div>
+      <div class="plate" data-hand="R" data-nails="#e8aab2|french|#ffffff,#e8aab2,#e8aab2|french|#ffffff,#e8aab2,#e8aab2|french|#ffffff"><p class="cap"><span class="tag info">Alternating</span>Two treatments, odd and even fingers. Symmetrical by nature.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f6efe9,#f4d4d6,#e8aab2,#c9707f,#8c1c2c"><p class="cap"><span class="tag info">Skittle gradient</span>One hue stepping darker towards the pinky. Mirror it on the other hand.</p></div>
+      <div class="plate" data-hand="R" data-nails="#111111|line|#d4af6a,#f6efe9,#f6efe9|moon|#111111,#f6efe9,#f6efe9|dots|#111111"><p class="cap"><span class="tag info">Statement thumb</span>The thumb carries the art; it is big enough to take it without unbalancing the row.</p></div>
+      <div class="plate" data-hand="R" data-nails="#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357,#f2dcd3|stripe|#8f4357"><p class="cap"><span class="tag info">Full set</span>Same art on every nail. It needs a simple motif and close values, or it gets loud.</p></div>
+    </div>
+  </section>
+
+  <section id="checks">
+    <span class="num">09</span>
+    <h2>Final checks before the appointment</h2>
+    <ul class="checks">
+      <li><b>The squint test</b>Blur your eyes or step back from the screen. One nail should still stand out per hand. If none do, add contrast to the hero. If several do, simplify.</li>
+      <li><b>The black-and-white test</b>Screenshot the design and view it in greyscale. If the art disappears, its value is too close to the base.</li>
+      <li><b>The cover test</b>Cover the hero nail with your finger. The rest of the hand should look calm but finished, not empty.</li>
+      <li><b>The tie-in test</b>For each nail, name one thing it shares with another nail. If you can't, add a link.</li>
+      <li><b>The two-hands test</b>Look at both hands side by side, the way the client will photograph them. Check that neither hand looks heavier overall.</li>
+      <li><b>The practicality test</b>Check the time and products. A balanced set the client can afford and wear for three weeks beats a perfect one that lifts.</li>
+    </ul>
+  </section>
+
+  <section id="anatomy">
+    <span class="num">10</span>
+    <h2>Reference: the natural nail</h2>
+    <p>The templates in the app follow the anatomy of a real nail, seen from above. Knowing the parts helps you place designs so they work with the client's own nail rather than against it.</p>
+    <div class="plate">
+      <svg class="anat" viewBox="0 0 360 300" role="img" aria-label="Labelled diagram of a natural fingernail seen from above">
+        <defs><clipPath id="pl"><path d="M128,212 C122,182 120,162 120,140 L120,76 Q120,60 136,60 L224,60 Q240,60 240,76 L240,140 C240,162 238,182 232,212 C232,264 128,264 128,212 Z"/></clipPath></defs>
+        <path class="finger" d="M112,146 C110,190 100,200 100,232 L100,300 M248,146 C250,190 260,200 260,232 L260,300"/>
+        <path class="fold" d="M112,142 C112,166 114,186 120,214 C118,276 242,276 240,214 C246,186 248,166 248,142"/>
+        <path class="plate" d="M128,212 C122,182 120,162 120,140 L120,76 Q120,60 136,60 L224,60 Q240,60 240,76 L240,140 C240,162 238,182 232,212 C232,264 128,264 128,212 Z"/>
+        <g clip-path="url(#pl)">
+          <path class="bed" d="M110,148 Q180,108 250,148 L250,270 L110,270 Z"/>
+          <path class="band" d="M110,148 Q180,108 250,148"/>
+          <ellipse class="lun" cx="180" cy="254" rx="46" ry="34"/>
+        </g>
+        <path class="plate" style="fill:none" d="M128,212 C122,182 120,162 120,140 L120,76 Q120,60 136,60 L224,60 Q240,60 240,76 L240,140 C240,162 238,182 232,212 C232,264 128,264 128,212 Z"/>
+        <g>
+          <path class="ld" d="M102,80 H134"/><circle class="dot" cx="134" cy="80" r="1.8"/><text x="98" y="83" text-anchor="end">Free edge</text>
+          <path class="ld" d="M102,112 L178,127"/><circle class="dot" cx="178" cy="127" r="1.8"/><text x="98" y="115" text-anchor="end">Smile line</text>
+          <path class="ld" d="M102,140 H139"/><circle class="dot" cx="139" cy="139" r="1.8"/><text x="98" y="143" text-anchor="end">Onychodermal band</text>
+          <path class="ld" d="M102,182 H152"/><circle class="dot" cx="152" cy="182" r="1.8"/><text x="98" y="185" text-anchor="end">Nail bed</text>
+          <path class="ld" d="M102,232 L163,240"/><circle class="dot" cx="163" cy="240" r="1.8"/><text x="98" y="235" text-anchor="end">Lunula</text>
+          <path class="ld" d="M258,100 L226,128"/><circle class="dot" cx="226" cy="128" r="1.8"/><text x="262" y="103">Hyponychium</text><text x="262" y="114" style="fill:var(--soft)">under the free edge</text>
+          <path class="ld" d="M258,142 H241"/><circle class="dot" cx="241" cy="142" r="1.8"/><text x="262" y="145">Stress point</text>
+          <path class="ld" d="M258,178 H247"/><circle class="dot" cx="247" cy="178" r="1.8"/><text x="262" y="181">Lateral nail fold</text><text x="262" y="192" style="fill:var(--soft)">(sidewall)</text>
+          <path class="ld" d="M258,236 L216,249"/><circle class="dot" cx="216" cy="249" r="1.8"/><text x="262" y="239">Eponychium</text><text x="262" y="250" style="fill:var(--soft)">(cuticle)</text>
+          <path class="ld" d="M258,270 L200,268"/><circle class="dot" cx="200" cy="268" r="1.8"/><text x="262" y="273">Proximal nail fold</text>
+        </g>
+      </svg>
+    </div>
+    <h3>The parts, from cuticle to tip</h3>
+    <ul>
+      <li><strong>Proximal nail fold and eponychium (cuticle):</strong> the skin at the base. The eponychium is the thin edge that sticks to the plate.</li>
+      <li><strong>Lunula:</strong> the pale half moon is the only visible part of the matrix, where the nail grows from. It is usually largest on the thumb and shrinks towards the pinky, where it may not show at all. A long cuticle can hide it.</li>
+      <li><strong>Nail bed:</strong> the pink area under the plate, running from the lunula to the smile line. Together with the matrix it makes up the attached nail. The bed is roughly 75–85% of that length.</li>
+      <li><strong>Onychodermal band and smile line:</strong> a thin band, about 1–1.5 mm, where the bed ends. Its curved edge is the natural smile line, higher in the centre and dipping to meet the sides.</li>
+      <li><strong>Stress points:</strong> where the free edge leaves the sidewalls. It is the weakest point of an extension.</li>
+      <li><strong>Free edge and hyponychium:</strong> the part of the nail beyond the fingertip, with the protective skin seal underneath it.</li>
+      <li><strong>Lateral nail folds (sidewalls):</strong> the skin along each side. The plate curves down into them, called the C-curve.</li>
+    </ul>
+    <h3>Typical proportions</h3>
+    <p>Caliper studies of adult nails find the natural nail roughly as long as it is wide. The thumb is the widest and a little wider than it is long. The index is close to square. The little finger is the smallest and narrowest. One study reports averages of about 12.5 × 13.2 mm for the thumb, 10.5 × 10.1 mm for the index and 9.2 × 8.4 mm for the little finger. Every client differs, so look at their nail beds before you commit to a length.</p>
+    <h3>What it means for your designs</h3>
+    <ul>
+      <li><strong>Design to the smile line.</strong> Sheer and French work looks most natural when it follows the client's own smile line. On a short nail bed, setting the French line slightly deeper makes the bed look longer.</li>
+      <li><strong>Half moons should echo the lunula.</strong> Real lunulae are biggest on the thumb and shrink across the hand, so a half-moon design that does the same looks more natural than identical moons.</li>
+      <li><strong>Mind the stress points.</strong> Tapers for almond, stiletto and coffin start at or above the stress points. Heavy 3D work near them adds leverage where an extension is weakest.</li>
+      <li><strong>Keep key detail off the sidewalls.</strong> The C-curve tips the edges away from view, so art there gets squashed in photos. Keep the important part of a design in the centre of the nail.</li>
+      <li><strong>Leave a clean margin</strong> at the cuticle and sidewalls. Product flooded onto skin looks messy and lifts early.</li>
+    </ul>
+  </section>
+
+  <section id="shapes">
+    <span class="num">11</span>
+    <h2>Choosing the shape</h2>
+    <p>Shape changes how long the fingers look and how well the set wears. Technician training generally gives one rule above the others: <strong>straight sidewalls make a stronger nail.</strong> The less straight side a shape keeps, the more easily it breaks, and the less room you have to reshape it if a side is damaged.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Shape</th><th>Character</th><th>Best for</th></tr></thead>
+      <tbody>
+        <tr><td>Square</td><td>Straight sides, flat tip. The strongest shape.</td><td>Longer nails. On short nails it can make hands look blunt.</td></tr>
+        <tr><td>Squoval</td><td>Square with softened corners. Strong and less severe.</td><td>Short and long nails; a safe everyday choice.</td></tr>
+        <tr><td>Round</td><td>Straight sides briefly, then a rounded tip. Very strong.</td><td>Short nails, as it elongates the fingers.</td></tr>
+        <tr><td>Oval</td><td>Egg-shaped and delicate.</td><td>Refining thick or wide nails. The shorter straight sides make it weaker.</td></tr>
+        <tr><td>Almond</td><td>Slim taper with a soft point.</td><td>Lengthening the fingers without the drama of a stiletto.</td></tr>
+        <tr><td>Stiletto</td><td>Sharp, centred point.</td><td>Statement sets. Keep both sides even and the point centred.</td></tr>
+        <tr><td>Coffin (ballerina)</td><td>Tapered sides, flat tip.</td><td>Medium to long nails, and a wide canvas for art.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="plates">
+      <div class="plate" data-nails="bare" data-shapes="square,squoval,round,oval,almond,stiletto,coffin"><p class="cap"><span class="tag info">Everyday</span>Each shape at medium length on a natural nail.</p></div>
+      <div class="plate" data-nails="bare" data-shapes="flare,edge,lipstick,mountain"><p class="cap"><span class="tag info">Feature</span>Statement shapes, usually kept to one accent nail.</p></div>
+    </div>
+    <h3>Feature shapes</h3>
+    <p>Flare, edge, lipstick and mountain peak are variations used mainly for a feature nail. They are striking, but they're not practical for everyday wear. In the app you can give one nail its own shape: open <strong>Shape &amp; hand</strong>, choose <strong>Selected nail</strong>, then pick a shape.</p>
+    <div class="callout"><p><strong>Design tip:</strong> a feature shape is itself an accent, so it already carries visual weight. Keep the art on that nail simpler, or keep the nails beside it calm.</p></div>
+  </section>
+
+  <section id="wear">
+    <span class="num">12</span>
+    <h2>Planning for application and wear</h2>
+    <p>A design only works if it can be applied cleanly and wears well until the next appointment. These points from standard technician practice affect what you plan.</p>
+    <h3>Application</h3>
+    <ul>
+      <li><strong>Thin coats, in order:</strong> base, two thin colour coats, then top coat. Very sheer shades may need a third colour coat. Thick coats peel and, with gel, can buckle in the lamp.</li>
+      <li><strong>Plan on about three strokes per colour coat:</strong> one down the centre from the cuticle, then each side, curving around the cuticle. Designs that follow that flow (stripes down the length, gradients from the cuticle) are quicker to execute cleanly.</li>
+      <li><strong>Hard colours need perfection:</strong> white, very pale pinks, black and very dark shades show every streak and edge. Allow extra time when a set relies on them.</li>
+      <li><strong>Keep a margin:</strong> product is kept just off the skin, about 1 mm from the cuticle. Any design that touches the cuticle line is drawn to that margin, not the skin.</li>
+      <li><strong>Top coat holds the shine</strong> and protects the colour. A matte top coat changes the whole look, so decide on the finish at the planning stage.</li>
+    </ul>
+    <h3>French and smile lines</h3>
+    <ul>
+      <li><strong>The smile line should be crisp.</strong> With white or coloured tips, the edge of the tip forms the smile line, so it isn't blended away. You can also use glitter or patterned tips for a French.</li>
+      <li><strong>Place it at the natural free edge line.</strong> At a rebalance, the white is rebuilt and positioned back over the client's natural free edge line, so plan your French line there.</li>
+      <li><strong>Extensions match the natural width.</strong> A tip should cover the nail exactly, never narrower than the plate and never past the sidewall groove. On very short or bitten nail beds, the tip well covers no more than about two thirds of the plate.</li>
+    </ul>
+    <h3>How designs grow out</h3>
+    <p>A nail takes roughly four to five months to grow from the matrix to the free edge, faster in summer. Gel polish is usually replaced every two to three weeks, and enhancements need a rebalance once the natural free edge starts to show.</p>
+    <ul>
+      <li><strong>Regrowth shows first at the cuticle.</strong> Art that hugs the cuticle (half moons, cuticle lines, dark full-colour bases) shows a gap sooner than designs focused on the tip.</li>
+      <li><strong>Tip-focused designs grow out gracefully.</strong> French, ombré tips and negative-space bases hide regrowth for longer, which suits clients who stretch their appointments.</li>
+    </ul>
+  </section>
+
+  <section id="finishes">
+    <span class="num">13</span>
+    <h2>Finishes and effects</h2>
+    <p>Finishes change how a colour handles light, so they change visual weight as much as the colour itself does. Reflective and textured finishes read as heavier, so treat them like an accent unless the whole set is built around one.</p>
+    <h3>Cat eye (magnetic gel)</h3>
+    <p>Cat eye gel holds tiny metal particles. A magnet pulls them into a line, which catches the light as a soft, glowing band that slides across the nail as the hand moves. The effect is set in place under the lamp, and it shows best over a dark or sheer black base. Common placements:</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Style</th><th>Look</th><th>Design use</th></tr></thead>
+      <tbody>
+        <tr><td>Classic</td><td>One diagonal band of light</td><td>The signature look. Angle the band the same way on every nail for a cohesive set.</td></tr>
+        <tr><td>Vertical</td><td>A narrow line down the centre</td><td>Lengthens the nail, which suits almond, stiletto and coffin.</td></tr>
+        <tr><td>French</td><td>The glow gathered at the tip</td><td>A modern French. Pair it with a sheer base for a soft-focus finish.</td></tr>
+        <tr><td>Velvet</td><td>Shimmer spread over the whole nail</td><td>Plush and subtle. Works as a full set without feeling loud.</td></tr>
+        <tr><td>Double</td><td>Two parallel bands</td><td>A statement look for an accent nail.</td></tr>
+        <tr><td>Aura</td><td>A glow from the centre outwards</td><td>Pairs well with aura and gradient designs.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Other finishes</h3>
+    <ul>
+      <li><strong>Chrome (mirror):</strong> powder rubbed over gel for a reflective, metallic surface. It is very heavy visually, so it suits a hero nail or a minimal full set.</li>
+      <li><strong>Isolated chrome</strong> (chrome on part of the nail only, such as a chrome French, lines or a chrome design): powder sticks to anything still receptive, so the trick is to make everything else non-receptive first.
+        <ol>
+          <li>Finish and cure everything underneath the chrome design.</li>
+          <li>Seal the whole nail with no-wipe top coat, or matte top coat for a matte background, and cure fully.</li>
+          <li>Paint the design with a thin chrome base (no-wipe top coat, a chrome or liner gel, or a gel with a tacky layer) using a liner or detail brush. Cure as the brand directs; a short cure keeps it receptive.</li>
+          <li>Rub the powder onto the design only, with a sponge applicator or silicone tool.</li>
+          <li>Sweep the loose powder away with a soft fluffy brush and tidy the edges with a small brush.</li>
+          <li>Seal just the design with no-wipe top coat, capping the free edge. Matte top coat over chrome dulls it, so seal chrome with glossy.</li>
+        </ol>
+        The app's <em>How to recreate</em> plan adds these steps automatically wherever chrome, glazed or holo covers only part of a nail.</li>
+      <li><strong>Glazed (pearl):</strong> a sheer pearl chrome over a colour, as in the "glazed donut" look. It's soft and wearable, and it sits over nudes, milky whites and pastels without adding much weight.</li>
+      <li><strong>Holographic:</strong> prismatic particles split light into a rainbow. A strong accent; balance it with plain neighbours.</li>
+      <li><strong>Glitter:</strong> visible flakes. It hides regrowth and chips well, which makes it a practical choice for fades towards the cuticle.</li>
+      <li><strong>Shimmer:</strong> fine reflective particles mixed into the colour. A light touch of sparkle that still counts as a calm nail.</li>
+      <li><strong>Jelly:</strong> sheer, tinted and glassy. It builds in coats and lets art underneath show through, as in a "jelly sandwich".</li>
+      <li><strong>Clear 3D gel:</strong> clear builder or emboss gel placed as beads, drips or raised lines and cured before it can level. It reads as "wet" because each raised piece casts a small shadow and catches a bright highlight while the colour underneath shows through. It shows best over glossy, jelly or bright bases, and over a matte base for maximum contrast. Tinted jelly gel gives a coloured 3D look. Treat 3D pieces as visual weight: one cluster of droplets is often enough for an accent nail.</li>
+      <li><strong>Blooming gel</strong> (also called spreading gel): a clear gel that is left <em>uncured</em>, so colour dropped onto it spreads out into soft spots with feathered, watercolour edges. It's the quick way to do watercolour, tie-dye, smoke, marble and soft florals.
+        <ol>
+          <li>Apply and cure the base colour. White or a milky sheer makes the colours brightest.</li>
+          <li>Brush on a thin, even layer of blooming gel. Don't cure it.</li>
+          <li>Drop colour on with a dotting tool or detail brush: gel colour, or a drop of alcohol ink for a stronger bloom.</li>
+          <li>Wait 10 to 30 seconds while it spreads. A thicker layer of blooming gel, or more colour on the tool, gives bigger blooms. Drag through it with a liner for marble veins.</li>
+          <li>Cure as soon as it looks right. Work one or two nails at a time so nothing keeps spreading.</li>
+          <li>Add outlines or details if you want them, then top coat.</li>
+        </ol>
+        Design-wise, blooms are soft, so they carry less visual weight than solid art. Add a crisp liner outline or a few dots to give a blooming nail a focal point.</li>
+      <li><strong>3D chrome (liquid metal):</strong> raised lines that look like poured metal: swirls, spider webs, flames, ribs, cells and outlines. They're built with a thick gel that holds its shape (3D or emboss gel, builder, or a ready-made liquid-metal gel), cured straight away so the lines stay rounded, then either rubbed with chrome powder over no-wipe top coat on the lines only, or left as they are if the gel is already metallic. Chrome lines are very heavy visually, so pair them with something soft: an airbrushed shadow or edge glow behind the lines, a sheer or milky base, or plain nails in between. Repeat one line motif (all swirls, or all webs) across the set for unity, and give the busiest design to the accent nail.</li>
+      <li><strong>Aura nails:</strong> a soft glow of colour that fades out with no hard edge, either a smoky centre (dark plum, brown or black over lilac or a sheer base) or an <em>edge glow</em> where dark colour hugs the sides and fades to a light centre. Done with an airbrush, or by dabbing colour on and tapping it outwards with a clean sponge or fluffy brush, curing between layers to build depth. A thin outline in a contrasting colour (black, lilac or chrome) and a high-gloss top coat make the glow look like it is under glass; chrome studs either side of a centre aura make a strong focal point. To balance a set, alternate centre and edge glows, and repeat the outline colour across the hand.</li>
+      <li><strong>Matte vs glossy:</strong> a matte top coat removes the shine and flattens contrast. Mixing matte and glossy on one set is a quiet way to add variety without new colours.</li>
+    </ul>
+    <div class="callout"><p><strong>In the app:</strong> choose Effects, pick a finish and (for cat eye) a style, then tap a nail to cover it or drag to paint. The effect follows your selected colour, so a silver, pink or green cat eye is one tap away.</p></div>
+  </section>
+
+  <section id="app">
+    <span class="num">14</span>
+    <h2>Using the app</h2>
+    <p>Everything in the app, in plain words. Tap a nail to pick it; pinch with two fingers to zoom and drag with two fingers to move around.</p>
+
+    <h3>The fastest way: Quick looks</h3>
+    <p>Tap <strong>Quick looks</strong> (bottom right of the canvas). Pick a colour palette, then tap a look: chrome web, spine, spiral, flames, waves, starry, aura with studs, bubbles, or a calm edge glow, chrome rim, chrome French or soft aura. <em>This nail</em> paints it on the nail you've selected. <em>Whole set</em> builds a balanced set around it: the statement look on the thumb and ring, a second statement on the middle, calm nails on the index and pinky, with the left hand mirrored. <strong>Surprise me</strong> picks a themed set for you; tap it again for a new one. <strong>Mix &amp; match</strong> gives every one of the ten nails its own design, like a press-on display board, tied together by one palette. The looks are sorted into French, Fruit, Flowers, Animal print, Patterns, Cute, Y2K, Chrome &amp; 3D and Glow. Every look is made of normal layers and pieces, so you can tweak anything afterwards, and Undo takes the whole thing back in one step. The How to recreate plan works for Quick looks too.</p>
+
+    <h3>Get an idea from your inspo</h3>
+    <p>At the top of Quick looks, <strong>Get an idea</strong> sends the client's description (the <em>What the client wants</em> box, also on the Reference photos page, e.g. "Winnie the Pooh fall set") and the set's reference photos (up to five) to Claude, either or both,, which picks out the colours, textures and motifs it thinks would look best together and sketches its own version of a set. A theme or character becomes colours, motifs and finishes, with notes on small details you could hand-paint. It's an idea for you to take inspiration from: your nails are never changed. You see a preview of the five nails, the thinking behind it, the colours (tap one to paint with it) and a note for each finger. <em>Save to my inspo</em> adds the sketch to the set's reference photos so you can refer to it while you design; <em>Another idea</em> gives a different take each time. The first time, Claude asks your permission, and each idea uses your own Claude usage. It only appears when the app is opened as your Claude artifact.</p>
+
+    <h3>Mood board post</h3>
+    <p>⋯ → <em>Export</em> → <strong>Mood board</strong> makes a 4:5 post like the ones on Instagram and Pinterest: all ten nails fanned out from the centre, your inspo photos as tiles around them, colour cards for the main shades (named after your gels where they match) and the set name in script on a card.</p>
+
+    <h3>Board: your brain-dump page</h3>
+    <p>Tap <strong>Board</strong> (next to Hand and Detail) to see the whole set next to its inspo, like a Canva page you can scribble on.</p>
+    <ul>
+      <li><strong>Add:</strong> a <em>Photo</em>, a sticky <em>Note</em>, <em>Words</em> (headings and labels in four fonts) or a <em>Colour</em> swatch of your current colour.</li>
+      <li><strong>© Credit:</strong> tap a photo, then <em>Credit</em>, to record who made the nails (not just who reposted or pinned it), a link, and who you found it through. <em>✨ Look for credit in the photo</em> reads watermarks, handles and captions and says whether it looks like the original or a repost. Tick <em>I've checked this is the original artist</em> once you're sure. Credits show under the photo, and <em>© Credits</em> copies a caption line like "Inspo: @artist · @artist".</li>
+      <li><strong>✏️ Draw:</strong> draw on the board with a <em>Pen</em>, link things with an <em>Arrow</em> (it ends in an arrowhead), or rub lines out with the <em>Eraser</em>. Pick a line thickness and your colour; scroll with two fingers while drawing, and tap <em>Done</em> to go back to moving things. Drawings are saved and appear in Make a post.</li>
+      <li><strong>✨ Idea:</strong> Claude looks at the board's inspo photos (and the client's description, if there is one) and pins a sketched idea onto the board: five nails, a name, its colours and a line on the thinking. Tap it again for another idea.</li>
+      <li><strong>Move and size:</strong> drag anything; it snaps into line with the middle of the board and with other things, and a pink line shows when it does. Drag the pink corner or pinch with two fingers to resize.</li>
+      <li><strong>Tap something</strong> for its toolbar: <em>Copy</em>, <em>Bring forward</em>, <em>Send back</em>, <em>Lock</em> (so it can't move by accident), <em>Crop</em> for photos (square, tall or wide), <em>Font</em> and <em>Use my colour</em> for words, and <em>Delete</em> (photos just come off the board; they stay in the set). Tap the nails, then <em>Design these nails</em>, to go back to designing.</li>
+      <li><strong>Tap empty space</strong> for <em>Undo</em>, <em>Redo</em>, <em>Layout</em> (nails in the middle, neat grid or scrapbook), <em>Background</em> colours and <strong>Make a post</strong>, which turns the board into a 4:5 post or a story picture to save or share.</li>
+    </ul>
+    <p>Pieces on a nail snap to the nail's centre line too, so designs sit straight.</p>
+
+    <h3>Change things after you place them</h3>
+    <p>Dots, lines, French tips, half moons and borders (Fill → Outline) stay editable. Tap one again to change it: dots and lines get size, angle and thickness; French tips get their style, depth and a <em>Double line</em> switch (which works with every style, with its own line thickness); half moons get depth; borders get thickness. You can also drag a French tip or half moon up or down to set its depth.</p>
+
+    <h3>Handy shortcuts</h3>
+    <ul>
+      <li><strong>Undo:</strong> tap the screen with two fingers. <strong>Redo:</strong> tap with three fingers.</li>
+      <li><strong>Pick up a colour:</strong> tap <em>Pick colour</em> (on the Brush and Fill options, or in the colour sheet), then touch the nail. Holding your finger still never picks a colour, so you can airbrush a soft dot by holding in one place.</li>
+      <li><strong>Reset the view:</strong> the square button at the top right fits all the nails on screen again.</li>
+      <li><strong>Guides:</strong> the grid button shows a centre line and thirds on the selected nail, so designs sit in the same place on every nail.</li>
+    </ul>
+
+    <h3>The tools along the bottom</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Tool</th><th>What it does</th><th>Good for</th></tr></thead>
+      <tbody>
+        <tr><td>Brush</td><td>Paints on the nail. Pick a brush type: <em>Round</em> (even line), <em>Liner</em> (thin and tapered; faster strokes are finer), <em>Airbrush</em> (soft colour that builds up; hold still to spray a soft dot), <em>Flat</em> (chisel strokes), <em>Sponge</em> (speckled), <em>Blooming gel</em> (drops keep spreading with soft edges until you tap <em>Cure</em>; sliders for gel thickness, drop size and sheer-to-pigmented colour; presets for a watercolour flower, leopard spots, marble and tie-dye), <em>Chrome 3D</em> (raised liquid-metal lines that turn shiny when you lift your finger) or <em>Blend</em> (smudges paint already there). <em>Mirror</em> paints both halves of the nail at once.</td><td>Freehand art, swirls, ombré, soft fades, watercolour, symmetric designs</td></tr>
+        <tr><td>Eraser</td><td>Rubs out paint on the layer you're working on.</td><td>Clean-up</td></tr>
+        <tr><td>Fill</td><td><em>Solid</em> fills the area you tap. <em>Gradient</em> blends your colour into a second one: drag across the nail, or tap for tip to cuticle. <em>Aura</em> puts a soft, smoky glow where you tap (drag outwards to make it bigger). <em>Edge glow</em> puts colour around the edges that fades towards the middle. <em>Outline</em> draws a neat rim around the nail (the size slider sets the thickness).</td><td>Base colours, ombré, baby boomer, aura nails, outlined press-ons</td></tr>
+        <tr><td>Art</td><td>Tabs for <em>Basics</em> (dots, lines, French tip in 17 styles: deep round (the default), deep almond, deep thin almond, natural (follows the nail's own smile line), classic, thin classic, Y2K, modern, shallow, old school, V, deep V, double, figure 8, gradient, side and micro; tap where the top of the smile line should sit, lower for a deeper French; half moon), <em>Designs</em> (flowers, swirls, bows, cherries, strawberries, lemon and orange slices, blueberries, tulips, roses, smileys, starfish, shells, flames, clouds, ladybirds, bees, 8-balls, evil eyes, moon and stars, lightning bolts, suns, kiss lips, cherry blossoms, sunflowers, snowflakes, star and heart outlines; fruit and other motifs start in their natural colour), <em>Gems</em> (rhinestones, pearls, studs, charms, chrome sparkles and starbursts, foil), <em>3D gel</em> (droplets, drips, raised lines), <em>Patterns</em> (marble, leopard, cheetah, snow leopard, zebra, tiger, cow, dalmatian, giraffe, deer (fawn), snakeskin, croc, tortoiseshell, bee stripes, checks, gingham, stripes, polka dots, retro waves and more) and <em>Text</em>.</td><td>Everything decorative</td></tr>
+        <tr><td>Effects</td><td>Finishes: cat eye (six magnet styles), chrome, glazed pearl, holo, glitter, shimmer and jelly. Tap a nail to cover it or drag to paint. Also sets glossy or matte.</td><td>Finishes and special effects</td></tr>
+        <tr><td>Select</td><td>Tap anything you placed to edit it. <em>Lasso paint</em> lets you draw around painted art to move, resize or rotate it. <em>Add a photo</em> opens your reference photos.</td><td>Moving and tweaking</td></tr>
+        <tr><td>Colour</td><td>Colour picker, basic shades and your gel library.</td><td>Matching real products</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Changing something you placed</h3>
+    <p>Designs, gems, 3D gel, patterns, text, photos and lasso cut-outs all stay editable. Tap one (with Art or Select) and you can drag it, use the round corner handle to resize or rotate it, drag the round handle at the bottom to stretch it (down) or curve it (sideways), for example to pull a 3D droplet into a long curved drip, use <em>Taper</em> to keep the bulk at one end and thin the other (3D gel also has <em>Swoosh</em> and <em>Swooshes</em>: a round head that sweeps into a long tail), change its size, angle and see-through amount with the sliders, give it your current colour, duplicate it, flip it, or remove it. <em>Merge</em> paints it into the nail for good. 3D gel starts clear; <em>Use current colour</em> tints it and <em>Make clear</em> turns it back.</p>
+
+    <h3>Layers</h3>
+    <p>Tap the <em>Layers</em> chip under the shape name. Each nail has paint layers (you can add more) and every placed piece listed above them. Tap a paint layer to paint into it. You can hide, fade, reorder, merge or delete any layer without touching the rest. A good habit: base colour on one layer, art on another, so you can change the art without repainting the base.</p>
+
+    <h3>Shape, length and skin tone</h3>
+    <p>Tap the shape chip (for example "Almond · Long"). <em>Whole set</em> changes every nail; pick the nail's name instead to give just that nail its own shape or length, such as a longer coffin accent. Choose a skin tone close to your client's, the line-art template, or press-on tips. Press-on sizes go in Set details.</p>
+
+    <h3>Copying and reusing</h3>
+    <ul>
+      <li><strong>Copy to other nails:</strong> ⋯ → <em>Apply this nail to all nails</em>, then tap exactly which nails. The other hand gets a mirror image.</li>
+      <li><strong>Mirror a whole hand:</strong> ⋯ → <em>Mirror to other hand</em>.</li>
+      <li><strong>Saved designs:</strong> ⋯ → <em>Saved designs</em> keeps nails you love, ready to drop onto any nail in any set.</li>
+    </ul>
+
+    <h3>Photos and colours</h3>
+    <ul>
+      <li><strong>Reference photos:</strong> add from your photo library, camera, by pasting, or by dragging in on iPad.</li>
+      <li><strong>Sample a colour:</strong> open a photo and drag over it. <em>Get palette</em> pulls out its five main colours and tells you which of your gels are closest.</li>
+      <li><strong>Crop onto a nail:</strong> switch to <em>Crop</em>, frame the part you want and tap <em>Place on nail</em>. Tick <em>Cut out</em> to remove a plain background so it works like a sticker.</li>
+    </ul>
+
+    <h3>Checking and finishing</h3>
+    <ul>
+      <li><strong>Balance check</strong> (scales button) scores visual weight and colour, with tips linked to this guide.</li>
+      <li><strong>How to recreate</strong> (⋯ menu) turns the set into step-by-step instructions in the right order for your product system (gel, BIAB, acrylic, dip or regular polish, chosen in Set details), with a time estimate.</li>
+      <li><strong>Export</strong> (⋯ menu) makes a design sheet for clients, a square post, a story, or a time-lapse video of the set coming together.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>Principles adapted from standard art and design teaching on balance, emphasis, proportion, rhythm and unity (for example <a href="https://extension.okstate.edu/fact-sheets/principles-of-design-understanding-the-basics.html" target="_blank" rel="noopener">Oklahoma State Extension</a>, <a href="https://www.adobe.com/learn/express/web/graphic-design-basics" target="_blank" rel="noopener">Adobe's design basics</a> and <a href="https://dribbble.com/resources/principles-of-design" target="_blank" rel="noopener">Dribbble's principles of design</a>), nail anatomy from <a href="https://my.clevelandclinic.org/health/body/nail-anatomy" target="_blank" rel="noopener">Cleveland Clinic</a>, <a href="https://www.ncbi.nlm.nih.gov/books/NBK539733/" target="_blank" rel="noopener">StatPearls</a> and <a href="https://pubmed.ncbi.nlm.nih.gov/24079579/" target="_blank" rel="noopener">de Berker (2013)</a>, nail measurements from <a href="https://www.researchgate.net/publication/284749698_Fingernail_Configuration" target="_blank" rel="noopener">fingernail configuration studies</a>, the lunula from <a href="https://en.wikipedia.org/wiki/Lunula_(anatomy)" target="_blank" rel="noopener">Wikipedia</a>, technician guidance on nail shapes, application and French work from your Nail Technology Manual (National Institute of Beauty), isolated chrome from <a href="https://twentypro.co.uk/blogs/news/get-the-look-encapsulated-chrome" target="_blank" rel="noopener">Twenty Pro</a>, <a href="https://www.homeofnailart.com/blogs/nail-art-tutorials/chrome-nails-101-how-to-apply-chrome" target="_blank" rel="noopener">Home of Nail Art</a> and <a href="https://opi.com/nail-art/chrome-magnum" target="_blank" rel="noopener">OPI</a>, 3D gel technique from <a href="https://www.nailsmag.com/1083051/10-fun-ideas-for-oh-so-satisfying-3d-textured-nail-designs" target="_blank" rel="noopener">NAILS Magazine</a> and <a href="https://ldsnails.com/blogs/nail-art/3d-water-droplet-nails" target="_blank" rel="noopener">LDS Nails</a>, finish descriptions from <a href="https://academy.thegelbottle.com/blog/understanding-magnetic-gel-polish-the-science-behind-cat-eye-nails" target="_blank" rel="noopener">The GelBottle Academy</a>, <a href="https://www.sallybeauty.com/diy-university/articles/nails/cat-eye-nails-how-to-do-cat-eye-nail-designs-at-home/" target="_blank" rel="noopener">Sally Beauty</a> and <a href="https://orlybeauty.com/blogs/news/types-of-nail-polish-finishes" target="_blank" rel="noopener">ORLY</a>, plus common nail practice such as limiting dimensional accents to two or three fingers (<a href="https://www.glamnetic.com/blogs/news/best-3d-nail-designs" target="_blank" rel="noopener">Glamnetic</a>) and sizing embellishments to nail length.</p>
+  </footer>
+</div>
+
+<script>
+// Draws the hand diagrams from each plate's data attributes.
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+  var SCALE = [1.12, 0.95, 1.0, 0.95, 0.84];
+  var uid = 0;
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function rand(seed) { return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+  function art(g, type, col, w, h, defs) {
+    if (!type) return;
+    if (type === 'french') el('path', { d: 'M-4,' + (h * 0.3) + ' Q' + (w / 2) + ',' + (h * 0.08) + ' ' + (w + 4) + ',' + (h * 0.3) + ' L' + (w + 4) + ',-4 L-4,-4 Z', fill: col }, g);
+    else if (type === 'moon') el('ellipse', { cx: w / 2, cy: h, rx: w * 0.42, ry: h * 0.26, fill: col }, g);
+    else if (type === 'dots') [[0.5, 0.35], [0.5, 0.55], [0.5, 0.75]].forEach(function (p) { el('circle', { cx: w * p[0], cy: h * p[1], r: w * 0.07, fill: col }, g); });
+    else if (type === 'line') el('line', { x1: w * 0.1, y1: h * 0.75, x2: w * 0.9, y2: h * 0.3, stroke: col, 'stroke-width': w * 0.06, 'stroke-linecap': 'round' }, g);
+    else if (type === 'stripe') el('rect', { x: w * 0.44, y: 0, width: w * 0.12, height: h, fill: col }, g);
+    else if (type === 'heart' || type === 'bigheart') {
+      var r = type === 'bigheart' ? w * 0.48 : w * 0.18, cx = w / 2, cy = type === 'bigheart' ? h * 0.5 : h * 0.64;
+      el('path', { d: 'M' + cx + ',' + (cy + r) + ' C' + (cx - r * 1.6) + ',' + (cy + r * 0.05) + ' ' + (cx - r * 0.95) + ',' + (cy - r * 1.3) + ' ' + cx + ',' + (cy - r * 0.5) + ' C' + (cx + r * 0.95) + ',' + (cy - r * 1.3) + ' ' + (cx + r * 1.6) + ',' + (cy + r * 0.05) + ' ' + cx + ',' + (cy + r) + ' Z', fill: col }, g);
+    } else if (type === 'glitter') {
+      var rnd = rand(7 + w);
+      for (var i = 0; i < 70; i++) el('circle', { cx: rnd() * w, cy: rnd() * h, r: 0.35 + rnd() * 0.9, fill: i % 3 ? col : '#ffffff', opacity: 0.6 + rnd() * 0.4 }, g);
+    } else if (type === 'chrome') {
+      var id = 'chr' + (uid++);
+      var lg = el('linearGradient', { id: id, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+      [['0', '#ffffff'], ['0.35', col], ['0.55', '#ffffff'], ['0.8', col], ['1', '#6f6a78']].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': s[1] }, lg); });
+      el('rect', { x: 0, y: 0, width: w, height: h, fill: 'url(#' + id + ')' }, g);
+    } else if (type === 'swirl') {
+      el('path', { d: 'M-2,' + (h * 0.7) + ' C' + (w * 0.3) + ',' + (h * 0.45) + ' ' + (w * 0.6) + ',' + (h * 0.85) + ' ' + (w + 2) + ',' + (h * 0.5), fill: 'none', stroke: col, 'stroke-width': w * 0.07, 'stroke-linecap': 'round' }, g);
+    }
+  }
+  // ---- nail geometry, ported from the app (js/nails.js) so diagrams match the templates
+  var CX = 120, HALF = 72, BED = 66, BASE = 545, STRESS = 365;
+  var LEN = { short: 255, medium: 330, long: 420 };
+  var WF = [1.1, 1.02, 1, 0.98, 0.95];
+  var LUN = [0.27, 0.18, 0.14, 0.1, 0.05];
+  var SHAPE_LABEL = { almond: 'Almond', coffin: 'Coffin', square: 'Square', squoval: 'Squoval', round: 'Round', oval: 'Oval', stiletto: 'Stiletto', flare: 'Flare', edge: 'Edge', lipstick: 'Lipstick', mountain: 'Mountain peak' };
+  function f(n) { return Math.round(n * 10) / 10; }
+  function P() { var a = []; return { M: function (x, y) { a.push('M' + f(x) + ',' + f(y)); return this; }, L: function (x, y) { a.push('L' + f(x) + ',' + f(y)); return this; }, Q: function (x1, y1, x, y) { a.push('Q' + f(x1) + ',' + f(y1) + ' ' + f(x) + ',' + f(y)); return this; }, C: function (x1, y1, x2, y2, x, y) { a.push('C' + f(x1) + ',' + f(y1) + ' ' + f(x2) + ',' + f(y2) + ' ' + f(x) + ',' + f(y)); return this; }, Z: function () { a.push('Z'); return this; }, d: function () { return a.join(' '); } }; }
+  function sideUp(p, wb, w, sb, yEnd, sign) { var h = sb - yEnd; p.C(CX + sign * (wb + (w - wb) * 0.75), sb - h * 0.3, CX + sign * w, sb - h * 0.65, CX + sign * w, yEnd); }
+  function sideDown(p, wb, w, sb, yEnd, sign) { var h = sb - yEnd; p.C(CX + sign * w, sb - h * 0.65, CX + sign * (wb + (w - wb) * 0.75), sb - h * 0.3, CX + sign * wb, sb); }
+  function nailD(shape, L, wf) {
+    var top = BASE - L, w = HALF * wf, wb = BED * wf, cx = CX, sb = BASE - 60, ys = STRESS, s;
+    switch (shape) {
+      case 'square': s = 10; break;
+      case 'squoval': s = 42; break;
+      case 'oval': s = Math.min(w * 1.6, L * 0.6); break;
+      case 'round': s = Math.min(w * 0.95, L * 0.5); break;
+      case 'flare': s = L; break;
+      case 'edge': s = Math.min(w * 0.75, L * 0.45); break;
+      case 'lipstick': s = Math.min(w * 0.9, L * 0.45); break;
+      case 'mountain': case 'almond': s = Math.min(L * 0.62, 250); break;
+      case 'stiletto': s = Math.min(L * 0.76, 350); break;
+      default: s = Math.min(L * 0.6, 260) + 30;
+    }
+    var t = Math.min(top + s, ys + 30), h = t - top, se = Math.max(t, ys);
+    var p = P().M(cx - wb, sb);
+    sideUp(p, wb, w, sb, se, -1);
+    if (t < ys) p.L(cx - w, t);
+    switch (shape) {
+      case 'square': p.Q(cx - w, top, cx - w + 10, top).L(cx + w - 10, top).Q(cx + w, top, cx + w, t); break;
+      case 'squoval': p.C(cx - w, top + 15, cx - w + 15, top, cx - w + 42, top).L(cx + w - 42, top).C(cx + w - 15, top, cx + w, top + 15, cx + w, t); break;
+      case 'oval': p.C(cx - w, top + h * 0.4, cx - w * 0.45, top, cx, top).C(cx + w * 0.45, top, cx + w, top + h * 0.4, cx + w, t); break;
+      case 'round': p.C(cx - w, top + h * 0.45, cx - w * 0.56, top, cx, top).C(cx + w * 0.56, top, cx + w, top + h * 0.45, cx + w, t); break;
+      case 'almond': p.C(cx - w, top + h * 0.45, cx - w * 0.3, top + 3, cx, top).C(cx + w * 0.3, top + 3, cx + w, top + h * 0.45, cx + w, t); break;
+      case 'stiletto': p.C(cx - w, top + h * 0.5, cx - w * 0.12, top + h * 0.16, cx, top).C(cx + w * 0.12, top + h * 0.16, cx + w, top + h * 0.5, cx + w, t); break;
+      case 'flare': var fw = Math.min(w * 1.3, CX - 4); p.C(cx - w, t - h * 0.4, cx - fw, top + h * 0.3, cx - fw, top + 10).Q(cx - fw, top, cx - fw + 10, top).L(cx + fw - 10, top).Q(cx + fw, top, cx + fw, top + 10).C(cx + fw, top + h * 0.3, cx + w, t - h * 0.4, cx + w, t); break;
+      case 'edge': p.L(cx - w * 0.55, top + h * 0.28).L(cx - 5, top + 2).Q(cx, top - 1, cx + 5, top + 2).L(cx + w * 0.55, top + h * 0.28).L(cx + w, t); break;
+      case 'lipstick': var dr = Math.min(80, h * 0.85); p.L(cx - w, top + dr).L(cx + w - 12, top + 2).Q(cx + w, top, cx + w, top + 14).L(cx + w, t); break;
+      case 'mountain': var sh = top + h * 0.45; p.C(cx - w, sh + h * 0.2, cx - w * 0.85, sh, cx - w * 0.55, sh - h * 0.06).L(cx, top).L(cx + w * 0.55, sh - h * 0.06).C(cx + w * 0.85, sh, cx + w, sh + h * 0.2, cx + w, t); break;
+      default: var tw = w * (0.55 + 0.25 * Math.max(0, Math.min(1, (260 - h) / 170))), my = t - h * 0.45; p.Q(cx - w, my, cx - tw, top + 8).Q(cx - tw + 2, top, cx - tw + 10, top).L(cx + tw - 10, top).Q(cx + tw - 2, top, cx + tw, top + 8).Q(cx + w, my, cx + w, t);
+    }
+    if (t < ys) p.L(cx + w, ys);
+    sideDown(p, wb, w, sb, se, 1);
+    p.C(cx + wb, BASE + 22, cx - wb, BASE + 22, cx - wb, sb).Z();
+    return p.d();
+  }
+  function fingerD(wf) {
+    var wi = HALF * wf - 3, w0 = HALF * wf + 5, fx = HALF * wf * 1.16 + 4;
+    return P().M(CX - fx, BASE + 140).L(CX - fx, BASE).C(CX - fx, BASE - 70, CX - w0, STRESS + 110, CX - w0, STRESS + 46).Q(CX - w0, STRESS + 16, CX - wi, STRESS + 8).L(CX + wi, STRESS + 8).Q(CX + w0, STRESS + 16, CX + w0, STRESS + 46).C(CX + w0, STRESS + 110, CX + fx, BASE - 70, CX + fx, BASE).L(CX + fx, BASE + 140).Z().d();
+  }
+  function foldD(wf) {
+    var w = HALF * wf, wb = BED * wf, o = 4, sb = BASE - 60;
+    var yi = STRESS + 8, yo = STRESS + 46;
+    var p = P().M(CX - w + 3, yi).Q(CX - w - o, yi + 8, CX - w - o, yo);
+    sideDown(p, wb + o, w + o, sb, yo, -1);
+    p.C(CX - wb - o, BASE + 40, CX + wb + o, BASE + 40, CX + wb + o, sb);
+    sideUp(p, wb + o, w + o, sb, yo, 1);
+    p.Q(CX + w + o, yi + 8, CX + w - 3, yi);
+    return p.d();
+  }
+  function smileD(wf) { var w = HALF * wf; return 'M' + f(CX - w - 4) + ',' + (STRESS + 10) + ' Q' + CX + ',' + (STRESS - 44) + ' ' + f(CX + w + 4) + ',' + (STRESS + 10); }
+
+  function svgDefs(svg) {
+    var id = 'g' + (uid++);
+    var defs = el('defs', {}, svg);
+    var sk = el('linearGradient', { id: id + 'sk', x1: 0, x2: 1, y1: 0, y2: 0 }, defs);
+    [['0', '#dcab8f'], ['0.22', '#ecc1a6'], ['0.5', '#f2ccb4'], ['0.78', '#ecc1a6'], ['1', '#dcab8f']].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': s[1] }, sk); });
+    var fade = el('linearGradient', { id: id + 'fd', x1: 0, x2: 0, y1: BASE + 70, y2: BASE + 135, gradientUnits: 'userSpaceOnUse' }, defs);
+    el('stop', { offset: 0, 'stop-color': '#fff' }, fade);
+    el('stop', { offset: 1, 'stop-color': '#000' }, fade);
+    var mask = el('mask', { id: id + 'mk', maskUnits: 'userSpaceOnUse', x: -40, y: 0, width: 320, height: 760 }, defs);
+    el('rect', { x: -40, y: 0, width: 320, height: 760, fill: 'url(#' + id + 'fd)' }, mask);
+    var bed = el('linearGradient', { id: id + 'bd', x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el('stop', { offset: 0, 'stop-color': '#f6ddd6' }, bed);
+    el('stop', { offset: 1, 'stop-color': '#eecbc3' }, bed);
+    return { defs: defs, id: id };
+  }
+
+  // one nail: fingertip, skin folds, plate (natural or polished), art, shine, outline
+  function drawNail(svg, D, o) {
+    var k = o.k, wf = WF[o.finger], L = LEN[o.length], top = BASE - L;
+    var T = 'translate(' + f(o.cx - CX * k) + ',' + f(o.baseY - BASE * k) + ') scale(' + k + ')';
+    var g = el('g', { transform: T }, svg);
+    el('path', { d: fingerD(wf), fill: 'url(#' + D.id + 'sk)', mask: 'url(#' + D.id + 'mk)' }, g);
+    el('path', { d: foldD(wf), fill: '#e7b59b', stroke: '#9c6b57', 'stroke-opacity': 0.35, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, g);
+    var d = nailD(o.shape, L, wf);
+    var cid = 'c' + (uid++);
+    var cp = el('clipPath', { id: cid }, D.defs);
+    el('path', { d: d, transform: T }, cp);
+    var plate = el('g', { 'clip-path': 'url(#' + cid + ')' }, svg);
+    var pg = el('g', { transform: T }, plate);
+    if (o.colour === 'bare') {
+      el('path', { d: d, fill: '#fffaf5' }, pg);
+      el('path', { d: smileD(wf) + ' L260,700 L-20,700 Z', fill: 'url(#' + D.id + 'bd)' }, pg);
+      el('path', { d: smileD(wf), fill: 'none', stroke: '#d98c82', 'stroke-opacity': 0.45, 'stroke-width': 7 }, pg);
+      var lh = LUN[o.finger] * (BASE - STRESS);
+      if (lh > 3) el('ellipse', { cx: CX, cy: BASE + 4, rx: BED * wf * 0.95, ry: lh + 10, fill: '#fffaf6', 'fill-opacity': 0.6 }, pg);
+    } else {
+      el('path', { d: d, fill: o.colour }, pg);
+    }
+    // art is drawn in pixel space over the nail's bounding box, as before
+    var bw = 2 * HALF * wf * k, bh = L * k;
+    var art_g = el('g', { transform: 'translate(' + f(o.cx - bw / 2) + ',' + f(o.baseY - bh) + ')' }, plate);
+    art(art_g, o.art, o.artColour || '#ffffff', bw, bh, D.defs);
+    // C-curve edge shade and a soft highlight
+    el('path', { d: 'M' + f(CX - HALF * wf * 0.62) + ',' + f(top + L * 0.28) + ' L' + f(CX - HALF * wf * 0.62) + ',' + f(BASE - L * 0.3), stroke: '#ffffff', 'stroke-opacity': 0.5, 'stroke-width': 13, 'stroke-linecap': 'round' }, pg);
+    el('path', { d: d, fill: 'none', stroke: '#625855', 'stroke-opacity': 0.75, 'stroke-width': 0.7, 'vector-effect': 'non-scaling-stroke', transform: T }, svg);
+  }
+
+  function draw(plate) {
+    var specs = plate.dataset.nails.split(',');
+    var shapes = plate.dataset.shapes ? plate.dataset.shapes.split(',') : null;
+    var single = plate.dataset.hand === 'single';
+    var bars = plate.dataset.bars ? plate.dataset.bars.split(',').map(Number) : null;
+    var labels = plate.dataset.labels === '1' || !!shapes;
+    var length = plate.dataset.short === '1' ? 'short' : 'medium';
+    var count = shapes ? shapes.length : single ? 1 : 5;
+    var W = single ? 120 : 230, H = single ? 116 : (bars || labels ? 116 : 100);
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+    var D = svgDefs(svg);
+    var desc = [];
+    var step = shapes ? W / count : 45.5;
+    for (var i = 0; i < count; i++) {
+      var parts = (specs[i] || specs[0]).split('|');
+      var finger = shapes || single ? 2 : i;
+      var s = single ? 1.6 : shapes ? 0.82 : SCALE[i];
+      var cx = single ? W / 2 : shapes ? step * (i + 0.5) : 24 + i * 45.5;
+      var baseY = single ? 92 : 78;
+      var shape = shapes ? shapes[i] : plate.dataset.shape || 'almond';
+      drawNail(svg, D, { k: 0.15 * s, finger: finger, length: length, shape: shape, cx: cx, baseY: baseY, colour: parts[0], art: parts[1], artColour: parts[2] });
+      if (!single && labels) {
+        var t = el('text', { x: cx, y: H - (bars ? 14 : 3), 'text-anchor': 'middle', class: 'lbl' }, svg);
+        t.textContent = shapes ? SHAPE_LABEL[shape] : FINGERS[i];
+        if (shapes) t.setAttribute('style', 'font-size:6px');
+      }
+      if (bars) {
+        el('rect', { x: cx - 16, y: H - 8, width: 32, height: 4, rx: 2, class: 'bar-bg' }, svg);
+        el('rect', { x: cx - 16, y: H - 8, width: 32 * bars[i], height: 4, rx: 2, class: 'bar' }, svg);
+      }
+      desc.push((shapes ? SHAPE_LABEL[shape] : single ? 'Nail' : FINGERS[i]) + ': ' + (parts[1] ? parts[1] + ' on ' : 'plain ') + (parts[0] === 'bare' ? 'natural nail' : parts[0]));
+    }
+    svg.setAttribute('aria-label', desc.join('; '));
+    plate.insertBefore(svg, plate.firstChild);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.plate[data-nails]'), draw);
+  // inside the app the guide follows the app's light theme
+  if (/[?&]app\b/.test(location.search)) document.documentElement.setAttribute('data-theme', 'light');
+})();
+</script>

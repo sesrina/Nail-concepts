@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3f0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Nail Concepts">
+  <title>Nail Concepts</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 4.5 4.5L15 16"/><path d="M19 11.5H9.5a5 5 0 0 0 0 10H13"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14.5 4.5 19.5 9.5 11 18l-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.5S2.5 20 2.5 20s3 .5 5-1 1.5-3.5 1.5-3.5"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m4 15.5 9.5-9.5a2 2 0 0 1 2.8 0l3.7 3.7a2 2 0 0 1 0 2.8L13 19.5H8z"/><path d="M9 10.5 15.5 17"/><path d="M13 19.5h8"/></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><path d="m10 3.5 8 8-6.5 6.5a2 2 0 0 1-2.8 0L3.5 12.8a2 2 0 0 1 0-2.8z"/><path d="M3.8 11.5h13.8"/><path d="M20 14.5s1.8 2.4 1.8 3.6a1.8 1.8 0 0 1-3.6 0c0-1.2 1.8-3.6 1.8-3.6z"/></symbol>
+    <symbol id="i-shapes" viewBox="0 0 24 24"><path d="M8.5 19.5S3 16 3 11.8A3 3 0 0 1 8.5 10a3 3 0 0 1 5.5 1.8c0 4.2-5.5 7.7-5.5 7.7z"/><path d="m17 3 1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M10 3c.6 4.2 2.3 6 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5C7.7 9 9.4 7.2 10 3z"/><path d="M18 14c.3 2 1.1 2.8 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.2 2.7-1 3-3z"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 5-4.5 3.5 3 3-2.5 4.5 4"/></symbol>
+    <symbol id="i-dropper" viewBox="0 0 24 24"><path d="M14.5 6.5 17.5 9.5"/><path d="m16 4.5 3.5 3.5c.9-.9 1.2-2.6.2-3.6s-2.8-.8-3.7.1z"/><path d="M15.5 8 6 17.5 4 20l2.5-2L16 8.5"/><path d="M13 6 18 11"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9"/><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9"/><path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></symbol>
+    <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 6 3.5 17.5H9z"/><path d="m15 6 5.5 11.5H15z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9.5 7V4.8c0-.7.5-1.3 1.3-1.3h2.4c.8 0 1.3.6 1.3 1.3V7"/><path d="m6 7 1 12.2a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8L18 7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="m8 7.5 4-4 4 4"/><path d="M8 11H6.5A2.5 2.5 0 0 0 4 13.5v4A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-4a2.5 2.5 0 0 0-2.5-2.5H16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 7.5h3l1.5-2.5h6l1.5 2.5h3a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M3.5 12h17M12 3.5v17"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8.5 7 4 12l4.5 5"/><path d="M15.5 7 20 12l-4.5 5"/></symbol>
+    <symbol id="i-flatten" viewBox="0 0 24 24"><path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 13 8.5 4.5 8.5-4.5"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v13.5A.5.5 0 0 0 7.5 17H21"/><path d="M3 7h13.5a.5.5 0 0 1 .5.5V21"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 5 4 4L9 19H5v-4z"/></symbol>
+    <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M14.5 12v5M12 14.5h5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-8-4.8-8-10.5A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.5C20 15.2 12 20 12 20z"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.5 12.5V6.8a1.4 1.4 0 0 1 2.8 0V11"/><path d="M10.3 11V4.9a1.4 1.4 0 0 1 2.8 0V11"/><path d="M13.1 11V5.9a1.4 1.4 0 0 1 2.8 0V11.5"/><path d="M15.9 11.5V8.2a1.4 1.4 0 0 1 2.8 0v6.3A6.5 6.5 0 0 1 12.2 21h-.6a6 6 0 0 1-4.8-2.4l-2.6-3.6a1.4 1.4 0 0 1 2.2-1.8l1.1 1.3"/></symbol>
+    <symbol id="i-balance" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M4.5 7.5h15"/><path d="M5.5 7.5 3 13.5a2.8 2.8 0 0 0 5 0z"/><path d="M18.5 7.5 16 13.5a2.8 2.8 0 0 0 5 0z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8.5 7.5h7"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v.5"/><path d="M9 11h6M9 15h4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9.9 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.8 3.6M6.1 7.4A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 3.6-.7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></symbol>
+    <symbol id="i-guides" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="6"/><path d="M12 3.5v17M5 9.5h14M5 14.5h14" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3.5 18.5 12l-6 1.5L9.5 19z"/></symbol>
+    <symbol id="i-heart-outline" viewBox="0 0 24 24"><path d="M12 20s-8-4.8-8-10.5A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.5C20 15.2 12 20 12 20z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".6"/></symbol>
+    <symbol id="i-nail" viewBox="0 0 24 24"><path d="M7 20.5V9.5C7 6 9 2.8 12 2.8S17 6 17 9.5v11"/><path d="M7 17.5c1.5 1.8 8.5 1.8 10 0"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header class="topbar">
+    <button class="icon-btn labelled" id="btn-gallery" aria-label="My sets"><svg><use href="#i-grid"/></svg><span>Sets</span></button>
+    <button class="title-btn" id="btn-details" aria-label="Set details">
+      <span class="title" id="set-name">Untitled set</span>
+      <span class="sub" id="set-sub">Add client &amp; appointment</span>
+    </button>
+    <button class="icon-btn" id="btn-undo" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button>
+    <button class="icon-btn" id="btn-redo" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button>
+    <button class="icon-btn" id="btn-more" aria-label="More actions"><svg><use href="#i-more"/></svg></button>
+  </header>
+
+  <div class="subbar">
+    <div class="seg" id="seg-mode" role="tablist">
+      <button data-mode="hand"><svg><use href="#i-hand"/></svg>Hand</button>
+      <button data-mode="single"><svg><use href="#i-nail"/></svg>Detail</button>
+      <button data-mode="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg>Board</button>
+    </div>
+    <div class="seg" id="seg-hand" role="tablist">
+      <button data-hand="L" aria-label="Left hand">L<span class="long">eft</span></button>
+      <button data-hand="R" aria-label="Right hand">R<span class="long">ight</span></button>
+    </div>
+  </div>
+
+  <main class="stage" id="stage">
+    <canvas id="canvas" aria-label="Nail design canvas"></canvas>
+    <div class="float-tl chips-col">
+      <button class="chip" id="btn-shape"><span id="shape-label">Almond · Medium</span><svg><use href="#i-edit"/></svg></button>
+      <button class="chip" id="btn-layers"><svg><use href="#i-layers"/></svg><span id="layer-label">Base</span></button>
+    </div>
+    <div class="float-tr">
+      <button class="round-btn labelled" id="btn-fit" aria-label="Reset view"><svg><use href="#i-fit"/></svg><span>Fit</span></button>
+      <button class="round-btn labelled" id="btn-guides" aria-label="Placement guides"><svg><use href="#i-guides"/></svg><span>Guides</span></button>
+      <button class="round-btn labelled" id="btn-balance" aria-label="Balance check"><svg><use href="#i-balance"/></svg><span>Check</span></button>
+    </div>
+    <div class="finger-pill" id="finger-pill">Middle</div>
+    <div class="save-status" id="save-status"></div>
+    <div class="dropper-bubble" id="dropper-bubble" hidden></div>
+    <div class="float-br">
+        <button class="chip accent" id="btn-looks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Quick looks</span></button>
+    </div>
+    <div class="mood" id="mood" hidden>
+      <div class="mood-bar mood-add">
+        <span class="mood-lbl">Add</span>
+        <button class="chip" id="mood-photo"><svg><use href="#i-photo"/></svg>Photo</button>
+        <button class="chip" id="mood-note">Note</button>
+        <button class="chip" id="mood-text"><b class="mood-aa">Aa</b>Words</button>
+        <button class="chip" id="mood-swatch"><span class="swatch sm" id="mood-swatch-c"></span>Colour</button>
+        <button class="chip" id="mood-draw">✏️ Draw</button>
+        <button class="chip accent" id="mood-idea" hidden>✨ Idea</button>
+      </div>
+      <div class="mood-bar mood-tools" id="mood-tools"></div>
+      <div class="mood-bar mood-pop" id="mood-pop" hidden></div>
+      <input type="file" id="mood-files" accept="image/*" multiple hidden>
+      <div class="mood-scroll"><div class="mood-spacer"></div><div class="mood-surface"></div></div>
+      <p class="mood-tip" id="mood-tip">Drag things around: they snap into line. Pinch or drag the pink corner to resize. Tap something for more options.</p>
+    </div>
+    <div class="nail-nav float-bl" id="nail-nav" hidden>
+      <button class="round-btn" data-step="-1" aria-label="Previous nail">‹</button>
+      <button class="round-btn" data-step="1" aria-label="Next nail">›</button>
+    </div>
+  </main>
+
+  <section class="options" id="options">
+    <div class="opt-row chips" data-for="brush" id="row-brushes">
+      <button data-brush="round">Round</button>
+      <button data-brush="liner">Liner</button>
+      <button data-brush="airbrush">Airbrush</button>
+      <button data-brush="flat">Flat</button>
+      <button data-brush="sponge">Sponge</button>
+      <button data-brush="bloom">Blooming gel</button>
+      <button data-brush="chrome">Chrome 3D</button>
+      <button data-brush="blend">Blend</button>
+      <button class="pick-chip" data-pick><svg><use href="#i-dropper"/></svg>Pick colour</button>
+      <button id="btn-mirror-draw" class="toggle"><svg><use href="#i-mirror"/></svg>Mirror</button>
+    </div>
+    <p class="hint" data-for="brush" id="brush-hint"></p>
+    <div class="bloom-panel" id="bloom-panel" hidden>
+      <label class="bl-row"><span>Gel thickness</span><input type="range" id="bl-thick" min="0" max="1" step="0.01" aria-label="Gel thickness: how far the colour spreads"><output id="bl-thick-out"></output></label>
+      <label class="bl-row"><span>Drop size</span><input type="range" id="bl-drop" min="3" max="30" step="0.5" aria-label="Drop size"><output id="bl-drop-out"></output></label>
+      <label class="bl-row"><span>Colour</span><input type="range" id="bl-pig" min="0" max="1" step="0.01" aria-label="Colour type, from sheer jelly to pigmented"><output id="bl-pig-out"></output></label>
+      <div class="bl-cure">
+        <button class="pill-btn big primary" id="btn-cure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Cure</button>
+        <span class="bl-status" id="bl-status"></span>
+      </div>
+      <div class="opt-row chips" id="bl-presets">
+        <button data-bpreset="flower">Watercolour flower</button>
+        <button data-bpreset="leopard">Leopard spots</button>
+        <button data-bpreset="marble">Marble</button>
+        <button data-bpreset="tiedye">Tie-dye</button>
+      </div>
+      <details class="howto bl-howto">
+        <summary>How blooming gel works</summary>
+        <ol>
+          <li>Paint your base colour and cure it.</li>
+          <li>Brush on a thin layer of blooming gel and leave it <strong>uncured</strong>.</li>
+          <li>Drop your colour onto the wet blooming gel with a dotting tool or detail brush.</li>
+          <li>Let it bloom for 5–30 seconds. A thicker layer of blooming gel spreads further.</li>
+          <li>Cure to freeze it at the size you like.</li>
+          <li>Finish with a matte or glossy top coat.</li>
+        </ol>
+      </details>
+    </div>
+    <div class="opt-row" data-for="brush eraser shape effect fill" id="row-size">
+      <label class="lbl" for="size">Size</label>
+      <span class="size-dot" id="size-dot"></span>
+      <input type="range" id="size" min="1" max="60" step="0.5" value="10" aria-label="Size">
+      <output id="size-out">10</output>
+    </div>
+
+    <div class="art-group" data-for="shape" id="row-shapes">
+      <div class="art-tabs" id="art-tabs">
+        <button data-tab="basics">Basics</button>
+        <button data-tab="designs">Designs</button>
+        <button data-tab="gems">Gems</button>
+        <button data-tab="gel">3D gel</button>
+        <button data-tab="patterns">Patterns</button>
+        <button data-tab="text">Text</button>
+      </div>
+      <div class="opt-row chips" data-tab-row="basics">
+        <button data-shape="dot">Dots</button>
+        <button data-shape="line">Lines</button>
+        <button data-shape="french">French tip</button>
+        <button data-shape="halfmoon">Half moon</button>
+      </div>
+      <div class="opt-row chips" id="row-french-style" hidden></div>
+      <div class="opt-row chips" data-tab-row="designs" id="row-stamps"></div>
+      <div class="opt-row chips" data-tab-row="gems" id="row-gems"></div>
+      <div class="opt-row chips" data-tab-row="gel" id="row-gel3d"></div>
+      <div class="opt-row chips" data-tab-row="patterns" id="row-patterns"></div>
+      <div class="opt-row" data-tab-row="text">
+        <input id="text-input" class="text-input" placeholder="Type initials or a word" maxlength="24">
+        <button class="pill-btn primary" id="btn-add-text">Add</button>
+      </div>
+      <div class="opt-row chips" data-tab-row="text" id="row-fonts"></div>
+    </div>
+    <p class="hint" data-for="shape" id="shape-hint"></p>
+
+    <div class="opt-row chips" data-for="effect" id="row-effects"></div>
+    <div class="opt-row chips" data-for="effect" id="row-cat-styles"></div>
+    <div class="opt-row" data-for="effect">
+      <label class="lbl">Strength</label>
+      <input type="range" id="strength" min="0.15" max="1" step="0.05" value="1" aria-label="Effect strength">
+    </div>
+    <div class="opt-row" data-for="effect">
+      <label class="lbl">Finish</label>
+      <div class="seg small" id="seg-finish">
+        <button data-finish="glossy">Glossy</button>
+        <button data-finish="matte">Matte</button>
+      </div>
+      <button class="text-btn" id="btn-finish-all">All nails</button>
+    </div>
+    <p class="hint" data-for="effect">Tap a nail to apply to the whole nail, or drag to paint.</p>
+
+    <div class="opt-row" data-for="fill">
+      <div class="seg small" id="seg-fill">
+        <button data-fill="solid">Solid</button>
+        <button data-fill="gradient">Gradient</button>
+        <button data-fill="aura">Aura</button>
+        <button data-fill="edge">Edge glow</button>
+        <button data-fill="outline">Outline</button>
+      </div>
+      <button class="pill-btn pick-chip" data-pick><svg><use href="#i-dropper"/></svg>Pick from nail</button>
+      <span class="grad-to" id="grad-to-row">to <button class="swatch-btn" id="btn-colour2" aria-label="Second gradient colour"><span class="swatch" id="colour2-swatch"></span></button></span>
+    </div>
+    <p class="hint" data-for="fill" id="fill-hint"></p>
+    <p class="hint" data-for="dropper">Touch a nail to sample its colour. <button class="text-btn" id="btn-dropper-cancel">Cancel</button></p>
+
+    <div data-for="photo" id="photo-none">
+      <div class="opt-row chips wrap">
+        <button id="btn-lasso" class="toggle"><svg><use href="#i-crop"/></svg>Lasso paint</button>
+        <button id="btn-open-board"><svg><use href="#i-photo"/></svg>Add a photo</button>
+      </div>
+      <p class="hint" id="select-hint">Tap any design, photo or cut-out on a nail to move, resize or edit it.</p>
+    </div>
+    <div data-for="photo shape fill" id="photo-edit" hidden>
+      <div class="opt-row chips" id="item-fstyle" hidden></div>
+      <div class="opt-row" id="item-depth-row" hidden><label class="lbl">Depth</label><input type="range" id="item-depth" min="0.02" max="0.9" step="0.005" aria-label="Depth"></div>
+      <div class="opt-row" id="item-thick-row" hidden><label class="lbl" id="item-thick-lbl">Thickness</label><input type="range" id="item-thick" min="0.5" max="20" step="0.25" aria-label="Thickness"></div>
+      <div class="opt-row" id="item-scale-row"><label class="lbl">Size</label><input type="range" id="item-scale" min="-3" max="1.5" step="0.01"></div>
+      <div class="opt-row" id="item-stretch-row" hidden><label class="lbl">Stretch</label><input type="range" id="item-stretch" min="0.3" max="4" step="0.01" aria-label="Stretch"></div>
+      <div class="opt-row" id="item-bend-row" hidden><label class="lbl">Curve</label><input type="range" id="item-bend" min="-1.5" max="1.5" step="0.01" aria-label="Curve"></div>
+      <div class="opt-row" id="item-taper-row" hidden><label class="lbl">Taper</label><input type="range" id="item-taper" min="-1" max="1" step="0.01" aria-label="Taper: where the bulk sits"></div>
+      <div class="opt-row" id="item-rot-row"><label class="lbl">Rotate</label><input type="range" id="item-rot" min="-180" max="180" step="1"></div>
+      <div class="opt-row"><label class="lbl">Opacity</label><input type="range" id="item-opacity" min="0.05" max="1" step="0.01"></div>
+      <div class="opt-row chips wrap">
+        <input id="item-text" class="text-input" placeholder="Your text" maxlength="24" hidden>
+        <button id="item-recolour"><span class="swatch sm" id="item-recolour-swatch"></span>Use current colour</button>
+        <button id="item-clear">Make clear</button>
+        <button id="item-dup"><svg><use href="#i-dup"/></svg>Duplicate</button>
+        <button id="item-clip" class="toggle"><svg><use href="#i-nail"/></svg>Clip to nail</button>
+        <button id="item-flip"><svg><use href="#i-flip"/></svg>Flip</button>
+        <button id="item-flatten"><svg><use href="#i-flatten"/></svg>Merge</button>
+        <button id="item-delete"><svg><use href="#i-trash"/></svg>Remove</button>
+        <button id="item-done" class="primary"><svg><use href="#i-check"/></svg>Done</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="toolbar" id="toolbar">
+    <button data-tool="brush"><svg><use href="#i-brush"/></svg><span>Brush</span></button>
+    <button data-tool="eraser"><svg><use href="#i-eraser"/></svg><span>Eraser</span></button>
+    <button data-tool="fill"><svg><use href="#i-fill"/></svg><span>Fill</span></button>
+    <button data-tool="shape"><svg><use href="#i-shapes"/></svg><span>Art</span></button>
+    <button data-tool="effect"><svg><use href="#i-sparkle"/></svg><span>Effects</span></button>
+    <button data-tool="photo"><svg><use href="#i-select"/></svg><span>Select</span></button>
+    <button id="btn-colour" class="colour-tool" aria-label="Colour"><span class="swatch" id="colour-swatch"></span><span>Colour</span></button>
+  </nav>
+</div>
+
+<!-- Bottom sheets -->
+<div class="backdrop" id="backdrop" hidden></div>
+
+<div class="sheet" id="sheet-colour" hidden>
+  <div class="sheet-head"><h2>Colour</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="picker">
+    <div class="sv" id="sv"><canvas></canvas><span class="knob" id="sv-knob"></span></div>
+    <div class="hue" id="hue"><span class="knob" id="hue-knob"></span></div>
+    <div class="picker-row">
+      <span class="swatch big" id="picker-preview"></span>
+      <input id="hex" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" aria-label="Hex colour">
+      <button class="pill-btn" id="btn-pick-canvas"><svg><use href="#i-dropper"/></svg>Pick from nail</button>
+    </div>
+    <button class="pill-btn big primary full" id="btn-colour-board" hidden>Add this colour to the board</button>
+  </div>
+  <h3>Basics</h3>
+  <div class="swatches" id="starter"></div>
+  <div class="row-between"><h3>Gel library</h3><button class="text-btn" id="btn-save-gel"><svg><use href="#i-plus"/></svg>Add current</button></div>
+  <form class="gel-form" id="gel-form" hidden>
+    <span class="swatch" id="gel-form-swatch"></span>
+    <input id="gel-name" placeholder="Brand · shade name · code" autocomplete="off">
+    <button class="pill-btn primary" type="submit">Save</button>
+  </form>
+  <ul class="gels" id="gels"></ul>
+  <p class="empty" id="gels-empty">Add your gel shades here by brand and shade code. Named shades appear on exported design sheets.</p>
+</div>
+
+<div class="sheet" id="sheet-shape" hidden>
+  <div class="sheet-head"><h2>Shape &amp; hand</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="seg wide" id="seg-shape-scope">
+    <button data-scope="set">Whole set</button>
+    <button data-scope="nail" id="scope-nail-btn">Selected nail</button>
+  </div>
+  <div class="shape-grid" id="shape-grid"></div>
+  <h3>Feature shapes</h3>
+  <div class="shape-grid" id="shape-grid-feature"></div>
+  <div class="shape-note" id="shape-note"><b id="shape-note-title"></b><span id="shape-note-text"></span></div>
+  <button class="text-btn" id="btn-shape-reset" hidden>Match the rest of the set</button>
+  <h3>Length</h3>
+  <div class="seg wide" id="seg-length"></div>
+  <h3>Skin tone</h3>
+  <div class="skin-row" id="skin-row"></div>
+  <p class="hint">Preview designs on a skin tone close to your client's, or switch to the line-art template.</p>
+</div>
+
+<div class="sheet" id="sheet-details" hidden>
+  <div class="sheet-head"><h2>Set details</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <label class="field"><span>Design name</span><input id="f-name" autocomplete="off" placeholder="e.g. Lilac chrome, coffin"></label>
+  <label class="field"><span>Client</span><input id="f-client" autocomplete="off" placeholder="Client name"></label>
+  <label class="field"><span>Appointment date</span><input id="f-date" type="date"></label>
+  <label class="field"><span>Appointment time</span><input id="f-time" type="time"></label>
+  <div class="field">
+    <span>Press-on sizes</span>
+    <div class="sizes" id="f-sizes">
+      <i></i><b>Thumb</b><b>Index</b><b>Middle</b><b>Ring</b><b>Pinky</b>
+      <em>Right</em><input data-h="R" data-f="0" inputmode="numeric" maxlength="2" aria-label="Right thumb size"><input data-h="R" data-f="1" inputmode="numeric" maxlength="2" aria-label="Right index size"><input data-h="R" data-f="2" inputmode="numeric" maxlength="2" aria-label="Right middle size"><input data-h="R" data-f="3" inputmode="numeric" maxlength="2" aria-label="Right ring size"><input data-h="R" data-f="4" inputmode="numeric" maxlength="2" aria-label="Right pinky size">
+      <em>Left</em><input data-h="L" data-f="0" inputmode="numeric" maxlength="2" aria-label="Left thumb size"><input data-h="L" data-f="1" inputmode="numeric" maxlength="2" aria-label="Left index size"><input data-h="L" data-f="2" inputmode="numeric" maxlength="2" aria-label="Left middle size"><input data-h="L" data-f="3" inputmode="numeric" maxlength="2" aria-label="Left ring size"><input data-h="L" data-f="4" inputmode="numeric" maxlength="2" aria-label="Left pinky size">
+    </div>
+    <small class="hint">Sizes usually run 0 (largest, about 18 mm) to 9 or more, about 1 mm apart. Measure sidewall to sidewall across the widest part of the nail; between sizes, go up one.</small>
+  </div>
+  <label class="field"><span>Product system</span>
+    <select id="f-system">
+      <option value="gel">Gel polish</option>
+      <option value="biab">BIAB / builder gel</option>
+      <option value="acrylic">Acrylic</option>
+      <option value="dip">Dip powder</option>
+      <option value="polish">Regular polish</option>
+    </select>
+  </label>
+  <label class="field"><span>Notes</span><textarea id="f-notes" rows="4" placeholder="Products, prep, structure, timings, aftercare…"></textarea></label>
+  <a class="pill-btn big gcal" id="btn-gcal" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Add to Google Calendar</a>
+  <p class="hint" id="gcal-hint"></p>
+  <p class="hint">Changes save automatically.</p>
+</div>
+
+<div class="sheet" id="sheet-more" hidden>
+  <div class="sheet-head"><h2>Set actions</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="action-list">
+    <button data-act="plan"><svg><use href="#i-list"/></svg><span>How to recreate</span></button>
+    <button data-act="looks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg><span>Quick looks</span></button>
+    <button data-act="saved"><svg><use href="#i-heart-outline"/></svg><span>Saved designs</span></button>
+    <button data-act="layers"><svg><use href="#i-layers"/></svg><span>Layers</span></button>
+    <button data-act="balance"><svg><use href="#i-balance"/></svg><span>Balance check</span></button>
+    <button data-act="guide"><svg><use href="#i-book"/></svg><span>Design guide</span></button>
+    <button data-act="copy"><svg><use href="#i-copy"/></svg><span>Apply this nail to all nails</span></button>
+    <button data-act="mirror"><svg><use href="#i-mirror"/></svg><span>Mirror to other hand</span></button>
+    <button data-act="board"><svg><use href="#i-board"/></svg><span>Reference photos</span></button>
+    <button data-act="export"><svg><use href="#i-share"/></svg><span>Export design sheet</span></button>
+    <button data-act="details"><svg><use href="#i-edit"/></svg><span>Set details</span></button>
+    <button data-act="duplicate"><svg><use href="#i-dup"/></svg><span>Duplicate set</span></button>
+    <button data-act="new"><svg><use href="#i-plus"/></svg><span>New set</span></button>
+    <button data-act="tour"><svg><use href="#i-help"/></svg><span>Quick tour</span></button>
+    <button data-act="clear" class="danger"><svg><use href="#i-trash"/></svg><span>Clear this nail</span></button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-copy" hidden>
+  <div class="sheet-head"><h2>Copy this nail to…</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="hint">Tap the nails to copy to. The other hand gets a mirror image.</p>
+  <div class="nail-picker" id="nail-picker"></div>
+  <div class="opt-row chips wrap">
+    <button data-pick="hand">This hand</button>
+    <button data-pick="all">All 10</button>
+    <button data-pick="none">None</button>
+  </div>
+  <button class="pill-btn big primary full" id="btn-copy-go">Copy</button>
+</div>
+
+<div class="sheet tall" id="sheet-board" hidden>
+  <div class="sheet-head"><h2>Reference photos</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="opt-row three">
+    <label class="pill-btn big"><svg><use href="#i-photo"/></svg>Photos<input type="file" accept="image/*" multiple id="file-library" hidden></label>
+    <label class="pill-btn big"><svg><use href="#i-camera"/></svg>Camera<input type="file" accept="image/*" capture="environment" id="file-camera" hidden></label>
+    <button class="pill-btn big" id="btn-paste"><svg><use href="#i-paste"/></svg>Paste</button>
+  </div>
+  <label class="field brief"><span>What the client wants</span><textarea class="f-brief" rows="2" placeholder="e.g. Winnie the Pooh fall set, short almond, nothing too busy"></textarea></label>
+  <details class="howto">
+    <summary>Importing from Pinterest</summary>
+    <ol>
+      <li><strong>Save, then add:</strong> in the Pinterest app, open a pin, tap <b>•••</b> and choose <b>Download image</b>. Then tap <b>Photos</b> above. You can select several at once.</li>
+      <li><strong>Copy and paste:</strong> in Safari, long-press a pin image, choose <b>Copy</b>, then tap <b>Paste</b> above.</li>
+      <li><strong>Drag and drop (iPad):</strong> open Pinterest or Safari in Split View and drag images onto this screen.</li>
+    </ol>
+  </details>
+  <div class="board-grid" id="board-grid"></div>
+  <p class="empty" id="board-empty">Attach client inspiration and reference images to this set. Open one to sample colours or crop part of it onto a nail.</p>
+</div>
+
+<div class="sheet" id="sheet-export" hidden>
+  <div class="sheet-head"><h2>Export</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="seg wide" id="seg-export">
+    <button data-format="sheet">Design sheet</button>
+    <button data-format="post">Post</button>
+    <button data-format="story">Story</button>
+    <button data-format="mood">Mood board</button>
+    <button data-format="boardpost">Board post</button>
+    <button data-format="boardstory">Board story</button>
+    <button data-format="video">Time-lapse</button>
+  </div>
+  <img class="export-preview" id="export-img" alt="Preview of the exported set">
+  <video class="export-preview" id="export-video" playsinline muted loop hidden></video>
+  <p class="hint center">Tip: press and hold the image to save it to Photos.</p>
+  <div class="opt-row two">
+    <button class="pill-btn big primary" id="btn-share"><svg><use href="#i-share"/></svg>Share</button>
+    <a class="pill-btn big" id="btn-download" download="nail-set.png">Save image</a>
+  </div>
+</div>
+
+<div class="sheet tall" id="sheet-balance" hidden>
+  <div class="sheet-head"><h2>Balance check</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="empty" id="bal-empty" hidden>Add some colour or art to the nails, then run the check.</p>
+  <div id="bal-body">
+    <h3>Visual weight</h3>
+    <div id="bal-hands"></div>
+    <h3>Colour proportions</h3>
+    <div class="bal-ratio" id="bal-ratio"></div>
+    <ul class="bal-pal" id="bal-palette"></ul>
+    <p class="hint" id="bal-harmony"></p>
+    <h3>Notes</h3>
+    <ul class="bal-findings" id="bal-findings"></ul>
+    <p class="hint">These notes come from general design principles, not hard rules. Use your eye and the client's brief to decide.</p>
+  </div>
+  <button class="pill-btn big full" id="btn-open-guide"><svg><use href="#i-book"/></svg>Read the design guide</button>
+</div>
+
+<div class="guide-view" id="guide-view" hidden>
+  <header class="topbar">
+    <button class="icon-btn" id="guide-close" aria-label="Back to design"><svg><use href="#i-close"/></svg></button>
+    <div class="title-btn static"><span class="title">Design guide</span><span class="sub">Balancing a nail set</span></div>
+  </header>
+  <iframe id="guide-frame" title="Design guide"></iframe>
+</div>
+
+<div class="drop-hint" id="drop-hint" hidden><div>Drop images to add them to this set's reference photos</div></div>
+
+<div class="sheet tall" id="sheet-layers" hidden>
+  <div class="sheet-head"><h2 id="layers-title">Layers</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="hint">Top to bottom. Designs, photos and 3D gel sit above the paint layers. Tap a paint layer to paint into it; tap a design to edit it.</p>
+  <h3>Designs</h3>
+  <ul class="layer-list" id="layer-items"></ul>
+  <p class="empty" id="layer-items-empty">No designs on this nail. Add them with the Art or Photo tools.</p>
+  <div class="row-between"><h3>Paint layers</h3><button class="text-btn" id="btn-add-layer"><svg><use href="#i-plus"/></svg>Add layer</button></div>
+  <ul class="layer-list" id="layer-paint"></ul>
+  <button class="pill-btn big full" id="btn-layers-plan"><svg><use href="#i-list"/></svg>How to recreate this set</button>
+</div>
+
+<div class="sheet tall" id="sheet-plan" hidden>
+  <div class="sheet-head"><h2>How to recreate</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="plan-summary" id="plan-summary"></p>
+  <div class="pv" id="plan-visual" hidden>
+    <div class="pv-dots" id="pv-dots"></div>
+    <div class="pv-card">
+      <div class="pv-num" id="pv-num"></div>
+      <div class="pv-pic" id="pv-pic"></div>
+      <div class="pv-title"><span class="swatch" id="pv-sw"></span><span id="pv-title"></span></div>
+      <div class="pv-nails" id="pv-nails"></div>
+      <details class="pv-how"><summary>How?</summary><p id="pv-detail"></p></details>
+    </div>
+    <div class="pv-nav">
+      <button class="pill-btn big" id="pv-back">‹ Back</button>
+      <button class="pill-btn big primary" id="pv-next">Next ›</button>
+    </div>
+  </div>
+  <button class="text-btn pv-toggle" id="pv-list">See all steps as a list</button>
+  <ol class="plan-steps" id="plan-steps" hidden></ol>
+  <h3>Working efficiently</h3>
+  <ul class="plan-tips" id="plan-tips"></ul>
+  <p class="hint">Times are rough estimates. Follow your products' own curing times.</p>
+  <button class="pill-btn big full" id="btn-copy-plan"><svg><use href="#i-copy"/></svg>Copy plan</button>
+</div>
+
+<div class="sheet tall" id="sheet-credit" hidden>
+  <div class="sheet-head"><h2>Credit the artist</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="cr-top"><img id="cr-img" alt=""><p class="hint">Give credit to the person who <strong>made the nails</strong>, not just whoever reposted or pinned the photo.</p></div>
+  <label class="field"><span>Original artist</span><input id="cr-who" autocomplete="off" placeholder="@handle or name"></label>
+  <label class="field"><span>Link to their post or page</span><input id="cr-link" autocomplete="off" inputmode="url" placeholder="Instagram, TikTok, website…"></label>
+  <label class="field"><span>Found it through (reposter or pinner)</span><input id="cr-via" autocomplete="off" placeholder="e.g. a Pinterest account that re-pinned it"></label>
+  <label class="v-check cr-check"><input type="checkbox" id="cr-ok"> I've checked this is the original artist</label>
+  <button class="pill-btn big full" id="cr-find" hidden>✨ Look for credit in the photo</button>
+  <div class="cr-found" id="cr-found" hidden></div>
+  <details class="howto">
+    <summary>How to find the original artist</summary>
+    <ol>
+      <li><strong>Look at the photo itself.</strong> Artists often add a watermark or @handle in a corner, or show their hand or logo. That's the strongest clue.</li>
+      <li><strong>Read the caption.</strong> "📸 @…", "by @…", "credit: @…" or "inspo from @…" points to the creator. A Pinterest pinner's name usually doesn't.</li>
+      <li><strong>Search with the picture.</strong> On iPhone, open the screenshot in Photos and tap the <em>ⓘ</em> or <em>Look Up</em> button, or use Google Lens in the Google app. Look for the <em>oldest</em> post: that's usually the original.</li>
+      <li><strong>Check the account.</strong> A nail tech's page is full of their own work (same hands, same desk, same style). A repost page mixes lots of different artists.</li>
+      <li><strong>Still not sure?</strong> Credit it as "found via @…" and leave the tick off, or ask the account who made it.</li>
+    </ol>
+  </details>
+  <button class="pill-btn big primary full" id="cr-save">Save credit</button>
+</div>
+
+<div class="sheet tall" id="sheet-looks" hidden>
+  <div class="sheet-head"><h2>Quick looks</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <section class="remix" id="remix" hidden>
+    <h3 class="looks-h">From your inspo</h3>
+    <p class="hint" id="remix-hint">Claude looks at this set's reference photos and sketches an idea for you to take inspiration from. Your nails aren't changed.</p>
+    <label class="field brief"><span>What the client wants</span><textarea class="f-brief" rows="2" placeholder="e.g. Winnie the Pooh fall set, short almond, nothing too busy"></textarea></label>
+    <div class="remix-photos" id="remix-photos"></div>
+    <div class="remix-row">
+      <button class="pill-btn big primary" id="btn-remix">Get an idea</button>
+      <button class="pill-btn big" id="btn-remix-add">Add photos</button>
+    </div>
+    <input type="file" id="remix-files" accept="image/*" multiple hidden>
+    <div class="remix-out" id="remix-out" hidden>
+      <canvas id="remix-preview" width="640" height="300" hidden></canvas>
+      <strong id="remix-name"></strong>
+      <p id="remix-idea"></p>
+      <div class="remix-swatches" id="remix-swatches"></div>
+      <ol id="remix-nails"></ol>
+      <div class="remix-row">
+        <button class="pill-btn primary" id="btn-remix-save" hidden>Save to my inspo</button>
+        <button class="pill-btn" id="btn-remix-again">Another idea</button>
+        <button class="pill-btn" id="btn-remix-stop" hidden>Stop</button>
+      </div>
+    </div>
+  </section>
+  <p class="hint">Tap a look to paint it on. Everything stays editable, and Undo takes it back.</p>
+  <div class="seg" id="looks-scope"><button data-scope="nail" class="on">This nail</button><button data-scope="set">Whole set</button></div>
+  <h3 class="looks-h">Colours</h3>
+  <div class="looks-pal" id="looks-pal"></div>
+  <div class="remix-row">
+    <button class="pill-btn big primary" id="btn-looks-surprise">Surprise me</button>
+    <button class="pill-btn big primary" id="btn-looks-mix">Mix &amp; match</button>
+  </div>
+  <p class="hint">Surprise me builds a themed set; Mix &amp; match gives every nail its own design, like a press-on board.</p>
+  <h3 class="looks-h">Looks</h3>
+  <div class="chips looks-cats" id="looks-cats"></div>
+  <div class="looks-grid" id="looks-grid"></div>
+</div>
+
+<div class="sheet tall" id="sheet-saved" hidden>
+  <div class="sheet-head"><h2>Saved designs</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="hint">Save a nail you love, then tap it to use it on the nail you've selected in any set.</p>
+  <form class="gel-form" id="saved-form">
+    <input id="saved-name" placeholder="Name, e.g. Pink chrome French" autocomplete="off">
+    <button class="pill-btn primary" type="submit">Save this nail</button>
+  </form>
+  <div class="saved-grid" id="saved-grid"></div>
+  <p class="empty" id="saved-empty">Nothing saved yet.</p>
+</div>
+
+<div class="tour" id="tour" hidden>
+  <div class="tour-card">
+    <div class="tour-art" id="tour-art"></div>
+    <h2 id="tour-title"></h2>
+    <p id="tour-text"></p>
+    <div class="tour-dots" id="tour-dots"></div>
+    <div class="confirm-actions">
+      <button class="pill-btn" id="tour-skip">Skip</button>
+      <button class="pill-btn primary" id="tour-next">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- Photo viewer -->
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-top">
+    <button class="icon-btn light" id="v-close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <div class="seg dark">
+      <button data-vmode="pick"><svg><use href="#i-dropper"/></svg>Sample</button>
+      <button data-vmode="crop"><svg><use href="#i-crop"/></svg>Crop</button>
+    </div>
+    <button class="icon-btn light pick-only" id="v-delete" aria-label="Remove from board"><svg><use href="#i-trash"/></svg></button>
+    <button class="v-accept crop-only" id="v-accept" aria-label="Add this piece to the board">✓ Add</button>
+  </div>
+  <canvas></canvas>
+  <div class="loupe" hidden><canvas></canvas><span class="hex"></span></div>
+  <div class="viewer-bottom">
+    <p class="vhint pick-only">Touch and drag over the photo to sample a colour.</p>
+    <div class="picked pick-only" id="v-picked" hidden>
+      <span class="swatch" id="v-picked-swatch"></span><span id="v-picked-hex"></span>
+      <button class="pill-btn" id="v-save-gel"><svg><use href="#i-plus"/></svg>Add to library</button>
+    </div>
+    <button class="pill-btn pick-only" id="v-credit">© Credit the artist</button>
+    <div class="pick-only v-palette-row">
+      <button class="pill-btn" id="v-palette-btn">Get palette</button>
+      <div class="v-palette" id="v-palette"></div>
+      <button class="text-btn" id="v-palette-save" hidden>Save all to gels</button>
+    </div>
+    <p class="vhint crop-only">Drag a box around just the part you want, like one nail. Drag inside it to move it, or a corner to resize.</p>
+    <label class="crop-only v-check"><input type="checkbox" id="v-cutout"> Make it a sticker (removes a plain background)</label>
+    <div class="crop-only v-actions">
+      <button class="pill-btn primary big" id="v-board"><svg><use href="#i-board"/></svg>Add to board</button>
+      <button class="pill-btn primary big" id="v-place"><svg><use href="#i-nail"/></svg>Place on nail</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gallery -->
+<div class="gallery" id="gallery" hidden>
+  <header class="topbar">
+    <button class="icon-btn" id="g-close" aria-label="Back to editor"><svg><use href="#i-close"/></svg></button>
+    <div class="title-btn static"><span class="title">Saved sets</span><span class="sub" id="g-count"></span></div>
+    <button class="pill-btn primary" id="g-new"><svg><use href="#i-plus"/></svg>New</button>
+  </header>
+  <div class="g-search"><input type="search" id="g-search" placeholder="Search designs, clients or notes"></div>
+  <div class="g-grid" id="g-grid"></div>
+  <p class="empty" id="g-empty" hidden>No saved sets yet.</p>
+</div>
+
+<div class="confirm" id="confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
+  <div class="confirm-box">
+    <p id="confirm-msg"></p>
+    <div class="confirm-actions">
+      <button class="pill-btn" id="confirm-cancel">Cancel</button>
+      <button class="pill-btn danger" id="confirm-ok">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
