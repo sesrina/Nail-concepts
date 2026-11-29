@@ -3,6 +3,9 @@ import { rgbToHex } from './colour.js';
 import { db, uid, canvasToBlob } from './store.js';
 
 const MAX_EDGE = 2048;
+/** iPhones cap the memory all canvases can use together and only free it slowly, so finished canvases are emptied right away. */
+export function freeCanvas(c) { if (c) { c.width = 0; c.height = 0; } }
+const freeBitmap = (b) => { try { b && b.close && b.close(); } catch (_) {} };
 
 export async function importPhoto(file, keepAlpha = false) {
   const bmp = await createImageBitmap(file);
@@ -12,7 +15,9 @@ export async function importPhoto(file, keepAlpha = false) {
   c.width = w;
   c.height = h;
   c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  freeBitmap(bmp);
   const blob = await canvasToBlob(c, keepAlpha ? 'image/png' : 'image/jpeg', 0.9);
+  freeCanvas(c);
   const rec = { id: uid(), blob, w, h, created: Date.now() };
   await db.put('photos', rec);
   return rec;
@@ -32,14 +37,16 @@ export function thumbURL(rec) {
       try {
         const bmp = await createImageBitmap(rec.blob);
         const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
-        if (k >= 1) return photoURL(rec);
+        if (k >= 1) { freeBitmap(bmp); return photoURL(rec); }
         const c = document.createElement('canvas');
         c.width = Math.round(bmp.width * k);
         c.height = Math.round(bmp.height * k);
         const g = c.getContext('2d');
         g.imageSmoothingQuality = 'high';
         g.drawImage(bmp, 0, 0, c.width, c.height);
+        freeBitmap(bmp);
         const blob = await canvasToBlob(c, rec.sticker ? 'image/png' : 'image/jpeg', 0.88);
+        freeCanvas(c);
         return URL.createObjectURL(blob);
       } catch (_) {
         return photoURL(rec);
@@ -135,7 +142,13 @@ export class PhotoViewer {
     document.body.classList.add('viewer-open');
     this.rec = rec;
     this.handlers = handlers;
-    this.bmp = await createImageBitmap(rec.blob);
+    this._free();
+    const full = await createImageBitmap(rec.blob);
+    const kk = Math.min(1, 1600 / Math.max(full.width, full.height));
+    if (kk < 1) {
+      this.bmp = await createImageBitmap(full, { resizeWidth: Math.round(full.width * kk), resizeHeight: Math.round(full.height * kk), resizeQuality: 'high' });
+      freeBitmap(full);
+    } else this.bmp = full;
     const src = document.createElement('canvas');
     src.width = this.bmp.width;
     src.height = this.bmp.height;
@@ -157,10 +170,20 @@ export class PhotoViewer {
     document.body.classList.remove('viewer-open');
     this.root.hidden = true;
     this.loupe.hidden = true;
+    this._free();
+    this.drag = null;
+    // shrink the on-screen canvas too until the next photo opens
+    this.cv.width = 0;
+    this.cv.height = 0;
+  }
+  _free() {
+    freeBitmap(this.bmp);
+    freeCanvas(this.src);
+    freeCanvas(this.preview);
     this.bmp = null;
     this.src = null;
+    this.srcCtx = null;
     this.preview = null;
-    this.drag = null;
   }
 
   setMode(mode) {
@@ -172,13 +195,14 @@ export class PhotoViewer {
 
   _layout() {
     const r = this.cv.getBoundingClientRect();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.cv.width = Math.round(r.width * this.dpr);
     this.cv.height = Math.round(r.height * this.dpr);
     const pad = 16;
     const s = Math.min((r.width - pad * 2) / this.bmp.width, (r.height - pad * 2) / this.bmp.height);
     this.fit = { s, x: (r.width - this.bmp.width * s) / 2, y: (r.height - this.bmp.height * s) / 2 };
     const pw = Math.max(1, Math.round(this.bmp.width * s * this.dpr)), ph = Math.max(1, Math.round(this.bmp.height * s * this.dpr));
+    freeCanvas(this.preview);
     this.preview = document.createElement('canvas');
     this.preview.width = pw;
     this.preview.height = ph;
@@ -354,6 +378,7 @@ export class PhotoViewer {
     c.getContext('2d').drawImage(this.src, crop.x, crop.y, crop.w, crop.h, 0, 0, c.width, c.height);
     if (removeBg) removeBackground(c);
     const blob = await canvasToBlob(c, removeBg ? 'image/png' : 'image/jpeg', 0.92);
+    freeCanvas(c);
     const img = await createImageBitmap(blob);
     return { blob, img };
   }

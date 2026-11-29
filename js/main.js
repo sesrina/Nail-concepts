@@ -1241,7 +1241,8 @@ async function cutFromBoard() {
 $('#v-accept').addEventListener('click', () => $('#v-board').click());
 $('#v-board').addEventListener('click', async () => {
   const sticker = $('#v-cutout').checked;
-  const { blob } = await viewer.cropBlob(sticker);
+  const { blob, img: tmpImg } = await viewer.cropBlob(sticker);
+  try { tmpImg.close(); } catch (_) {}
   viewer.close();
   const rec = await importPhoto(new File([blob], sticker ? 'sticker.png' : 'piece.png', { type: 'image/png' }), true);
   rec.sticker = sticker;
