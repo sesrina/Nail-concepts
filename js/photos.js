@@ -24,6 +24,31 @@ export function photoURL(rec) {
   return urlCache.get(rec.id);
 }
 
+/** A lighter copy (longest side 900px) for the Board, so lots of photos stay quick to draw and drag. */
+const thumbCache = new Map();
+export function thumbURL(rec) {
+  if (!thumbCache.has(rec.id)) {
+    thumbCache.set(rec.id, (async () => {
+      try {
+        const bmp = await createImageBitmap(rec.blob);
+        const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+        if (k >= 1) return photoURL(rec);
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k);
+        c.height = Math.round(bmp.height * k);
+        const g = c.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(bmp, 0, 0, c.width, c.height);
+        const blob = await canvasToBlob(c, rec.sticker ? 'image/png' : 'image/jpeg', 0.88);
+        return URL.createObjectURL(blob);
+      } catch (_) {
+        return photoURL(rec);
+      }
+    })());
+  }
+  return thumbCache.get(rec.id);
+}
+
 /**
  * Sticker cut-out: removes the background colour connected to the crop's edges
  * (works best on a plain or light background), with a soft edge.
@@ -102,6 +127,7 @@ export class PhotoViewer {
     this.cv.addEventListener('pointermove', (e) => this._move(e));
     this.cv.addEventListener('pointerup', (e) => this._up(e));
     this.cv.addEventListener('pointercancel', () => this._cancel());
+    this.cv.addEventListener('lostpointercapture', (e) => { if (this.drag && this.drag.id === e.pointerId) this._up(e); });
     new ResizeObserver(() => this.isOpen && this._layout()).observe(this.cv);
   }
 
@@ -133,6 +159,8 @@ export class PhotoViewer {
     this.loupe.hidden = true;
     this.bmp = null;
     this.src = null;
+    this.preview = null;
+    this.drag = null;
   }
 
   setMode(mode) {
@@ -150,7 +178,19 @@ export class PhotoViewer {
     const pad = 16;
     const s = Math.min((r.width - pad * 2) / this.bmp.width, (r.height - pad * 2) / this.bmp.height);
     this.fit = { s, x: (r.width - this.bmp.width * s) / 2, y: (r.height - this.bmp.height * s) / 2 };
+    const pw = Math.max(1, Math.round(this.bmp.width * s * this.dpr)), ph = Math.max(1, Math.round(this.bmp.height * s * this.dpr));
+    this.preview = document.createElement('canvas');
+    this.preview.width = pw;
+    this.preview.height = ph;
+    const pg = this.preview.getContext('2d');
+    pg.imageSmoothingQuality = 'high';
+    pg.drawImage(this.bmp, 0, 0, pw, ph);
     this._draw();
+  }
+  /** Redraw at most once per screen refresh, however fast the finger moves. */
+  _queueDraw() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this._draw(); });
   }
 
   _draw() {
@@ -159,7 +199,7 @@ export class PhotoViewer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.cv.width, this.cv.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.drawImage(this.bmp, fit.x, fit.y, this.bmp.width * fit.s, this.bmp.height * fit.s);
+    ctx.drawImage(this.preview || this.bmp, fit.x, fit.y, this.bmp.width * fit.s, this.bmp.height * fit.s);
     if (this.mode === 'crop') {
       const c = this._cropScreen();
       ctx.fillStyle = 'rgba(60, 30, 40, 0.5)';
@@ -207,6 +247,8 @@ export class PhotoViewer {
 
   _down(e) {
     e.preventDefault();
+    if (this.drag && this.drag.id === e.pointerId) this.drag = null;
+    if (this.drag && e.isPrimary) this.drag = null; // an earlier touch never finished: start fresh
     if (this.drag) return;
     try { this.cv.setPointerCapture(e.pointerId); } catch (_) {}
     const p = this._pt(e);
@@ -250,7 +292,7 @@ export class PhotoViewer {
       Object.assign(c, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
     }
     this.crop = c;
-    this._draw();
+    this._queueDraw();
   }
 
   _up(e) {

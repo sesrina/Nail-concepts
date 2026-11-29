@@ -4,7 +4,7 @@ import { SHAPES, LENGTHS, FINGERS, SKIN_TONES, FRENCH_STYLES, frenchDefaultY, sk
 import { db, uid, requestPersistence, canvasToBlob } from './store.js';
 import { renderExport, renderThumb, renderSocial, renderMood, renderHands } from './exporter.js';
 import { MoodBoard, BOARD_BGS, LAYOUTS } from './mood.js';
-import { importPhoto, photoURL, PhotoViewer, extractPalette } from './photos.js';
+import { importPhoto, photoURL, thumbURL, PhotoViewer, extractPalette } from './photos.js';
 import { analyse } from './balance.js';
 import { Cloud } from './cloud.js';
 import { buildPlan, planText } from './plan.js';
@@ -370,7 +370,7 @@ const mood = new MoodBoard({
   el: $('#mood'),
   getMeta: () => meta,
   save: () => markDirty(),
-  photos: async () => (await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map((r) => ({ id: r.id, url: photoURL(r), sticker: !!r.sticker })),
+  photos: async () => Promise.all((await Promise.all(meta.board.map((id) => db.get('photos', id)))).filter(Boolean).map(async (r) => ({ id: r.id, url: await thumbURL(r), sticker: !!r.sticker }))),
   renderNails: () => renderHands(editor),
   onOpenNails: () => showBoard(false),
   onChange: () => syncMoodTools(),
