@@ -79,6 +79,35 @@ export class NailState {
     this.items = [];
     this._content = undefined;
   }
+  /**
+   * Everything on the nail, bottom to top: paint layers and pieces (French tips, designs, photos) in one stack.
+   * A piece's `z` is how many paint layers lie under it; no `z` means it sits on top of all of them.
+   */
+  zOf(it) { return Math.min(it.z ?? Infinity, this.layers.length); }
+  stack() {
+    const out = [];
+    const L = this.layers.length;
+    for (let i = 0; i <= L; i++) {
+      for (const it of this.items) if (this.zOf(it) === i) out.push({ item: it });
+      if (i < L) out.push({ layer: this.layers[i] });
+    }
+    return out;
+  }
+  setStack(stack) {
+    const activeLayer = this.layer;
+    this.layers = stack.filter((e) => e.layer).map((e) => e.layer);
+    const L = this.layers.length;
+    let below = 0;
+    const items = [];
+    for (const e of stack) {
+      if (e.layer) { below++; continue; }
+      if (below >= L) delete e.item.z; else e.item.z = below;
+      items.push(e.item);
+    }
+    this.items = items;
+    this.active = Math.max(0, this.layers.indexOf(activeLayer));
+    this._content = undefined;
+  }
   hasContent() {
     if (this.items.some((i) => !i.hidden)) return true;
     if (this._content === undefined) {
@@ -365,6 +394,51 @@ export class Editor extends EventTarget {
       start: touches.map(([, p]) => ({ x: p.x, y: p.y })),
       view: { ...this.view },
     };
+    const gi = this._gItem;
+    if (gi) {
+      // restart from where the piece is now, so lifting or adding a finger never makes it jump
+      const it = gi.item;
+      this.gesture.item = gi;
+      this.gesture.base = { x: it.x, y: it.y, scale: it.scale, rot: it.rot, v: it.v };
+      this.gesture.local = this.gesture.start.map((p) => this.toLocal(gi.entry, p.x, p.y));
+    }
+  }
+  /** Fingers on a piece: one finger moves it, two pinch to resize and twist to rotate. */
+  _itemGesture(g, cur) {
+    const it = g.item.item, b = g.base;
+    const loc = cur.map((p) => this.toLocal(g.item.entry, p.x, p.y));
+    const mid = (l) => (l.length > 1 ? { x: (l[0].x + l[1].x) / 2, y: (l[0].y + l[1].y) / 2 } : l[0]);
+    const m0 = mid(g.local), m = mid(loc);
+    if (it.v !== undefined && (it.art === 'b_french' || it.art === 'b_halfmoon')) {
+      // a French tip or half moon follows the nail's shape: moving it changes how deep it goes
+      const L = BASE_Y - nailTop(this.lengthOf(g.item.nail));
+      const dv = (m.y - m0.y) / L;
+      it.v = Math.max(0.02, Math.min(0.92, b.v + (it.art === 'b_halfmoon' ? -dv : dv)));
+    } else if (it.art !== 'b_outline') {
+      it.x = b.x + m.x - m0.x;
+      it.y = b.y + m.y - m0.y;
+      if (loc.length > 1) {
+        const [a0, b0] = g.local, [a1, b1] = loc;
+        const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y) || 1, d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y) || 1;
+        it.scale = Math.max(0.01, b.scale * (d1 / d0));
+        it.rot = b.rot + Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x);
+      }
+    }
+    g.item.moved = true;
+    this.emit('itemselect');
+    this.requestRender();
+  }
+  _endItemGesture() {
+    const gi = this._gItem;
+    this._gItem = null;
+    if (!gi) return;
+    if (gi.moved) {
+      this._pushSnap([gi.before]);
+      this._changed(gi.nail);
+    }
+    this.selected = { nail: gi.nail, item: gi.item };
+    this.emit('itemselect');
+    this.requestRender();
   }
 
   _down(e) {
@@ -387,15 +461,37 @@ export class Editor extends EventTarget {
       const touchCount = [...this.pointers.values()].filter((q) => q.type === 'touch').length + 1;
       if (!drawsWithThis || touchCount >= 2 || this.gestureLock) {
         // gesture finger(s): turn any finger-drawn action into a gesture
-        if (this.action && this.action.pointerType === 'touch') {
-          const id = this.action.pointerId;
-          this._cancelAction();
+        const act = this.action;
+        // two fingers around the selected piece (even if the first one just missed it): that piece, not the view
+        const sel = this.selected, first = [...this.pointers.values()].find((q) => q.type === 'touch');
+        let near = null;
+        if (touchCount === 2 && !this.gestureLock && sel && first && (this.tool === 'photo' || this.tool === 'shape') && (!act || !/^item-(move|depth|xform|bend)$/.test(act.type) || act.item !== sel.item)) {
+          const entry = this.layout.find((en) => this.nailOf(en) === sel.nail);
+          if (entry) {
+            const m = this.toLocal(entry, (first.x + p.x) / 2, (first.y + p.y) / 2);
+            const it = sel.item, px = this.pxInLocal(entry);
+            const r = Math.max((Math.max(it.w, it.h * (it.stretch || 1)) * it.scale) / 2, 0) + 45 * px;
+            if (isFull(it.art) ? !!this.hitNail((first.x + p.x) / 2, (first.y + p.y) / 2) : Math.hypot(m.x - it.x, m.y - it.y) < r) near = { nail: sel.nail, entry, item: it };
+          }
+        }
+        if (near) {
+          if (act) { const id = act.pointerId; this._cancelAction(); const q = this.pointers.get(id); if (q) q.gesture = true; }
+          this.selected = { nail: near.nail, item: near.item };
+          this._gItem = { ...near, before: this._snapshot(near.nail) };
+        } else if (act && act.pointerType === 'touch') {
+          const id = act.pointerId;
+          if (/^item-/.test(act.type) && !this.gestureLock) {
+            // like CapCut: two fingers on a piece pinch, twist and move that piece, not the whole view
+            this.action = null;
+            this._gItem = { nail: act.nail, entry: act.entry, item: act.item, before: act.before || this._snapshot(act.nail) };
+          } else this._cancelAction();
           const q = this.pointers.get(id);
           if (q) q.gesture = true;
         }
         this.pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y, type, gesture: true });
         if (touchCount >= 2) this.gestureLock = true;
         if (!this.tapG) this.tapG = { t0: performance.now(), max: 0, moved: false, view: { ...this.view } };
+        if (this._gItem) this.tapG.onItem = true;
         this.tapG.max = Math.max(this.tapG.max, touchCount);
         for (const q of this.pointers.values()) if (q.type === 'touch' && q.sx === undefined) { q.sx = q.x; q.sy = q.y; }
         this._startGesture();
@@ -433,7 +529,7 @@ export class Editor extends EventTarget {
     this.pointers.delete(e.pointerId);
     if (q.gesture) {
       if (this._gestureTouches().length) this._startGesture();
-      else this.gesture = null;
+      else { this.gesture = null; this._endItemGesture(); }
     } else if (this.action && this.action.pointerId === e.pointerId) {
       if (cancelled) this._cancelAction();
       else this._endAction(this._pt(e));
@@ -442,7 +538,7 @@ export class Editor extends EventTarget {
       this.gestureLock = false;
       const t = this.tapG;
       this.tapG = null;
-      if (t && !t.moved && performance.now() - t.t0 < 400 && t.max >= 2) {
+      if (t && !t.moved && !t.onItem && performance.now() - t.t0 < 400 && t.max >= 2) {
         this.view = t.view;
         if (t.max === 2) this.undo();
         else this.redo();
@@ -457,6 +553,7 @@ export class Editor extends EventTarget {
     if (!g) return;
     const cur = g.ids.map((id) => this.pointers.get(id)).filter(Boolean);
     if (cur.length !== g.ids.length || !cur.length) return;
+    if (g.item) return this._itemGesture(g, cur);
     const v = g.view;
     if (cur.length === 1) {
       this.view = { s: v.s, tx: v.tx + cur[0].x - g.start[0].x, ty: v.ty + cur[0].y - g.start[0].y };
@@ -491,20 +588,39 @@ export class Editor extends EventTarget {
         const c = itemCorner(this.selected.item);
         const px = this.pxInLocal(entry);
         const sit = this.selected.item;
-        if (canFlex(sit)) {
+        // Handles only on pieces big enough on screen, and only when the finger is nearer the handle
+        // than the middle; otherwise one finger moves the piece (two fingers resize and rotate).
+        const bigEnough = Math.hypot(c.x - sit.x, c.y - sit.y) / px > 56;
+        const dMid = Math.hypot(l.x - sit.x, l.y - sit.y);
+        if (bigEnough && canFlex(sit)) {
           const hb = itemBendHandle(sit);
-          if (Math.hypot(l.x - hb.x, l.y - hb.y) < 20 * px) {
+          const dh = Math.hypot(l.x - hb.x, l.y - hb.y);
+          if (dh < 18 * px && dh < dMid) {
             this.action = { ...base, type: 'item-bend', entry, item: sit, nail: this.selected.nail, l0: l, st0: sit.stretch || 1, bend0: sit.bend || 0, before: null };
             return;
           }
         }
-        if (Math.hypot(l.x - c.x, l.y - c.y) < 22 * px) {
+        const dc = Math.hypot(l.x - c.x, l.y - c.y);
+        if (bigEnough && dc < 18 * px && dc < dMid) {
           const it = this.selected.item;
           this.action = {
             ...base, type: 'item-xform', entry, item: it, nail: this.selected.nail,
             a0: Math.atan2(l.y - it.y, l.x - it.x), d0: Math.hypot(l.x - it.x, l.y - it.y),
             s0: it.scale, r0: it.rot, before: null,
           };
+          return;
+        }
+      }
+    }
+    // the selected piece can be picked up anywhere it shows, even where it hangs off the nail
+    if ((this.tool === 'photo' || this.tool === 'shape') && this.selected) {
+      const entry = this.layout.find((en) => this.nailOf(en) === this.selected.nail);
+      const it = this.selected.item;
+      if (entry && !isFull(it.art)) {
+        const l = this.toLocal(entry, p.x, p.y);
+        const grab = Math.hypot(l.x - it.x, l.y - it.y) < 30 * this.pxInLocal(entry); // small pieces: a finger-sized target
+        if (grab || this._hitItem(this.selected.nail, l, (x) => x === it)) {
+          this.action = { ...base, type: 'item-move', entry, nail: this.selected.nail, item: it, l0: l, x0: it.x, y0: it.y, before: null };
           return;
         }
       }
@@ -1564,8 +1680,9 @@ export class Editor extends EventTarget {
 
   // ---------------------------------------------------------------- photos on nails
   _hitItem(nail, l, filter = null) {
-    for (let i = nail.items.length - 1; i >= 0; i--) {
-      const it = nail.items[i];
+    const order = nail.stack().filter((e) => e.item).map((e) => e.item);
+    for (let i = order.length - 1; i >= 0; i--) {
+      const it = order[i];
       if (filter && !filter(it)) continue;
       const dx = l.x - it.x, dy = l.y - it.y;
       const c = Math.cos(-it.rot), s = Math.sin(-it.rot);
@@ -1700,8 +1817,11 @@ export class Editor extends EventTarget {
     const n = this.currentNail;
     this._push([n]);
     const l = new PaintLayer(`Paint ${n.layers.length + 1}`);
-    n.layers.splice(n.active + 1, 0, l);
-    n.active += 1;
+    // straight above the layer you're painting on; pieces keep their place
+    const st = n.stack();
+    st.splice(st.findIndex((e) => e.layer === n.layer) + 1, 0, { layer: l });
+    n.setStack(st);
+    n.active = n.layers.indexOf(l);
     this._layersChanged(n);
   }
   setActiveLayer(i) {
@@ -1718,21 +1838,52 @@ export class Editor extends EventTarget {
     this._layersChanged(n);
   }
   moveLayer(i, dir) {
-    const n = this.currentNail;
-    const j = i + dir;
-    if (j < 0 || j >= n.layers.length) return;
-    this._push([n]);
-    [n.layers[i], n.layers[j]] = [n.layers[j], n.layers[i]];
-    if (n.active === i) n.active = j;
-    else if (n.active === j) n.active = i;
-    this._layersChanged(n);
+    this.moveInStack({ layer: this.currentNail.layers[i] }, dir);
+  }
+  /** Bring forward (+1) or send backward (-1) one step, past a paint layer or another piece. */
+  moveInStack(what, dir, nail = this.currentNail) {
+    const st = nail.stack();
+    const i = st.findIndex((e) => (what.item ? e.item === what.item : e.layer === what.layer)), j = i + dir;
+    if (i < 0 || j < 0 || j >= st.length) return false;
+    this._push([nail]);
+    [st[i], st[j]] = [st[j], st[i]];
+    nail.setStack(st);
+    this._layersChanged(nail);
+    this.emit('itemselect');
+    return true;
+  }
+  /** Where something sits: 0 = bottom, and how many things there are. */
+  stackPos(what, nail = this.currentNail) {
+    const st = nail.stack();
+    return { i: st.findIndex((e) => (what.item ? e.item === what.item : e.layer === what.layer)), n: st.length };
+  }
+  /** A new paint layer straight on top of this piece, ready to paint on (e.g. lines over a French tip). */
+  paintAbove(it, nail = this.currentNail) {
+    const st = nail.stack();
+    const i = st.findIndex((e) => e.item === it);
+    if (i < 0) return;
+    this._push([nail]);
+    const l = new PaintLayer(`Paint ${nail.layers.length + 1}`);
+    st.splice(i + 1, 0, { layer: l });
+    nail.setStack(st);
+    nail.active = nail.layers.indexOf(l);
+    this.selected = null;
+    this.tool = 'brush';
+    this._layersChanged(nail);
+    this.emit('state');
+    this.emit('itemselect');
   }
   deleteLayer(i) {
     const n = this.currentNail;
     this._push([n]);
-    if (n.layers.length === 1) n.layers = [new PaintLayer('Base')];
-    else n.layers.splice(i, 1);
-    n.active = Math.min(n.active, n.layers.length - 1);
+    const gone = n.layers[i];
+    if (n.layers.length === 1) { n.layers = [new PaintLayer('Base')]; n.active = 0; }
+    else {
+      if (n.layer === gone) n.active = Math.max(0, i - 1);
+      const keep = n.layers[n.active];
+      n.setStack(n.stack().filter((e) => e.layer !== gone));
+      n.active = Math.max(0, n.layers.indexOf(keep));
+    }
     n._content = undefined;
     this._layersChanged(n);
   }
@@ -1748,8 +1899,8 @@ export class Editor extends EventTarget {
     }
     top.ops.forEach((o) => below.record(o));
     below.changed();
-    n.layers.splice(i, 1);
-    n.active = i - 1;
+    n.setStack(n.stack().filter((e) => e.layer !== top));
+    n.active = Math.max(0, n.layers.indexOf(below));
     this._layersChanged(n);
   }
   updateItem(it, patch) {
@@ -1760,12 +1911,7 @@ export class Editor extends EventTarget {
     this._layersChanged(n);
   }
   moveItem(it, dir) {
-    const n = this.currentNail;
-    const i = n.items.indexOf(it), j = i + dir;
-    if (i < 0 || j < 0 || j >= n.items.length) return;
-    this._push([n]);
-    [n.items[i], n.items[j]] = [n.items[j], n.items[i]];
-    this._layersChanged(n);
+    this.moveInStack({ item: it }, dir);
   }
   removeItem(it) {
     const n = this.currentNail;

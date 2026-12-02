@@ -18,6 +18,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const editor = new Editor($('#canvas'));
+if (location.hostname === 'localhost') window.__editor = editor; // for automated tests only
 window.nailEditor = editor; // handy for debugging
 
 const today = () => {
@@ -652,7 +653,23 @@ function syncItemSliders() {
   $('#item-thick-row').hidden = !thick;
   if (thick) { $('#item-thick').value = it.thick || 4; $('#item-thick-lbl').textContent = it.art === 'b_french' ? 'Line' : 'Thickness'; }
   $('#item-recolour-swatch').style.setProperty('--c', editor.colour);
+  // where it sits among the paint and other pieces
+  const { i, n } = editor.stackPos({ item: it }, sel.nail);
+  $('#item-fwd').disabled = i >= n - 1;
+  $('#item-back').disabled = i <= 0;
+  $('#item-pos').textContent = i >= n - 1 ? 'On top' : i <= 0 ? 'At the back' : `${n - 1 - i} thing${n - 1 - i === 1 ? '' : 's'} on top`;
 }
+$('#item-fwd').addEventListener('click', () => { const sel = editor.selected; if (sel && editor.moveInStack({ item: sel.item }, 1, sel.nail)) toast(`${itemName(sel.item)} brought forward`); });
+$('#item-back').addEventListener('click', () => { const sel = editor.selected; if (sel && editor.moveInStack({ item: sel.item }, -1, sel.nail)) toast(`${itemName(sel.item)} sent backward`); });
+$('#item-paint').addEventListener('click', () => {
+  const sel = editor.selected;
+  if (!sel) return;
+  const name = itemName(sel.item);
+  editor.paintAbove(sel.item, sel.nail);
+  syncUI();
+  toast(`New paint layer on top of the ${name}: paint away. Undo takes it back.`, null, null, 4500);
+});
+const itemName = (it) => (it.type === 'art' ? (it.art === 'text' ? 'Words' : ART_LABEL[it.art] || 'Design') : 'Photo');
 $('#item-scale').addEventListener('input', (e) => {
   const it = editor.selected && editor.selected.item;
   if (it) editor.setItemProp('scale', baseScale(it) * 2 ** +e.target.value);
@@ -1584,56 +1601,55 @@ function renderLayers() {
   if ($('#sheet-layers').hidden) return;
   const nail = editor.currentNail;
   $('#layers-title').textContent = `Layers · ${editor.hand === 'R' ? 'right' : 'left'} ${FINGERS[editor.finger].toLowerCase()}`;
-  // designs, top first
-  const ul = $('#layer-items');
+  // paint layers and designs in one list, top of the nail first
+  const ul = $('#layer-stack');
   ul.innerHTML = '';
-  $('#layer-items-empty').hidden = nail.items.length > 0;
-  [...nail.items].reverse().forEach((it) => {
+  const st = nail.stack();
+  for (let k = st.length - 1; k >= 0; k--) {
+    const e = st[k];
     const li = document.createElement('li');
-    li.className = (editor.selected && editor.selected.item === it ? 'on' : '') + (it.hidden ? ' off' : '');
-    li.append(layerThumb((g) => drawItem(g, { ...it, hidden: false, opacity: 1 }), nail));
-    const main = document.createElement('button');
-    main.className = 'lmain';
-    const nm = it.type === 'art' ? (ART_LABEL[it.art] || 'Design') + (is3D(it.art) ? '' : '') : 'Photo';
-    main.innerHTML = '<span class="lname"></span><span class="lsub"></span>';
-    main.querySelector('.lname').textContent = nm;
-    main.querySelector('.lsub').textContent = it.type === 'art' ? (it.colour ? it.colour.toUpperCase() : 'clear') + (it.clip ? '' : ' · unclipped') : `${Math.round(it.opacity * 100)}% opacity`;
-    main.addEventListener('click', () => { closeSheets(); editor.selectItem(it); });
-    li.append(main,
-      iconBtn(it.hidden ? 'i-eye-off' : 'i-eye', it.hidden ? 'Show' : 'Hide', () => editor.updateItem(it, { hidden: !it.hidden })),
-      iconBtn('i-up', 'Move up', () => editor.moveItem(it, 1)),
-      iconBtn('i-down', 'Move down', () => editor.moveItem(it, -1)),
-      iconBtn('i-trash', 'Remove', () => editor.removeItem(it)));
+    const up = iconBtn('i-up', 'Bring forward', () => editor.moveInStack(e, 1));
+    const down = iconBtn('i-down', 'Send backward', () => editor.moveInStack(e, -1));
+    up.disabled = k === st.length - 1;
+    down.disabled = k === 0;
+    if (e.item) {
+      const it = e.item;
+      li.className = 'piece' + (editor.selected && editor.selected.item === it ? ' on' : '') + (it.hidden ? ' off' : '');
+      li.append(layerThumb((g) => drawItem(g, { ...it, hidden: false, opacity: 1 }), nail));
+      const main = document.createElement('button');
+      main.className = 'lmain';
+      main.innerHTML = '<span class="lname"></span><span class="lsub"></span>';
+      main.querySelector('.lname').textContent = itemName(it);
+      main.querySelector('.lsub').textContent = it.type === 'art' ? (it.colour ? it.colour.toUpperCase() : 'clear') + (it.clip ? '' : ' · unclipped') : `${Math.round(it.opacity * 100)}% opacity`;
+      main.addEventListener('click', () => { closeSheets(); editor.selectItem(it); });
+      li.append(main,
+        iconBtn(it.hidden ? 'i-eye-off' : 'i-eye', it.hidden ? 'Show' : 'Hide', () => editor.updateItem(it, { hidden: !it.hidden })),
+        up, down,
+        iconBtn('i-trash', 'Remove', () => editor.removeItem(it)));
+    } else {
+      const l = e.layer, i = nail.layers.indexOf(l);
+      li.className = 'paint' + (i === nail.active ? ' on' : '') + (l.visible ? '' : ' off');
+      li.append(layerThumb((g) => g.drawImage(l.canvas, 0, 0, 240, 560), nail));
+      const main = document.createElement('div');
+      main.className = 'lmain';
+      main.innerHTML = '<span class="lname"></span><span class="lsub"></span><input type="range" min="0.05" max="1" step="0.05" aria-label="Layer opacity">';
+      main.querySelector('.lname').textContent = '🖌 ' + l.name;
+      main.querySelector('.lsub').textContent = i === nail.active ? 'Painting on this one' : 'Paint · tap to paint on it';
+      const range = main.querySelector('input');
+      range.value = l.opacity;
+      let pushed = false;
+      range.addEventListener('input', () => { editor.updateLayer(i, { opacity: +range.value }, !pushed); pushed = true; });
+      range.addEventListener('change', () => { pushed = false; });
+      main.addEventListener('click', (ev) => { if (ev.target !== range) { editor.setActiveLayer(i); renderLayers(); } });
+      li.append(main,
+        iconBtn(l.visible ? 'i-eye' : 'i-eye-off', l.visible ? 'Hide' : 'Show', () => editor.updateLayer(i, { visible: !l.visible })),
+        up, down);
+      if (i > 0) li.append(iconBtn('i-flatten', 'Merge into the paint layer below', () => editor.mergeLayerDown(i)));
+      li.append(iconBtn('i-trash', 'Delete layer', async () => {
+        if (await askConfirm(`Delete "${l.name}"? You can undo this.`, 'Delete')) editor.deleteLayer(i);
+      }));
+    }
     ul.append(li);
-  });
-  // paint layers, top first
-  const pl = $('#layer-paint');
-  pl.innerHTML = '';
-  for (let i = nail.layers.length - 1; i >= 0; i--) {
-    const l = nail.layers[i];
-    const li = document.createElement('li');
-    li.className = (i === nail.active ? 'on' : '') + (l.visible ? '' : ' off');
-    li.append(layerThumb((g) => g.drawImage(l.canvas, 0, 0, 240, 560), nail));
-    const main = document.createElement('div');
-    main.className = 'lmain';
-    main.innerHTML = '<span class="lname"></span><input type="range" min="0.05" max="1" step="0.05" aria-label="Layer opacity">';
-    main.querySelector('.lname').textContent = l.name;
-    if (i === nail.active) main.title = 'Painting into this layer';
-    const range = main.querySelector('input');
-    range.value = l.opacity;
-    let pushed = false;
-    range.addEventListener('input', () => { editor.updateLayer(i, { opacity: +range.value }, !pushed); pushed = true; });
-    range.addEventListener('change', () => { pushed = false; });
-    main.addEventListener('click', (e) => { if (e.target !== range) { editor.setActiveLayer(i); renderLayers(); } });
-    li.append(main,
-      iconBtn(l.visible ? 'i-eye' : 'i-eye-off', l.visible ? 'Hide' : 'Show', () => editor.updateLayer(i, { visible: !l.visible })),
-      iconBtn('i-up', 'Move up', () => editor.moveLayer(i, 1)),
-      iconBtn('i-down', 'Move down', () => editor.moveLayer(i, -1)));
-    if (i > 0) li.append(iconBtn('i-flatten', 'Merge down', () => editor.mergeLayerDown(i)));
-    li.append(iconBtn('i-trash', 'Delete layer', async () => {
-      if (await askConfirm(`Delete "${l.name}"? You can undo this.`, 'Delete')) editor.deleteLayer(i);
-    }));
-    pl.append(li);
   }
 }
 editor.addEventListener('layers', () => { renderLayers(); syncLayerChip(); });
@@ -2047,7 +2063,8 @@ $('#saved-form').addEventListener('submit', async (e) => {
 const TOUR = [
   ['i-hand', 'Welcome!', 'Tap a nail to pick it. Pinch with two fingers to zoom in, and drag with two fingers to move around.'],
   ['i-brush', 'Paint', 'Pick Brush, Fill or Effects at the bottom, then paint on the nail. To copy a colour from the nail, tap Pick colour.'],
-  ['i-shapes', 'Add art', 'Art has French tips, designs, gems, 3D gel and patterns. Tap anything you placed to move it, resize it or change it.'],
+  ['i-shapes', 'Add art', 'Art has French tips, designs, gems, 3D gel and patterns. Drag a piece with one finger to move it; put two fingers on it to pinch bigger or smaller and twist to turn it.'],
+  ['i-layers', 'In front or behind', 'Tap a piece, then Bring forward, Send backward or Paint on top, for example to draw lines over a French tip.'],
   ['i-undo', 'Oops? Undo', 'Tap the undo arrow at the top, or tap the screen with two fingers. Three fingers brings it back.'],
   ['i-heart-outline', 'Short on time?', 'Tap Quick looks for ready-made designs, a whole set in one tap, or an idea from your inspo photos.'],
   ['i-board', 'Your board', 'Board shows your nails next to your inspo. Add photos, notes and words, drag them around, then tap Make a post.'],
@@ -2124,6 +2141,9 @@ const HELP = {
     ['#row-shapes [data-shape="french"]', 'French tip', 'Pick a style, then tap a nail. Drag up or down for the depth.'],
     ['♡', 'Heart', 'Tap the heart on a French style to make it a favourite. Favourites show first.'],
     ['#item-done', 'Done', 'When you are moving a piece, Done puts it down.'],
+    ['#item-fwd', 'Bring forward / Send backward', 'Moves the selected piece in front of or behind paint and other pieces.'],
+    ['#item-paint', 'Paint on top', 'Adds a paint layer on top of the selected piece, so you can draw over a French tip.'],
+    ['✌️', 'Two fingers on a piece', 'Pinch to resize, twist to rotate, drag to move. Two fingers anywhere else zoom the whole view.'],
   ]],
   effect: ['Effects options', [
     ['#row-effects', 'Effects', 'Chrome, cat eye and more. Tap a nail for the whole nail, or drag to paint.'],
@@ -2184,7 +2204,7 @@ const HELP = {
     ['#skin-row', 'Skin tone', 'Preview on a skin tone like your client’s.'],
   ]],
   'sheet-layers': ['Layers', [
-    ['#layer-items', 'Designs', 'Tap one to edit it.'],
+    ['#layer-stack', 'On this nail', 'Everything on the nail, top first. The arrows move a piece or paint layer in front or behind.'],
     ['#btn-add-layer', 'Add layer', 'A new paint layer on top, so you can paint without touching what’s below.'],
   ]],
   'sheet-export': ['Export', [

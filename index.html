@@ -248,6 +248,13 @@
       <div class="opt-row" id="item-taper-row" hidden><label class="lbl">Taper</label><input type="range" id="item-taper" min="-1" max="1" step="0.01" aria-label="Taper: where the bulk sits"></div>
       <div class="opt-row" id="item-rot-row"><label class="lbl">Rotate</label><input type="range" id="item-rot" min="-180" max="180" step="1"></div>
       <div class="opt-row"><label class="lbl">Opacity</label><input type="range" id="item-opacity" min="0.05" max="1" step="0.01"></div>
+      <div class="opt-row chips wrap item-order">
+        <span class="lbl">Order</span>
+        <button id="item-fwd"><svg><use href="#i-up"/></svg>Bring forward</button>
+        <button id="item-back"><svg><use href="#i-down"/></svg>Send backward</button>
+        <button id="item-paint"><svg><use href="#i-brush"/></svg>Paint on top</button>
+        <span class="item-pos" id="item-pos"></span>
+      </div>
       <div class="opt-row chips wrap">
         <input id="item-text" class="text-input" placeholder="Your text" maxlength="24" hidden>
         <button id="item-recolour"><span class="swatch sm" id="item-recolour-swatch"></span>Use current colour</button>
@@ -450,12 +457,9 @@
 
 <div class="sheet tall" id="sheet-layers" hidden>
   <div class="sheet-head"><h2 id="layers-title">Layers</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
-  <p class="hint">Top to bottom. Designs, photos and 3D gel sit above the paint layers. Tap a paint layer to paint into it; tap a design to edit it.</p>
-  <h3>Designs</h3>
-  <ul class="layer-list" id="layer-items"></ul>
-  <p class="empty" id="layer-items-empty">No designs on this nail. Add them with the Art or Photo tools.</p>
-  <div class="row-between"><h3>Paint layers</h3><button class="text-btn" id="btn-add-layer"><svg><use href="#i-plus"/></svg>Add layer</button></div>
-  <ul class="layer-list" id="layer-paint"></ul>
+  <p class="hint">The top of the list is the top of the nail. Use the arrows to move anything in front of or behind anything else, like a French tip under your paint. Tap a paint layer to paint on it; tap a design to edit it.</p>
+  <div class="row-between"><h3>On this nail</h3><button class="text-btn" id="btn-add-layer"><svg><use href="#i-plus"/></svg>Add paint layer</button></div>
+  <ul class="layer-list" id="layer-stack"></ul>
   <button class="pill-btn big full" id="btn-layers-plan"><svg><use href="#i-list"/></svg>How to recreate this set</button>
 </div>
 

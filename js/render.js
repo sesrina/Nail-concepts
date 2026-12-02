@@ -304,7 +304,12 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.fillRect(0, BASE_Y - 22, NW, 30);
   }
   const live = opts.live;
-  for (const layer of nail.layers) {
+  // paint layers and pieces in one stack, so a piece can sit under paint (see NailState.stack)
+  const zOf = (it) => Math.min(it.z ?? Infinity, nail.layers.length);
+  const piecesAt = (i) => { for (const it of nail.items) if (it.clip && !it.hidden && zOf(it) === i) drawItem(ctx, it); };
+  for (let li = 0; li < nail.layers.length; li++) {
+    piecesAt(li);
+    const layer = nail.layers[li];
     if (!layer.visible) continue;
     const isActive = layer === nail.layer;
     ctx.globalAlpha = layer.opacity;
@@ -326,7 +331,7 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     }
     ctx.globalAlpha = 1;
   }
-  for (const it of nail.items) if (it.clip && !it.hidden) drawItem(ctx, it);
+  piecesAt(nail.layers.length);
   // C-curve: the plate curves down into the sidewalls, so its edges read slightly darker
   const cw = HALF * wf;
   const cc = ctx.createLinearGradient(CX - cw, 0, CX + cw, 0);
@@ -417,7 +422,10 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.strokeStyle = '#8f4357';
     ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
     ctx.restore();
-    if (canFlex(sel)) {
+    // handles only on pieces big enough to grab them without missing the piece (small ones: use two fingers)
+    const c0 = itemCorner(sel);
+    const handles = Math.hypot(c0.x - sel.x, c0.y - sel.y) / px > 56;
+    if (handles && canFlex(sel)) {
       // the stretch/curve handle: drag down to stretch, sideways to curve
       const hb = itemBendHandle(sel);
       ctx.beginPath();
@@ -432,7 +440,8 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
       ctx.moveTo(hb.x, hb.y - 5 * px); ctx.lineTo(hb.x, hb.y + 5 * px);
       ctx.stroke();
     }
-    const c = itemCorner(sel);
+    const c = c0;
+    if (handles) {
     ctx.beginPath();
     ctx.arc(c.x, c.y, 13 * px, 0, Math.PI * 2);
     ctx.fillStyle = '#8f4357';
@@ -445,5 +454,6 @@ export function drawNail(ctx, nail, shape, length, opts = {}) {
     ctx.arc(c.x, c.y, 6 * px, -Math.PI * 0.9, Math.PI * 0.4);
     ctx.lineWidth = 2 * px;
     ctx.stroke();
+    }
   }
 }

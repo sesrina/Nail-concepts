@@ -736,3 +736,13 @@ body.mood-on #seg-hand { visibility: hidden; }
 .tour.wiz { z-index: 50; }
 body:has(#wiz:not([hidden])) .toast, body:has(#help:not([hidden])) .toast { bottom: auto; top: calc(12px + var(--safe-t)); }
 .mood-pop { flex-wrap: wrap; }
+
+/* ---------- order: pieces and paint in one stack ---------- */
+.item-order { align-items: center; }
+.item-order .lbl { width: auto; margin-right: 2px; }
+.item-order button:disabled { opacity: .4; }
+.item-pos { font-size: 12.5px; color: var(--ink-soft); white-space: nowrap; }
+.layer-list li.paint { background: #fbf8f6; }
+.layer-list li.paint .lname { font-weight: 600; }
+.layer-list .icon-btn:disabled { opacity: .3; }
+.layer-list .lsub + input[type=range] { margin-top: 4px; }
