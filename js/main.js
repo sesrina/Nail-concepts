@@ -1214,24 +1214,31 @@ async function openViewer(rec, cardId = null) {
  * A clean copy of a photo to send to Claude: decoded and saved again as an ordinary JPEG (PNG for stickers),
  * at most 1568px, the size Claude reads. A photo that can't be read is repaired first; null if it still can't.
  */
-async function photoForClaude(rec) {
+async function photoForClaude(rec, maxSide = 1280, quality = 0.85) {
   let img = null;
   try { img = await decodePhoto(rec); } catch (_) {
     const fixed = await repairPhoto(rec, rec.id);
     if (fixed) try { img = await decodePhoto(fixed); } catch (_) { img = null; }
   }
   if (!img) return null;
-  const k = Math.min(1, 1568 / Math.max(img.width, img.height));
+  // always a plain JPEG on white, about the size Claude reads anyway (it downsizes to ~1.2 megapixels)
+  const lim = (remixApi && remixApi.imgLimits) || {};
+  const k = Math.min(1, maxSide / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k));
   c.height = Math.max(1, Math.round(img.height * k));
   const g = c.getContext('2d');
-  if (!rec.sticker) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, c.width, c.height);
   g.drawImage(img, 0, 0, c.width, c.height);
   if (img.close) img.close();
-  const blob = await canvasToBlob(c, rec.sticker ? 'image/png' : 'image/jpeg', 0.88).catch(() => null);
+  let blob = await canvasToBlob(c, 'image/jpeg', quality).catch(() => null);
+  if (blob && lim.maxInputBytes && blob.size > lim.maxInputBytes) blob = await canvasToBlob(c, 'image/jpeg', 0.6).catch(() => null);
   c.width = c.height = 0;
-  return blob;
+  if (!blob || !blob.size) return null;
+  // make sure the finished file really opens before it goes to Claude
+  try { const t = await createImageBitmap(blob); if (t.close) t.close(); } catch (_) { return null; }
+  return blob.type === 'image/jpeg' ? blob : new Blob([blob], { type: 'image/jpeg' });
 }
 /** A readable copy of a photo: first from your account, otherwise from the picture already showing on the Board. */
 async function repairPhoto(rec, cardId) {
@@ -1676,13 +1683,14 @@ function openLooks() {
 let remixApi = null, remixCtl = null, remixHistory = [], remixLast = null;
 const REMIX_ERR = {
   rate_limited: 'Claude is busy or you have hit a usage limit. Try again in a little while.',
-  image_rejected: 'One of the photos could not be read. Try removing it or adding a different one.',
+  image_rejected: 'Claude couldn\u2019t take the photos, even as smaller copies. Add what the client wants in the box above and tap again for an idea from that, or remove the newest photo with its \u2715 and try again.',
   refused: 'Claude could not design from these photos. Try different ones.',
   invalid_json: 'That answer came back muddled. Tap Remix again.',
   session_expired: 'Please sign in to Claude again, then try again.',
   upstream_error: 'Something went wrong reaching Claude. Tap Remix to try again.',
 };
 let remixPhotoCount = 0;
+let remixSent = [], remixRejectNote = ''; // what was last sent to Claude, shown if it's refused
 function syncRemixButton() {
   const n = Math.min(remixPhotoCount, remixApi ? remixApi.maxImages : 5);
   const brief = (meta.brief || '').trim();
@@ -1706,7 +1714,7 @@ async function setupRemix() {
     if (remixApi) {
       const lim = await remixApi.limits().catch(() => null);
       if (!lim || !lim.images) remixApi = false;
-      else remixApi.maxImages = lim.images.maxCount || 5;
+      else { remixApi.maxImages = lim.images.maxCount || 5; remixApi.imgLimits = lim.images; }
     }
   }
   $('#remix').hidden = !remixApi;
@@ -1836,13 +1844,28 @@ async function runRemix(again) {
   $('#remix-nails').innerHTML = '';
   try {
     // every photo is tidied first; one that can't be read at all is left out instead of stopping the idea
-    const images = (await Promise.all(recs.map(photoForClaude))).filter(Boolean);
+    let images = (await Promise.all(recs.map((r) => photoForClaude(r)))).filter(Boolean);
     const skipped = recs.length - images.length;
     if (skipped) toast(`${skipped} photo${skipped > 1 ? 's' : ''} couldn\u2019t be read, so Claude is using the other${images.length === 1 ? '' : 's'}.`, null, null, 5000);
     if (!images.length && !brief) throw Object.assign(new Error('no readable photos'), { code: 'image_rejected' });
-    const raw = await remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory, brief, photos: images.length }), {
-      images: images.length ? images : undefined, signal: remixCtl.signal, cache: again ? false : undefined,
+    remixSent = images.map((b) => `${b.type.replace('image/', '')} ${Math.round(b.size / 1024)}KB`);
+    const ask = (imgs) => remixApi.json(remixPrompt({ shape: editor.shape, length: editor.length, avoid: remixHistory, brief, photos: imgs.length }), {
+      images: imgs.length ? imgs : undefined, signal: remixCtl.signal, cache: again ? false : undefined,
     });
+    let raw;
+    try { raw = await ask(images); } catch (e) {
+      if (!e || e.code !== 'image_rejected' || !images.length) throw e;
+      // Claude wouldn't take the photos: try once more with smaller, simpler copies...
+      console.warn('photos rejected, retrying smaller', remixSent, e.message);
+      remixRejectNote = e.message || '';
+      images = (await Promise.all(recs.map((r) => photoForClaude(r, 800, 0.75)))).filter(Boolean);
+      try { raw = await ask(images); } catch (e2) {
+        if (!e2 || e2.code !== 'image_rejected' || !brief) throw e2;
+        // ...and if they still won't go, an idea from the written brief alone, saying so
+        raw = await ask([]);
+        toast('Claude couldn\u2019t look at the photos this time, so this idea comes from what the client wants.', null, null, 6000);
+      }
+    }
     const plan = normaliseRemix(raw);
     remixHistory.push(`${plan.name} (${plan.nails.map((n) => n.look).join(', ')})`);
     // an idea to look at, never painted onto her nails: a preview of the five nails
@@ -1890,6 +1913,12 @@ async function runRemix(again) {
     else {
       $('#remix-name').textContent = 'No remix this time';
       $('#remix-idea').textContent = REMIX_ERR[code] || REMIX_ERR.upstream_error;
+      if (code === 'image_rejected') {
+        // details to screenshot, so the cause can be found
+        const lim = (remixApi && remixApi.imgLimits) || {};
+        $('#remix-idea').append(Object.assign(document.createElement('small'), { className: 'remix-why',
+          textContent: `Details: sent ${remixSent.join(', ') || 'no photos'}; allowed ${lim.maxCount ?? '?'} photos, ${lim.mediaTypes ? lim.mediaTypes.join('/') : '?'}, up to ${lim.maxInputBytes ? Math.round(lim.maxInputBytes / 1048576) + 'MB' : '?'}. ${remixRejectNote || (e && e.message) || ''}` }));
+      }
     }
   } finally {
     btns.forEach((b) => ($(b).disabled = false));

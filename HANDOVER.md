@@ -28,7 +28,7 @@ Static PWA, plain ES modules, no build step. IndexedDB stores: `sets`, `photos`,
 | `js/mood.js` | Board: cards, snapping, undo, drawing/arrows, post export, credit captions |
 | `js/photos.js` | Photo import and the cropper (`PhotoViewer`) |
 | `js/cloud.js` | Syncs sets and photos to the artifact's database |
-| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v70`) on every release.** |
+| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v71`) on every release.** |
 
 Gotchas:
 - **Layer order:** paint layers and pieces share one stack. A piece's `z` = how many paint layers are under it (no `z` = on top). Use `nail.stack()` / `nail.setStack()` and `editor.moveInStack()`; `render.js` draws pieces between layers. `paintAbove(item)` adds a paint layer over a piece.
@@ -37,7 +37,7 @@ Gotchas:
 - **Safari loses Blobs saved in IndexedDB** (worst inside the artifact frame): the record stays, its picture can't be read. `store.js` now saves every Blob as bytes (`pack`/`unpack`), and `getPhoto` (main.js) re-downloads a lost photo from the account (`cloud.ensurePhoto`). Always read photos with `getPhoto`, never `db.get('photos')`.
 - Photo docs only sync `asset, w, h, created`, so photo credits live on the set (`meta.credits`).
 - The cropper (`PhotoViewer.open`) loads the photo *before* hiding the app (`viewer-open`), with an `<img>` fallback (load event, not `decode()`, which Safari rejects for good pictures). If the saved copy still can't be read, `repairPhoto` gets a fresh copy from the account or from the picture showing on the Board and saves it over the broken one.
-- Photos downloaded from the account can arrive with no picture type: `withImageType` (cloud.js) fixes it. Everything sent to Claude goes through `photoForClaude` (clean JPEG/PNG, ≤1568px, repaired or skipped if unreadable).
+- Photos downloaded from the account can arrive with no picture type: `withImageType` (cloud.js) fixes it. Everything sent to Claude goes through `photoForClaude` (plain JPEG on white, ≤1280px, checked it opens; repaired or skipped if unreadable). If Claude still answers `image_rejected`, `runRemix` retries once at 800px, then falls back to the written brief, and shows a "Details:" line to screenshot.
 - iOS kills the page if canvases pile up: free them (`width = height = 0`) and `.close()` bitmaps.
   `freeCanvas`/`freeBitmap` in `photos.js` do this.
 - The artifact host wraps the page in extra divs, so never hide with `body > :not(...)` rules;
