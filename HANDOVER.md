@@ -28,9 +28,10 @@ Static PWA, plain ES modules, no build step. IndexedDB stores: `sets`, `photos`,
 | `js/mood.js` | Board: cards, snapping, undo, drawing/arrows, post export, credit captions |
 | `js/photos.js` | Photo import and the cropper (`PhotoViewer`) |
 | `js/cloud.js` | Syncs sets and photos to the artifact's database |
-| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v71`) on every release.** |
+| `sw.js` | Service worker. **Bump `CACHE` (now `nail-concepts-v72`) on every release.** |
 
 Gotchas:
+- **Never write to what `claude.use(...)` returns** (it's frozen; writing throws and silently hid ✨ Idea). Claude's photo limits live in `remixImg`/`remixMax` in main.js.
 - **Layer order:** paint layers and pieces share one stack. A piece's `z` = how many paint layers are under it (no `z` = on top). Use `nail.stack()` / `nail.setStack()` and `editor.moveInStack()`; `render.js` draws pieces between layers. `paintAbove(item)` adds a paint layer over a piece.
 - **Touch:** one finger on a piece moves it; two fingers on or near the selected piece = pinch/twist that piece (`_gItem`, `_itemGesture`); two fingers elsewhere zoom the view. Corner and stretch handles only show on pieces more than 56 screen px across.
 - Tests on localhost can reach the editor as `window.__editor`.

@@ -549,7 +549,7 @@ function showBoard(on) {
   $('#mood').hidden = !on;
   document.body.classList.toggle('mood-on', on);
   $$('#seg-mode [data-mode]').forEach((b) => b.classList.toggle('on', on ? b.dataset.mode === 'board' : b.dataset.mode === editor.mode));
-  if (on) { $('#mood-swatch-c').style.setProperty('--c', editor.colour); mood.render(); setupRemix().then(() => { $('#mood-idea').hidden = !remixApi; }); }
+  if (on) { $('#mood-swatch-c').style.setProperty('--c', editor.colour); mood.render(); setupRemix().catch((e) => console.warn(e)).finally(() => { $('#mood-idea').hidden = !remixApi; }); }
 }
 $('#mood-text').addEventListener('click', () => mood.addText(editor.colour === '#ffffff' ? '#2b2626' : editor.colour));
 $('#mood-note').addEventListener('click', () => mood.addNote());
@@ -1222,7 +1222,7 @@ async function photoForClaude(rec, maxSide = 1280, quality = 0.85) {
   }
   if (!img) return null;
   // always a plain JPEG on white, about the size Claude reads anyway (it downsizes to ~1.2 megapixels)
-  const lim = (remixApi && remixApi.imgLimits) || {};
+  const lim = remixImg || {};
   const k = Math.min(1, maxSide / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k));
@@ -1681,6 +1681,8 @@ function openLooks() {
 
 // ---- inspo remix: Claude reads the set's reference photos and designs a version
 let remixApi = null, remixCtl = null, remixHistory = [], remixLast = null;
+// Claude's photo limits, kept here: the `sample` function Claude gives the page can't be written to
+let remixImg = null, remixMax = 0;
 const REMIX_ERR = {
   rate_limited: 'Claude is busy or you have hit a usage limit. Try again in a little while.',
   image_rejected: 'Claude couldn\u2019t take the photos, even as smaller copies. Add what the client wants in the box above and tap again for an idea from that, or remove the newest photo with its \u2715 and try again.',
@@ -1692,7 +1694,7 @@ const REMIX_ERR = {
 let remixPhotoCount = 0;
 let remixSent = [], remixRejectNote = ''; // what was last sent to Claude, shown if it's refused
 function syncRemixButton() {
-  const n = Math.min(remixPhotoCount, remixApi ? remixApi.maxImages : 5);
+  const n = Math.min(remixPhotoCount, remixApi ? remixMax : 5);
   const brief = (meta.brief || '').trim();
   $('#remix-hint').textContent = n || brief
     ? `Claude reads ${[brief ? 'the description' : '', n ? `${n} reference photo${n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} and sketches an idea for you to take inspiration from. Your nails aren't changed.`
@@ -1712,9 +1714,10 @@ async function setupRemix() {
   if (remixApi === null && window.claude && claude.use) {
     remixApi = (await claude.use('sample').catch(() => null)) || false;
     if (remixApi) {
+      // no photo support here: ideas still work from what the client wants
       const lim = await remixApi.limits().catch(() => null);
-      if (!lim || !lim.images) remixApi = false;
-      else { remixApi.maxImages = lim.images.maxCount || 5; remixApi.imgLimits = lim.images; }
+      remixImg = (lim && lim.images) || null;
+      remixMax = remixImg ? remixImg.maxCount || 5 : 0;
     }
   }
   $('#remix').hidden = !remixApi;
@@ -1723,7 +1726,7 @@ async function setupRemix() {
   const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter((r) => r && !r.idea);
   const row = $('#remix-photos');
   row.innerHTML = '';
-  for (const r of recs.slice(-remixApi.maxImages)) {
+  for (const r of remixMax ? recs.slice(-remixMax) : []) {
     // each thumbnail has a x to take that photo out of the set's inspo
     const cell = document.createElement('div');
     cell.className = 'remix-ph';
@@ -1827,7 +1830,7 @@ $('#mood-idea').addEventListener('click', boardIdea);
 $('#mood-draw').addEventListener('click', () => mood.setDraw(mood.drawMode ? null : 'pen'));
 async function runRemix(again) {
   if (!remixApi) return;
-  const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter((r) => r && !r.idea).slice(-remixApi.maxImages);
+  const recs = (await Promise.all(meta.board.map((id) => getPhoto(id)))).filter((r) => r && !r.idea).slice(remixMax ? -remixMax : Infinity); // none when photos can't be sent
   const brief = (meta.brief || '').trim();
   if (!recs.length && !brief) return;
   if (!again) remixHistory = [];
@@ -1909,13 +1912,18 @@ async function runRemix(again) {
   } catch (e) {
     const code = e && e.code;
     if (code === 'cancelled') { $('#remix-out').hidden = !remixHistory.length; }
-    else if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'].includes(code)) { remixApi = false; $('#remix').hidden = true; }
+    else if (code === 'images_unavailable') {
+      // photos can't go to Claude in this view: keep ideas from the written brief
+      remixImg = null; remixMax = 0;
+      $('#remix-name').textContent = 'Photos can\u2019t be sent from here';
+      $('#remix-idea').textContent = 'Write what the client wants in the box above and tap again for an idea from that.';
+    } else if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) { remixApi = false; $('#remix').hidden = true; $('#mood-idea').hidden = true; }
     else {
       $('#remix-name').textContent = 'No remix this time';
       $('#remix-idea').textContent = REMIX_ERR[code] || REMIX_ERR.upstream_error;
       if (code === 'image_rejected') {
         // details to screenshot, so the cause can be found
-        const lim = (remixApi && remixApi.imgLimits) || {};
+        const lim = remixImg || {};
         $('#remix-idea').append(Object.assign(document.createElement('small'), { className: 'remix-why',
           textContent: `Details: sent ${remixSent.join(', ') || 'no photos'}; allowed ${lim.maxCount ?? '?'} photos, ${lim.mediaTypes ? lim.mediaTypes.join('/') : '?'}, up to ${lim.maxInputBytes ? Math.round(lim.maxInputBytes / 1048576) + 'MB' : '?'}. ${remixRejectNote || (e && e.message) || ''}` }));
       }
