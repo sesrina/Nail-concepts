@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nail set studio</title>
+<meta name="claude:search" content="A phone-friendly studio for nail techs who post their own nail sets. Drop in a pile of camera-roll photos and it sorts them into sets, picks the sharpest, best-lit shots and the cover, applies natural-looking edits that make polish pop without changing skin tones, writes captions and hashtags for Instagram, TikTok and Pinterest, checks current nail trends, and builds a four-week posting plan. Like a photo editor, content planner and caption writer in one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170a11);--ink:light-dark(#2a0f1e,#fbe9ef);--soft:light-dark(#ffd9e3,#3a1526);--line:light-dark(#f0c7d3,#4a2234);--acc:#d1124a;--acc2:light-dark(#8a0a33,#ff7aa0);--card:light-dark(#fff5f8,#22101a);--mute:light-dark(#7a5566,#c9a1b1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--soft);padding:22px max(16px,4vw) 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,6vw,48px)/1.05 Syne,"DM Sans",system-ui,sans-serif;margin:0 0 8px}
+h2{font:700 24px/1.15 Syne,"DM Sans",sans-serif;margin:0 0 6px}
+h3{font-size:17px;margin:18px 0 8px}
+header p{margin:0 0 16px;max-width:62ch}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;border:0;border-radius:14px 14px 0 0;background:transparent;font-weight:700;padding:0 18px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--acc2)}
+main{padding:20px max(16px,4vw) 56px}
+.view[hidden]{display:none}
+button,.btn{font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.p,.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+textarea{width:100%;min-height:84px;resize:vertical}
+label{display:block;font-weight:500}
+label>select,label>input:not([type=range]):not([type=checkbox]){display:block;width:100%;margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--acc);padding:0;border:0;min-height:32px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.msg{color:var(--mute)}
+.note{color:var(--mute);font-size:14px;margin:6px 0}
+.err{color:var(--acc2);font-weight:500}
+.set{border-top:2px solid var(--line);padding:18px 0 8px}
+.set:first-child{border-top:0;padding-top:4px}
+.sethead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.sname{font:700 22px/1.2 Syne,"DM Sans",sans-serif;border:0;border-bottom:1.5px dashed var(--line);border-radius:0;padding:4px 0;background:transparent;width:min(100%,420px)}
+.look{margin:4px 0 0;color:var(--mute)}
+.sw{display:flex;gap:6px}
+.sw i{width:28px;height:28px;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:12px}
+.tile{position:relative;padding:0;border:0;border-radius:14px;overflow:hidden;aspect-ratio:4/5;background:var(--card);min-height:0}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile.off img{opacity:.35;filter:grayscale(.7)}
+.badge{position:absolute;left:6px;top:6px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px}
+.tile.cover .badge{background:var(--acc);color:#fff}
+.flag{position:absolute;left:6px;bottom:6px;right:6px;background:rgba(20,5,10,.75);color:#fff;font-size:13px;padding:2px 8px;border-radius:8px;text-align:left}
+.empty{background:var(--card);border-radius:20px;padding:28px;text-align:center}
+.edit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:760px){.edit{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--card);border-radius:20px;padding:10px;display:grid;place-items:center;position:relative}
+#cv{max-width:100%;max-height:68vh;width:auto;height:auto;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:block}
+.tag{position:absolute;top:18px;left:18px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.strip button{flex:none;width:64px;height:80px;padding:0;border-radius:10px;overflow:hidden;border:2px solid transparent}
+.strip button[aria-current=true]{border-color:var(--acc)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:0 14px;border-color:var(--line)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:15px}
+.sl output{text-align:right;color:var(--mute)}
+details{border:1.5px solid var(--line);border-radius:14px;padding:6px 14px;margin:12px 0}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:500}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+fieldset{border:0;padding:0;margin:12px 0}
+legend{font-weight:500;padding:0;margin-bottom:6px}
+.ck{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:16px;font-weight:400}
+.ck input{width:20px;height:20px;accent-color:var(--acc);min-height:0}
+.caps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+.cap{background:var(--card);border-radius:18px;padding:16px}
+.cap h3{margin:0 0 6px}
+.cap p{margin:6px 0;white-space:pre-wrap}
+.cap .hs{color:var(--acc2)}
+.cap .lbl{font-size:13px;color:var(--mute);margin:10px 0 0}
+.capwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:start}
+@media(max-width:760px){.capwrap{grid-template-columns:minmax(0,1fr)}}
+.cover{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px;display:block;background:var(--card)}
+.next{background:var(--acc);color:#fff;border-radius:22px;padding:18px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.next .d{font:700 40px/1 Syne,sans-serif;text-align:center}
+.next .d small{display:block;font:700 14px/1.2 "DM Sans",sans-serif;text-transform:none}
+.next b{font-size:20px;display:block}
+.prog{margin:14px 0 4px;height:12px;background:var(--soft);border-radius:999px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc2)}
+.wk{margin:20px 0 6px;font-weight:700;color:var(--mute)}
+.post{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1.5px solid var(--line)}
+.post .dt{text-align:center;font-weight:700;line-height:1.1}
+.post .dt span{display:block;font:700 24px/1 Syne,sans-serif}
+.post.done{opacity:.55}
+.post.late .dt{color:var(--acc2)}
+.th{display:flex;gap:4px;margin:6px 0}
+.th img{width:44px;height:55px;object-fit:cover;border-radius:6px}
+.idea{display:inline-block;background:var(--soft);font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;margin-bottom:4px}
+.post .bar{margin:8px 0 0}
+.post button{min-height:40px;padding:0 14px}
+.post button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+.tr{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.tr h3{margin:0;font:700 20px/1.15 Syne,sans-serif}
+.tr p{margin:0}
+.tr .hs{color:var(--acc2);font-size:15px}
+.tr button{align-self:flex-start;margin-top:auto}
+.src a{color:var(--acc2);display:inline-block;margin-right:14px}
+dialog{border:0;border-radius:20px;padding:20px;max-width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(20,5,10,.6)}
+dialog img{width:100%;border-radius:12px;margin:8px 0;display:block}
+.dlgimgs{max-height:60vh;overflow:auto}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Nail set studio</h1>
+    <p>Dump in your camera roll. It sorts your shots into sets and picks the best ones. Then it makes them pop without looking filtered, writes the captions and keeps you posting on a schedule.</p>
+    <nav role="tablist" aria-label="Steps">
+      <button role="tab" id="t-photos" aria-selected="true" data-v="photos">1 · Sort</button>
+      <button role="tab" id="t-edit" aria-selected="false" data-v="edit">2 · Edit</button>
+      <button role="tab" id="t-cap" aria-selected="false" data-v="cap">3 · Captions</button>
+      <button role="tab" id="t-plan" aria-selected="false" data-v="plan">4 · Plan</button>
+      <button role="tab" id="t-trends" aria-selected="false" data-v="trends">Trends</button>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="wrap">
+
+<section class="view" id="v-photos">
+  <div class="bar">
+    <label class="btn p" for="file">Add photos</label>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <button id="aiSort" hidden>Sort &amp; pick with Claude</button>
+    <span class="msg" id="sortMsg"></span>
+  </div>
+  <p class="note" id="sampleNote">These are example photos so you can try everything. Add your own and they'll replace them.</p>
+  <p class="note">Tap a photo to keep or skip it. The numbers show the posting order, and the first kept photo is your cover.</p>
+  <div id="sets"></div>
+</section>
+
+<section class="view" id="v-edit" hidden>
+  <div class="edit">
+    <div class="stage">
+      <canvas id="cv" aria-label="Edited photo preview. Press and hold to see the original."></canvas>
+      <span class="tag" id="cmpTag" hidden>Original</span>
+    </div>
+    <div>
+      <label>Set <select id="eSet"></select></label>
+      <div class="strip" id="strip"></div>
+      <p class="note">Press and hold the photo to compare with the original.</p>
+      <h3>Look</h3>
+      <div class="chips" id="presets"></div>
+      <p class="note" id="aiWhy"></p>
+      <label class="sl" id="intenRow"><span>Strength</span><input type="range" id="inten" min="0" max="150" value="100"><output id="intenOut">100</output></label>
+      <details id="fine">
+        <summary>Fine-tune</summary>
+        <div id="sliders"></div>
+      </details>
+      <div class="two">
+        <label>Size <select id="aspect">
+          <option value="0.8">4:5 Instagram post</option>
+          <option value="0.5625">9:16 TikTok / Reels</option>
+          <option value="0.6667">2:3 Pinterest</option>
+          <option value="1">1:1 Square</option>
+          <option value="0">Original</option>
+        </select></label>
+        <label>Crop position <input type="range" id="cropPos" min="0" max="100" value="50"></label>
+      </div>
+      <div class="bar">
+        <button id="applyAll">Use this look on the whole set</button>
+      </div>
+      <div class="bar">
+        <button class="p" id="save1">Save photo</button>
+        <button id="saveAll">Save whole set</button>
+      </div>
+      <p class="msg" id="saveMsg"></p>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-cap" hidden>
+  <div class="capwrap">
+    <div>
+      <label>Set <select id="cSet"></select></label>
+      <img class="cover" id="cCover" alt="Cover photo of the selected set" style="margin-top:12px">
+    </div>
+    <div>
+      <fieldset>
+        <legend>Where are you posting?</legend>
+        <label class="ck"><input type="checkbox" id="pf-instagram" checked> Instagram</label>
+        <label class="ck"><input type="checkbox" id="pf-tiktok" checked> TikTok</label>
+        <label class="ck"><input type="checkbox" id="pf-pinterest" checked> Pinterest</label>
+        <label class="ck"><input type="checkbox" id="pf-other"> Other</label>
+      </fieldset>
+      <label>Vibe <select id="tone">
+        <option>Cute and girly</option>
+        <option>Clean and minimal</option>
+        <option>Luxe</option>
+        <option>Funny</option>
+        <option>Chill, low-key</option>
+      </select></label>
+      <label style="margin-top:12px">Anything to mention <textarea id="notes" placeholder="e.g. gel-x, almond shape, January books are open, link in bio"></textarea></label>
+      <div class="bar">
+        <button class="p" id="write">Write captions</button>
+        <span class="msg" id="capMsg"></span>
+      </div>
+    </div>
+  </div>
+  <div class="caps" id="capOut"></div>
+</section>
+
+<section class="view" id="v-plan" hidden>
+  <div id="nextPost"></div>
+  <div id="streak"></div>
+  <h3>Build a plan</h3>
+  <p class="note" style="margin-top:0">It spreads your sets over the next 4 weeks. Open days get easy posts that don't need a new set. Posts you've marked as done are kept, and everything else is replaced.</p>
+  <div class="two">
+    <label>Posts per week <select id="perWeek">
+      <option value="2">2 a week</option>
+      <option value="3" selected>3 a week</option>
+      <option value="4">4 a week</option>
+      <option value="5">5 a week</option>
+    </select></label>
+    <label>Start on <input type="date" id="startDate"></label>
+  </div>
+  <div class="bar"><button class="p" id="mkPlan">Make my 4-week plan</button><span class="msg" id="planMsg"></span></div>
+  <p class="note" id="storeNote"></p>
+  <div id="plan"></div>
+</section>
+
+<section class="view" id="v-trends" hidden>
+  <h2>What's working right now</h2>
+  <p class="note" style="margin-top:0">Claude checks current nail trends and turns each one into a post idea you can make with your own sets.</p>
+  <div class="bar"><button class="p" id="getTrends">Check what's trending</button><span class="msg" id="trMsg"></span></div>
+  <div class="trends" id="trends"></div>
+  <p class="src" id="sources"></p>
+</section>
+
+</div>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle">Save your photos</h2>
+  <p id="dlgText">Press and hold each photo, then choose Save to Photos (or right-click and Save image).</p>
+  <div class="dlgimgs" id="dlgImgs"></div>
+  <div class="bar"><button class="p" id="dlgClose">Done</button></div>
+</dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=()=>Math.random().toString(36).slice(2,10);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,+v||0));
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const hex=c=>/^#[0-9a-f]{3,8}$/i.test(c||'')?c:'transparent';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseYmd=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+const KEYS=[['exposure','Brightness',-1,1],['contrast','Contrast',-.5,.6],['highlights','Tame shine',0,1],['whites','Clean whites',0,1],['vibrance','Color pop',-.5,1],['warmth','Warmth',-.8,.8],['clarity','Clarity',0,1],['sharpen','Detail',0,1]];
+const ZERO=Object.fromEntries(KEYS.map(k=>[k[0],0]));
+const PRESETS=[
+ {k:'auto',n:'Auto fix'},
+ {k:'ai',n:"Claude's pick"},
+ {k:'pop',n:'Natural pop',a:{exposure:.08,contrast:.12,highlights:.25,whites:.25,vibrance:.28,warmth:0,clarity:.3,sharpen:.3}},
+ {k:'clean',n:'Clean & bright',a:{exposure:.22,contrast:.06,highlights:.4,whites:.55,vibrance:.15,warmth:-.12,clarity:.2,sharpen:.25}},
+ {k:'gloss',n:'Glossy',a:{exposure:.05,contrast:.2,highlights:.15,whites:.2,vibrance:.2,warmth:0,clarity:.5,sharpen:.45}},
+ {k:'warm',n:'Warm glow',a:{exposure:.1,contrast:.08,highlights:.2,whites:.1,vibrance:.18,warmth:.3,clarity:.15,sharpen:.2}},
+ {k:'pastel',n:'Soft pastel',a:{exposure:.2,contrast:-.12,highlights:.35,whites:.3,vibrance:.1,warmth:.05,clarity:.05,sharpen:.15}},
+ {k:'chrome',n:'Chrome & cool',a:{exposure:.04,contrast:.18,highlights:.2,whites:.3,vibrance:.15,warmth:-.28,clarity:.45,sharpen:.4}},
+ {k:'none',n:'Original'}
+];
+const IDEAS=[
+ ['Detail close-up','Crop in tight on the best nail from a past set. A slow zoom works great as a Reel or TikTok.'],
+ ['Before & after','Show the grown-out or bare nails next to the finished set. Swipe-style carousel.'],
+ ['Pick my next set','Post 3 to 4 polish colors or inspo pics and let followers vote in stories or comments.'],
+ ['Process clip','15 seconds of one nail going from bare to done, sped up. No talking needed.'],
+ ['Best-of throwback','Re-post your best set from last month with a fresh caption and new hashtags.'],
+ ['Try a trend','Recreate one look from the Trends tab, or put a trending sound on an older set.'],
+ ['Polish shelf tour','Quick pan across your colors, or "current favorites" with a top 3.']
+];
+
+const S={photos:new Map(),sets:[],set:null,photo:null,isSample:true,aspect:.8,src:null,srcId:null,orig:null,edited:null,sample:null,dl:null,db:null,base:null,posts:[],trends:null,caps:{}};
+const srcCache=new Map();
+
+/* ---------- image loading ---------- */
+async function decode(blob){
+  try{return await createImageBitmap(blob,{imageOrientation:'from-image'})}
+  catch(e){
+    const url=URL.createObjectURL(blob);
+    try{const im=new Image();im.decoding='async';im.src=url;await im.decode();return im}
+    finally{setTimeout(()=>URL.revokeObjectURL(url),2000)}
+  }
+}
+const dims=b=>[b.width||b.naturalWidth,b.height||b.naturalHeight];
+function scaled(bmp,max){
+  const [w,h]=dims(bmp),k=Math.min(1,max/Math.max(w,h)),c=mk(w*k,h*k),x=c.getContext('2d');
+  x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);return c;
+}
+async function getSrc(p,max){
+  const key=p.id+':'+max;
+  if(srcCache.has(key))return srcCache.get(key);
+  const bmp=await decode(p.src);const c=scaled(bmp,max);bmp.close?.();
+  srcCache.set(key,c);
+  if(srcCache.size>4)srcCache.delete(srcCache.keys().next().value);
+  return c;
+}
+function analyze(c){
+  const s=scaled(c,256),x=s.getContext('2d'),{width:w,height:h}=s,d=x.getImageData(0,0,w,h).data;
+  const g=new Float32Array(w*h);let sum=0,clip=0,srg=0,syb=0,qrg=0,qyb=0;
+  for(let i=0,j=0;i<d.length;i+=4,j++){
+    const r=d[i],gg=d[i+1],b=d[i+2],l=.299*r+.587*gg+.114*b;g[j]=l;sum+=l;if(l>248)clip++;
+    const rg=r-gg,yb=.5*(r+gg)-b;srg+=rg;syb+=yb;qrg+=rg*rg;qyb+=yb*yb;
+  }
+  const n=w*h;let ls=0,lq=0,m=0;
+  for(let y=1;y<h-1;y++)for(let xx=1;xx<w-1;xx++){const j=y*w+xx,L=4*g[j]-g[j-1]-g[j+1]-g[j-w]-g[j+w];ls+=L;lq+=L*L;m++}
+  const mrg=srg/n,myb=syb/n;
+  return {sharp:lq/m-(ls/m)**2,mean:sum/n,clip:clip/n,color:Math.sqrt(qrg/n-mrg*mrg+qyb/n-myb*myb)+.3*Math.hypot(mrg,myb)};
+}
+function thumbOf(c,max,q){return scaled(c,max).toDataURL('image/jpeg',q)}
+
+async function addPhoto(src,name,t){
+  const bmp=await decode(src),c=scaled(bmp,1080);bmp.close?.();
+  const p={id:rid(),src,name,t,keep:true,flag:'',m:analyze(c),thumb:thumbOf(c,360,.82),tiny:thumbOf(c,110,.6),look:{k:'auto',inten:100},adj:null,ai:null,crop:50};
+  srcCache.set(p.id+':1080',c);if(srcCache.size>4)srcCache.delete(srcCache.keys().next().value);
+  S.photos.set(p.id,p);return p;
+}
+function groupByTime(ps){
+  ps.sort((a,b)=>a.t-b.t);const out=[];let cur=null,last=0;
+  for(const p of ps){if(!cur||p.t-last>90*60*1000){cur={id:rid(),name:'Set '+(S.sets.length+out.length+1),look:'',colors:[],photos:[]};out.push(cur)}cur.photos.push(p.id);last=p.t}
+  return out;
+}
+function scoreSet(s){
+  const ps=s.photos.map(id=>S.photos.get(id));
+  const ms=Math.max(...ps.map(p=>p.m.sharp),1),mc=Math.max(...ps.map(p=>p.m.color),1);
+  for(const p of ps){
+    p.m.sharpRel=p.m.sharp/ms;
+    const light=1-Math.min(1,Math.abs(p.m.mean-135)/120)-Math.min(.5,p.m.clip*4);
+    p.score=.55*p.m.sharpRel+.25*light+.2*(p.m.color/mc);
+    if(!p.flag){
+      if(ps.length>1&&p.m.sharpRel<.4)p.flag='Blurry';
+      else if(p.m.mean<72)p.flag='Too dark';
+      else if(p.m.clip>.12)p.flag='Too bright';
+    }
+    if(p.flag&&!s.ai)p.keep=false;
+  }
+  if(!s.ai)s.photos.sort((a,b)=>S.photos.get(b).score-S.photos.get(a).score);
+  if(ps.length&&ps.every(p=>!p.keep))S.photos.get(s.photos[0]).keep=true;
+}
+
+/* ---------- example photos ---------- */
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function drawSample(o){
+  const W=900,H=1125,c=mk(W,H),x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,o.bg[0]);g.addColorStop(1,o.bg[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.save();x.translate(o.dx||0,o.dy||0);
+  x.fillStyle='rgba(60,20,30,.12)';x.beginPath();x.ellipse(500,1150,360,250,0,0,7);x.fill();
+  x.fillStyle='#d9a184';x.beginPath();x.ellipse(470,1130,330,260,0,0,7);x.fill();
+  [[230,440,98,-.13],[355,340,106,-.04],[480,355,104,.04],[600,455,94,.13]].forEach(([fx,fy,fw,a])=>{
+    x.save();x.translate(fx+fw/2,fy);x.rotate(a);
+    const sg=x.createLinearGradient(-fw/2,0,fw/2,0);sg.addColorStop(0,'#c4866a');sg.addColorStop(.42,'#eebd9f');sg.addColorStop(1,'#bf7f63');
+    x.fillStyle=sg;rr(x,-fw/2,0,fw,900,fw/2);x.fill();
+    const nw=fw*.74,nh=fw*1.3,top=-fw*.28,bot=top+nh;
+    x.beginPath();x.moveTo(0,top);x.bezierCurveTo(nw*.62,top+nh*.3,nw*.56,bot,0,bot);x.bezierCurveTo(-nw*.56,bot,-nw*.62,top+nh*.3,0,top);x.closePath();
+    x.save();x.clip();
+    const pg=x.createLinearGradient(-nw/2,top,nw/2,bot);pg.addColorStop(0,o.base[0]);pg.addColorStop(1,o.base[1]);x.fillStyle=pg;x.fillRect(-nw,top,nw*2,nh);
+    if(o.tip){x.fillStyle=o.tip;x.beginPath();x.ellipse(0,top+nh*.02,nw*.75,nh*.36,0,0,7);x.fill()}
+    x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=fw*.08;x.lineCap='round';x.beginPath();x.moveTo(-nw*.16,top+nh*.3);x.quadraticCurveTo(-nw*.24,top+nh*.58,-nw*.1,top+nh*.85);x.stroke();
+    x.restore();x.restore();
+  });
+  x.restore();
+  if(o.cast){x.fillStyle=o.cast;x.fillRect(0,0,W,H)}
+  if(o.dark){x.fillStyle='rgba(25,8,14,.55)';x.fillRect(0,0,W,H)}
+  if(o.blur){const s=mk(W/9,H/9);s.getContext('2d').drawImage(c,0,0,s.width,s.height);x.imageSmoothingQuality='high';x.drawImage(s,0,0,W,H)}
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+}
+async function loadSamples(){
+  const t0=Date.now()-86400000*2;
+  const A={base:['#6d0014','#e3123f'],bg:['#f1e6df','#cfbdb3']},B={base:['#f8d9dc','#ecbcc4'],tip:'#fffaf6',bg:['#cfdad3','#a4b5ab']};
+  const defs=[[A,{},0],[A,{blur:1,dx:20},4],[A,{dark:1,dx:-30,dy:20},8],[B,{cast:'rgba(255,170,40,.16)'},86400000],[B,{dx:-40,dy:30},86400000+3e5],[B,{blur:1,dx:30},86400000+6e5]];
+  const ps=[];
+  for(const [base,o,dt] of defs){const b=await drawSample({...base,...o});ps.push(await addPhoto(b,'example.jpg',t0+dt))}
+  const sets=groupByTime(ps);
+  sets[0].name='Cherry chrome almonds';sets[0].look='Almond, medium length, deep cherry red with a glassy finish';sets[0].colors=['#6d0014','#e3123f'];
+  sets[1].name='Milky french';sets[1].look='Almond, milky pink base with a soft white french tip';sets[1].colors=['#f8d9dc','#fffaf6'];
+  S.sets=sets;sets.forEach(scoreSet);
+  if(!S.set)S.set=sets[0].id;
+  renderAll();
+}
+
+/* ---------- adding real photos ---------- */
+$('file').addEventListener('change',async e=>{
+  const files=[...e.target.files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
+  e.target.value='';if(!files.length)return;
+  if(S.isSample){S.isSample=false;S.photos.clear();S.sets=[];srcCache.clear();S.set=null;S.photo=null;S.caps={};$('sampleNote').hidden=true}
+  const added=[];let bad=0;
+  for(let i=0;i<files.length;i++){
+    $('sortMsg').textContent=`Reading photo ${i+1} of ${files.length}…`;
+    try{added.push(await addPhoto(files[i],files[i].name,files[i].lastModified||Date.now()))}catch(err){bad++}
+  }
+  const sets=groupByTime(added);sets.forEach(scoreSet);S.sets.push(...sets);
+  if(!S.set&&S.sets[0])S.set=S.sets[0].id;
+  $('sortMsg').textContent=`Added ${added.length} photos in ${sets.length} group${sets.length==1?'':'s'} by when you took them.`+(bad?` ${bad} couldn't be opened.`:'')+(S.sample?' Tap "Sort & pick with Claude" to split them by design and choose the best shots.':'');
+  renderAll();
+});
+
+/* ---------- rendering: sets ---------- */
+const setById=id=>S.sets.find(s=>s.id===id);
+const kept=s=>s.photos.map(id=>S.photos.get(id)).filter(p=>p&&p.keep);
+function renderSets(){
+  if(!S.sets.length){$('sets').innerHTML='<div class="empty"><h2>No photos yet</h2><p>Tap Add photos and choose as many as you like from your camera roll.</p></div>';return}
+  $('sets').innerHTML=S.sets.map(s=>{
+    let n=0;
+    const tiles=s.photos.map(id=>{const p=S.photos.get(id);if(!p)return'';const k=p.keep?++n:0;
+      return `<button class="tile${p.keep?'':' off'}${k===1?' cover':''}" data-ph="${p.id}" aria-pressed="${p.keep}" aria-label="${p.keep?'Kept, number '+k:'Skipped'}. Tap to ${p.keep?'skip':'keep'}."><img src="${p.thumb}" alt=""><span class="badge">${k===1?'Cover':k||'Skip'}</span>${p.flag?`<span class="flag">${esc(p.flag)}</span>`:''}</button>`}).join('');
+    return `<article class="set" data-set="${s.id}">
+      <div class="sethead"><div style="flex:1 1 260px"><input class="sname" id="sn-${s.id}" value="${esc(s.name)}" aria-label="Set name">${s.look?`<p class="look">${esc(s.look)}</p>`:''}</div>
+      <div class="sw">${(s.colors||[]).slice(0,4).map(c=>`<i style="background:${hex(c)}"></i>`).join('')}</div></div>
+      <div class="grid">${tiles}</div>
+      <div class="bar"><button data-act="edit">Edit this set</button><button data-act="cap">Write captions</button><span class="msg">${kept(s).length} of ${s.photos.length} kept</span></div>
+    </article>`}).join('');
+}
+$('sets').addEventListener('click',e=>{
+  const t=e.target.closest('.tile'),a=e.target.closest('[data-act]'),art=e.target.closest('.set');if(!art)return;
+  const s=setById(art.dataset.set);
+  if(t){const p=S.photos.get(t.dataset.ph);p.keep=!p.keep;renderSets();return}
+  if(a){S.set=s.id;S.photo=null;show(a.dataset.act==='edit'?'edit':'cap')}
+});
+$('sets').addEventListener('input',e=>{if(e.target.classList.contains('sname')){const s=setById(e.target.closest('.set').dataset.set);s.name=e.target.value;fillSelects()}});
+
+/* ---------- tabs ---------- */
+function show(v){
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+  if(v==='photos')renderSets();
+  if(v==='edit')renderEdit();
+  if(v==='cap')renderCap();
+  if(v==='plan')renderPlan();
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
+  window.scrollTo({top:0});
+}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+
+function fillSelects(){
+  const opts=S.sets.map(s=>`<option value="${s.id}"${s.id===S.set?' selected':''}>${esc(s.name)}</option>`).join('');
+  $('eSet').innerHTML=opts;$('cSet').innerHTML=opts;
+}
+function renderAll(){fillSelects();renderSets();if(!$('v-edit').hidden)renderEdit();if(!$('v-cap').hidden)renderCap()}
+
+/* ---------- edit ---------- */
+function scaleA(a,k){const o={};for(const [key] of KEYS)o[key]=(a[key]||0)*k;return o}
+function autoAdj(p){const m=p.m;return {exposure:clamp((135-m.mean)/220,-.35,.55),contrast:.1,highlights:clamp(m.clip*4+.15,0,.5),whites:.3,vibrance:.25,warmth:0,clarity:.25,sharpen:(m.sharpRel??1)<.6?.45:.25}}
+function adjOf(p){
+  const k=p.look.k,f=p.look.inten/100;
+  if(k==='custom')return p.adj||ZERO;
+  if(k==='none')return ZERO;
+  if(k==='auto')return scaleA(autoAdj(p),f);
+  if(k==='ai')return p.ai?scaleA(p.ai.adj,f):scaleA(autoAdj(p),f);
+  const pr=PRESETS.find(x=>x.k===k);return scaleA(pr?.a||ZERO,f);
+}
+function blurData(c,f){
+  const s=mk(c.width/f,c.height/f);s.getContext('2d').drawImage(c,0,0,s.width,s.height);
+  const b=mk(c.width,c.height),x=b.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(s,0,0,b.width,b.height);
+  return x.getImageData(0,0,b.width,b.height).data;
+}
+function process(c,a){
+  if(KEYS.every(([k])=>!a[k]))return c;
+  const x=c.getContext('2d'),w=c.width,h=c.height,id=x.getImageData(0,0,w,h),d=id.data;
+  const B1=a.clarity?blurData(c,Math.max(8,Math.round(Math.max(w,h)/60))):null,B2=a.sharpen?blurData(c,2.5):null;
+  const e=2**a.exposure,ct=1+a.contrast,cl=a.clarity*.7,sh=a.sharpen*1.1,hl=a.highlights,wh=a.whites,vb=a.vibrance,wm=a.warmth*14;
+  for(let i=0;i<d.length;i+=4){
+    let r=d[i],g=d[i+1],b=d[i+2];
+    if(B1){const l0=(r+g+b)/3,lb=(B1[i]+B1[i+1]+B1[i+2])/3,k=cl*(1-Math.abs(l0-128)/128)*(l0-lb);r+=k;g+=k;b+=k}
+    if(B2){r+=sh*(d[i]-B2[i]);g+=sh*(d[i+1]-B2[i+1]);b+=sh*(d[i+2]-B2[i+2])}
+    r*=e;g*=e;b*=e;
+    let l=.299*r+.587*g+.114*b;
+    if(hl&&l>150){const t=Math.min(1,(l-150)/105),f=1-hl*.28*t*t;r*=f;g*=f;b*=f;l*=f}
+    if(wh&&l>140){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=(mx-mn)/(mx+1);if(s<.2){const k=wh*Math.min(1,(l-140)/60)*(1-s/.2);r+=(l-r)*k*.85+k*10;g+=(l-g)*k*.85+k*10;b+=(l-b)*k*.85+k*10}}
+    r=(r-128)*ct+128;g=(g-128)*ct+128;b=(b-128)*ct+128;
+    r+=wm;b-=wm;
+    if(vb){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=mx>0?(mx-mn)/mx:0;let skin=0;
+      if(mx===r&&r>60&&g>=b&&mx>mn){const hu=60*(g-b)/(mx-mn);if(hu>4&&hu<48&&s>.1&&s<.62)skin=.8}
+      const amt=vb*(1-s)*(1-skin)*1.3,L=.299*r+.587*g+.114*b;r=L+(r-L)*(1+amt);g=L+(g-L)*(1+amt);b=L+(b-L)*(1+amt)}
+    d[i]=r;d[i+1]=g;d[i+2]=b;
+  }
+  x.putImageData(id,0,0);return c;
+}
+function cropDraw(src,p,max){
+  const A=S.aspect,W=src.width,H=src.height;let cx=0,cy=0,cw=W,ch=H;
+  if(A){if(W/H>A){cw=H*A;cx=(W-cw)*p.crop/100}else{ch=W/A;cy=(H-ch)*p.crop/100}}
+  const k=Math.min(1,max/Math.max(cw,ch)),c=mk(cw*k,ch*k),x=c.getContext('2d');x.imageSmoothingQuality='high';
+  x.drawImage(src,cx,cy,cw,ch,0,0,c.width,c.height);return c;
+}
+const curSet=()=>setById(S.set)||S.sets[0];
+const curPhoto=()=>S.photos.get(S.photo);
+let raf=0;
+function draw(){
+  cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(()=>{
+    const p=curPhoto();if(!p||!S.src||S.srcId!==p.id)return;
+    S.orig=cropDraw(S.src,p,1080);
+    const e=mk(S.orig.width,S.orig.height);e.getContext('2d').drawImage(S.orig,0,0);
+    S.edited=process(e,adjOf(p));paint(S.edited);
+  });
+}
+function paint(c){const cv=$('cv');cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0)}
+async function openPhoto(id){
+  S.photo=id;renderStrip();syncControls();
+  const p=curPhoto();const src=await getSrc(p,1080);
+  if(S.photo!==id)return;S.src=src;S.srcId=id;draw();
+}
+function renderStrip(){
+  const s=curSet();if(!s)return;
+  $('strip').innerHTML=s.photos.map(id=>{const p=S.photos.get(id);return `<button data-ph="${id}" aria-current="${id===S.photo}" aria-label="${p.keep?'Kept photo':'Skipped photo'}"${p.keep?'':' style="opacity:.45"'}><img src="${p.thumb}" alt=""></button>`}).join('');
+}
+function renderEdit(){
+  fillSelects();const s=curSet();
+  if(!s){$('strip').innerHTML='<p class="msg">Add photos first.</p>';return}
+  S.set=s.id;$('eSet').value=s.id;
+  if(!S.photo||!s.photos.includes(S.photo))openPhoto((kept(s)[0]||S.photos.get(s.photos[0])).id);
+  else{renderStrip();syncControls();draw()}
+}
+function syncControls(){
+  const p=curPhoto();if(!p)return;
+  $('presets').innerHTML=PRESETS.filter(x=>x.k!=='ai'||p.ai).map(x=>`<button data-k="${x.k}" aria-pressed="${p.look.k===x.k}">${esc(x.n)}</button>`).join('')+(p.look.k==='custom'?'<button aria-pressed="true" disabled>Custom</button>':'');
+  $('aiWhy').textContent=p.ai?.why?`Claude: ${p.ai.why}`:'';
+  const custom=p.look.k==='custom'||p.look.k==='none';
+  $('inten').disabled=custom;$('inten').value=p.look.inten;$('intenOut').value=custom?'–':p.look.inten;
+  const a=adjOf(p);
+  $('sliders').innerHTML=KEYS.map(([k,n,lo,hi])=>`<label class="sl"><span>${n}</span><input type="range" id="sl-${k}" data-k="${k}" min="${lo*100}" max="${hi*100}" value="${Math.round(a[k]*100)}"><output>${Math.round(a[k]*100)}</output></label>`).join('');
+  $('cropPos').value=p.crop;$('cropPos').disabled=!S.aspect;
+}
+$('eSet').addEventListener('change',e=>{S.set=e.target.value;S.photo=null;renderEdit()});
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openPhoto(b.dataset.ph)});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');const p=curPhoto();if(!b||!p)return;p.look={k:b.dataset.k,inten:p.look.k==='custom'?100:p.look.inten};syncControls();draw()});
+$('inten').addEventListener('input',e=>{const p=curPhoto();if(!p)return;p.look.inten=+e.target.value;$('intenOut').value=e.target.value;syncControls();draw()});
+$('sliders').addEventListener('input',e=>{
+  const p=curPhoto(),k=e.target.dataset.k;if(!p||!k)return;
+  if(p.look.k!=='custom'){p.adj={...adjOf(p)};p.look={k:'custom',inten:100}}
+  p.adj[k]=e.target.value/100;e.target.nextElementSibling.value=e.target.value;
+  if(!$('presets').querySelector('[disabled]'))syncPresetsOnly(p);
+  draw();
+});
+function syncPresetsOnly(p){$('presets').querySelectorAll('button[data-k]').forEach(b=>b.setAttribute('aria-pressed','false'));$('presets').insertAdjacentHTML('beforeend','<button aria-pressed="true" disabled>Custom</button>');$('inten').disabled=true;$('intenOut').value='–'}
+$('aspect').addEventListener('change',e=>{S.aspect=+e.target.value;$('cropPos').disabled=!S.aspect;draw()});
+$('cropPos').addEventListener('input',e=>{const p=curPhoto();if(p){p.crop=+e.target.value;draw()}});
+const cv=$('cv');
+const hold=on=>{if(!S.orig||!S.edited)return;paint(on?S.orig:S.edited);$('cmpTag').hidden=!on};
+cv.addEventListener('pointerdown',e=>{e.preventDefault();hold(true)});
+['pointerup','pointerleave','pointercancel'].forEach(t=>cv.addEventListener(t,()=>hold(false)));
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+$('applyAll').addEventListener('click',()=>{
+  const p=curPhoto(),s=curSet();if(!p||!s)return;
+  for(const id of s.photos){const q=S.photos.get(id);q.look={...p.look};q.adj=p.adj?{...p.adj}:null}
+  $('saveMsg').textContent=`Look applied to all ${s.photos.length} photos in this set.`;
+});
+
+/* ---------- saving ---------- */
+const slug=s=>(s||'nails').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'nails';
+async function exportBlob(p){
+  const src=await getSrc(p,2160),c=process(cropDraw(src,p,2160),adjOf(p));
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+}
+async function saveList(ps,s){
+  if(!ps.length){$('saveMsg').textContent='No kept photos in this set.';return}
+  $('save1').disabled=$('saveAll').disabled=true;
+  const blobs=[];
+  try{
+    for(let i=0;i<ps.length;i++){
+      $('saveMsg').textContent=`Preparing ${i+1} of ${ps.length}…`;
+      const b=await exportBlob(ps[i]);const name=`${slug(s.name)}-${s.photos.filter(id=>S.photos.get(id).keep).indexOf(ps[i].id)+1}.jpg`;
+      if(S.dl){
+        try{await S.dl.save({filename:name,data:b});blobs.push(null)}
+        catch(err){
+          if(err?.code==='declined'){$('saveMsg').textContent='Saving stopped.';return}
+          if(err?.code==='rate_limited'){i--;await new Promise(r=>setTimeout(r,1500));continue}
+          blobs.push(b);S.dl=null;
+        }
+      }else blobs.push(b);
+    }
+    const left=blobs.filter(Boolean);
+    if(left.length)showSaveDialog(left);
+    $('saveMsg').textContent=left.length?'Your photos are ready to save.':`Saved ${ps.length} photo${ps.length>1?'s':''}.`;
+  }finally{$('save1').disabled=$('saveAll').disabled=false}
+}
+function showSaveDialog(blobs){
+  const box=$('dlgImgs');box.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));
+  box.innerHTML='';for(const b of blobs){const im=new Image();im.alt='Edited photo';im.src=URL.createObjectURL(b);box.append(im)}
+  $('dlg').showModal();
+}
+$('dlgClose').addEventListener('click',()=>$('dlg').close());
+$('save1').addEventListener('click',()=>{const p=curPhoto();if(p)saveList([p],curSet())});
+$('saveAll').addEventListener('click',()=>{const s=curSet();if(s)saveList(kept(s),s)});
+
+/* ---------- Claude ---------- */
+function aiErr(e){
+  if(e?.code==='not_granted'){S.sample=null;updateAI();return 'Claude is not available on this page.'}
+  if(e?.code==='rate_limited')return 'Claude is busy. Try again in a minute.';
+  return 'Claude could not answer just now. Try again.';
+}
+async function blobFor(p,max){const c=await getSrc(p,1080);const s=scaled(c,max);return new Promise(r=>s.toBlob(r,'image/jpeg',.8))}
+function updateAI(){
+  $('aiSort').hidden=!S.sample;
+  ['write','getTrends'].forEach(i=>{$(i).disabled=!S.sample});
+  if(!S.sample){$('capMsg').textContent='Captions need Claude. Open this page in Claude to use them.';$('trMsg').textContent='Trends need Claude. Open this page in Claude to use them.'}
+  else{if($('capMsg').textContent.startsWith('Captions need'))$('capMsg').textContent='';if($('trMsg').textContent.startsWith('Trends need'))$('trMsg').textContent=''}
+}
+$('aiSort').addEventListener('click',async()=>{
+  const btn=$('aiSort');if(!S.sample||!S.sets.length)return;
+  const lim=await S.sample.limits().catch(()=>({}));
+  if(!lim.images){$('sortMsg').textContent='Claude can\'t look at photos here, so sorting uses sharpness and lighting only.';return}
+  btn.disabled=true;
+  const out=[];let fails=0,done=0;const total=S.sets.reduce((n,s)=>n+Math.ceil(s.photos.length/12),0);
+  try{
+    for(const s of S.sets){
+      for(let o=0;o<s.photos.length;o+=12){
+        const ids=s.photos.slice(o,o+12),ps=ids.map(id=>S.photos.get(id));
+        $('sortMsg').textContent=`Claude is looking at group ${++done} of ${total}…`;
+        try{
+          const imgs=await Promise.all(ps.map(p=>blobFor(p,640)));
+          const stats=ps.map((p,i)=>`Photo ${i+1}: sharpness ${Math.round((p.m.sharpRel||1)*100)}/100 within this group, brightness ${Math.round(p.m.mean)}/255, ${(p.m.clip*100).toFixed(1)}% blown highlights`).join('\n');
+          const prompt=`These ${ps.length} photos (Photo 1 to Photo ${ps.length}, in the order attached) are from a nail tech's camera roll and were taken around the same time. They post their own nail sets on Instagram, TikTok and Pinterest.
+
+1. Group them into nail sets: the same nail design is one set, a different design is another set.
+2. For each set, choose the photos worth posting and put them in the best carousel order. The first is the cover: sharp, good light, nails clearly visible, a flattering hand pose, and an interesting angle. Vary the angles after the cover. Skip near-duplicates, blurry or badly lit shots, and photos with no nails in them.
+3. For every photo, suggest gentle edits that make the polish color and shine pop while skin tones and whites stay natural. Small numbers look natural.
+
+Measured by the app:
+${stats}
+
+Reply with JSON only, in exactly this shape:
+{"sets":[{"name":"2 to 4 word name, like Cherry chrome almonds","look":"one line: shape, length, colors, technique","colors":["#hex up to 4 main polish colors"],"order":[photo numbers to post, best first],"skip":[photo numbers to leave out]}],"edits":[{"photo":1,"why":"under 9 words on what the edit fixes","exposure":0,"contrast":0,"highlights":0,"whites":0,"vibrance":0,"warmth":0,"clarity":0,"sharpen":0}]}
+Ranges: exposure -0.5 to 0.6, contrast -0.2 to 0.3, highlights 0 to 0.6, whites 0 to 0.6, vibrance -0.2 to 0.45, warmth -0.4 to 0.4, clarity 0 to 0.6, sharpen 0 to 0.6. Every photo number must appear in exactly one set's order or skip list.`;
+          const r=await S.sample.json(prompt,{images:imgs,modelTier:'default'});
+          const used=new Set(),made=[];
+          for(const rs of Array.isArray(r?.sets)?r.sets:[]){
+            const pick=a=>(Array.isArray(a)?a:[]).map(n=>ps[(n|0)-1]).filter(p=>p&&!used.has(p.id)&&used.add(p.id));
+            const ord=pick(rs.order),sk=pick(rs.skip);
+            if(!ord.length&&!sk.length)continue;
+            ord.forEach(p=>{p.keep=true;p.flag=''});sk.forEach(p=>{p.keep=false;p.flag=p.flag||'Claude skipped'});
+            made.push({id:rid(),ai:true,name:String(rs.name||'Nail set').slice(0,60),look:String(rs.look||'').slice(0,160),colors:(Array.isArray(rs.colors)?rs.colors:[]).filter(c=>hex(c)!=='transparent').slice(0,4),photos:[...ord,...sk].map(p=>p.id)});
+          }
+          if(!made.length)throw new Error('empty');
+          const rest=ps.filter(p=>!used.has(p.id));made[made.length-1].photos.push(...rest.map(p=>p.id));
+          for(const ed of Array.isArray(r?.edits)?r.edits:[]){
+            const p=ps[(ed.photo|0)-1];if(!p)continue;
+            p.ai={why:String(ed.why||'').slice(0,80),adj:{exposure:clamp(ed.exposure,-.5,.6),contrast:clamp(ed.contrast,-.2,.3),highlights:clamp(ed.highlights,0,.6),whites:clamp(ed.whites,0,.6),vibrance:clamp(ed.vibrance,-.2,.45),warmth:clamp(ed.warmth,-.4,.4),clarity:clamp(ed.clarity,0,.6),sharpen:clamp(ed.sharpen,0,.6)}};
+            p.look={k:'ai',inten:100};
+          }
+          made.forEach(m=>{const old=m.photos.map(id=>S.photos.get(id));old.forEach(p=>{if(p.keep)p.flag=''});scoreSet(m)});
+          out.push(...made);
+        }catch(e){
+          fails++;out.push({...s,id:rid(),photos:ids});
+          if(e?.code==='rate_limited'||e?.code==='not_granted'){$('sortMsg').textContent=aiErr(e);break}
+        }
+      }
+    }
+    if(out.length){S.sets=out;S.set=out[0].id;S.photo=null}
+    $('sortMsg').textContent=`Sorted into ${S.sets.length} set${S.sets.length==1?'':'s'}.`+(fails?` ${fails} group${fails>1?'s':''} kept the basic sort.`:' Claude also suggested edits, so check the Edit tab.');
+    renderAll();
+  }finally{btn.disabled=false}
+});
+
+/* ---------- captions ---------- */
+const PF={instagram:'Instagram',tiktok:'TikTok',pinterest:'Pinterest',other:'Other'};
+function renderCap(){
+  fillSelects();const s=curSet();if(!s)return;$('cSet').value=s.id;
+  const c=kept(s)[0]||S.photos.get(s.photos[0]);$('cCover').src=c?.thumb||'';
+  renderCaps(s);
+}
+function renderCaps(s){
+  const r=S.caps[s.id];
+  if(!r){$('capOut').innerHTML='';return}
+  const tags=a=>(Array.isArray(a)?a:[]).map(t=>'#'+String(t).replace(/^#+/,'').replace(/\s+/g,'')).join(' ');
+  const card=(k,title,parts,copy)=>`<div class="cap"><h3>${title}</h3>${parts}<div class="bar"><button data-copy="${k}">Copy</button></div></div>`;
+  const out=[];S.capText={};
+  if(r.instagram){const t=`${r.instagram.caption||''}\n\n${tags(r.instagram.hashtags)}`;S.capText.instagram=t;out.push(card('instagram','Instagram',`<p>${esc(r.instagram.caption)}</p><p class="hs">${esc(tags(r.instagram.hashtags))}</p>`))}
+  if(r.tiktok){const t=`${r.tiktok.caption||''} ${tags(r.tiktok.hashtags)}`;S.capText.tiktok=t;out.push(card('tiktok','TikTok',`<p class="lbl">On-screen text</p><p><b>${esc(r.tiktok.hook)}</b></p><p class="lbl">Caption</p><p>${esc(r.tiktok.caption)}</p><p class="hs">${esc(tags(r.tiktok.hashtags))}</p>${r.tiktok.sound?`<p class="lbl">Sound idea</p><p>${esc(r.tiktok.sound)}</p>`:''}`))}
+  if(r.pinterest){const t=`${r.pinterest.title||''}\n${r.pinterest.description||''} ${tags(r.pinterest.hashtags)}`;S.capText.pinterest=t;out.push(card('pinterest','Pinterest',`<p class="lbl">Pin title</p><p><b>${esc(r.pinterest.title)}</b></p><p class="lbl">Description</p><p>${esc(r.pinterest.description)}</p><p class="hs">${esc(tags(r.pinterest.hashtags))}</p>`))}
+  if(r.other){S.capText.other=r.other.caption||'';out.push(card('other','Other',`<p>${esc(r.other.caption)}</p>`))}
+  $('capOut').innerHTML=out.join('');
+}
+$('capOut').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  try{await navigator.clipboard.writeText(S.capText[b.dataset.copy]||'');b.textContent='Copied'}catch{b.textContent='Select the text to copy'}
+  setTimeout(()=>b.textContent='Copy',1800);
+});
+$('cSet').addEventListener('change',e=>{S.set=e.target.value;S.photo=null;renderCap()});
+$('write').addEventListener('click',async()=>{
+  const s=curSet();if(!s||!S.sample)return;
+  const plats=Object.keys(PF).filter(k=>$('pf-'+k).checked);
+  if(!plats.length){$('capMsg').textContent='Pick at least one place to post.';return}
+  const ps=kept(s).slice(0,3);if(!ps.length){$('capMsg').textContent='Keep at least one photo in this set.';return}
+  $('write').disabled=true;$('capMsg').textContent='Writing…';
+  try{
+    const lim=await S.sample.limits().catch(()=>({}));
+    const imgs=lim.images?await Promise.all(ps.map(p=>blobFor(p,640))):undefined;
+    const shape={instagram:'"instagram":{"caption":"","hashtags":[]}',tiktok:'"tiktok":{"hook":"on-screen text, 8 words max","caption":"","hashtags":[],"sound":"the kind of sound or audio vibe to use"}',pinterest:'"pinterest":{"title":"","description":"","hashtags":[]}',other:'"other":{"caption":""}'};
+    const tr=S.trends?.trends?.length?`\nCurrent nail trends, if one genuinely fits this set: ${S.trends.trends.map(t=>t.name).join(', ')}.`:'';
+    const prompt=`Write social posts for a nail tech posting their own nail set.${imgs?' The attached photos are the set (the first is the cover).':''}
+Set name: ${s.name}
+Look: ${s.look||'see photos'}
+Vibe: ${$('tone').value}
+Things they want mentioned: ${$('notes').value.trim()||'nothing specific'}${tr}
+
+Rules: sound like a real person who loves nails, not an ad. Describe what's actually in the photos. Don't invent product brands, prices, services or booking details that aren't in the notes. At most 2 emoji per caption. Hashtags have no # sign and mix broad tags (nails), niche tags (almondnails) and tags specific to this look.
+Instagram: 1 to 3 short lines, with a call to action only if the notes mention booking or links. 10 to 15 hashtags.
+TikTok: a scroll-stopping on-screen hook, a 1-line caption and 3 to 5 hashtags. For sound, describe the vibe. Name a specific song only if you are sure it is popular right now.
+Pinterest: a searchable title of 60 characters or fewer, a 1 to 2 sentence keyword-rich description and 5 hashtags.
+Other: one versatile caption.
+
+Reply with JSON only, with exactly these keys: {${plats.map(k=>shape[k]).join(',')}}`;
+    const r=await S.sample.json(prompt,{images:imgs,modelTier:'default'});
+    const ok={};for(const k of plats)if(r&&typeof r[k]==='object')ok[k]=r[k];
+    if(!Object.keys(ok).length)throw new Error('empty');
+    S.caps[s.id]=ok;renderCaps(s);$('capMsg').textContent='';
+    const ig=S.capText.instagram||S.capText.tiktok||S.capText.pinterest||S.capText.other;
+    for(const post of S.posts)if(post.setKey===s.id&&!post.done)store.patch(post.id,{caption:ig});
+  }catch(e){$('capMsg').textContent=aiErr(e)}
+  finally{$('write').disabled=!S.sample}
+});
+
+/* ---------- plan (saved) ---------- */
+const store={
+  async put(p){if(S.db)return S.db.doc(S.base+'/'+p.id).set(p);const i=S.posts.findIndex(x=>x.id===p.id);i<0?S.posts.push(p):S.posts[i]=p;local()},
+  async patch(id,o){if(S.db)return S.db.doc(S.base+'/'+id).update(o);const p=S.posts.find(x=>x.id===id);if(p)Object.assign(p,o);local()},
+  async del(id){if(S.db)return S.db.doc(S.base+'/'+id).delete();S.posts=S.posts.filter(x=>x.id!==id);local()}
+};
+function local(){try{localStorage.setItem('nss-posts',JSON.stringify(S.posts))}catch{}renderPlan()}
+function loadLocal(){try{S.posts=JSON.parse(localStorage.getItem('nss-posts')||'[]')}catch{S.posts=[]}
+  $('storeNote').textContent='Your plan is saved in this browser only.';renderPlan()}
+const today=()=>ymd(new Date());
+function nice(s){const d=parseYmd(s);return d?`${DAYS[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`:s}
+function renderPlan(){
+  if($('v-plan').hidden)return;
+  const ps=[...S.posts].filter(p=>p&&p.date).sort((a,b)=>a.date.localeCompare(b.date)),t=today();
+  const nx=ps.find(p=>!p.done&&p.date>=t);
+  $('nextPost').innerHTML=nx?(()=>{const d=parseYmd(nx.date);return `<div class="next"><div class="d"><small>${DAYS[d.getDay()]}</small>${d.getDate()}<small>${MON[d.getMonth()]}</small></div><div><span>${nx.date===t?'Post today':'Next post'}</span><b>${esc(nx.title)}</b><span>${esc(nx.look||'')}</span></div></div>`})():`<div class="empty"><h2>No plan yet</h2><p>Sort a few sets, then make a plan below. You'll always know what to post next.</p></div>`;
+  const m=t.slice(0,7),mp=ps.filter(p=>p.date.startsWith(m)),dn=mp.filter(p=>p.done).length;
+  $('streak').innerHTML=mp.length?`<div class="prog" role="progressbar" aria-valuenow="${dn}" aria-valuemax="${mp.length}" aria-label="Posted this month"><i style="width:${Math.round(dn/mp.length*100)}%"></i></div><p class="note"><b>${dn} of ${mp.length}</b> posts done this month</p>`:'';
+  let wk='';
+  $('plan').innerHTML=ps.map(p=>{
+    const d=parseYmd(p.date),mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const w=ymd(mon);
+    const head=w!==wk?`<div class="wk">Week of ${MON[mon.getMonth()]} ${mon.getDate()}</div>`:'';wk=w;
+    const late=!p.done&&p.date<t;
+    return `${head}<div class="post${p.done?' done':''}${late?' late':''}" data-id="${esc(p.id)}"><div class="dt">${DAYS[d.getDay()]}<span>${d.getDate()}</span></div><div>
+      ${p.kind==='idea'?'<span class="idea">Easy post</span>':''}<b>${esc(p.title)}</b>${late?' · <span class="err">missed, post it whenever</span>':''}
+      ${(p.thumbs||[]).length?`<div class="th">${p.thumbs.filter(u=>/^data:image\/jpeg;base64,/.test(u)).map(u=>`<img src="${u}" alt="">`).join('')}</div>`:''}
+      ${p.look?`<p class="note" style="margin:2px 0">${esc(p.look)}</p>`:''}
+      <div class="bar">${p.caption?'<button data-a="copy">Copy caption</button>':p.kind==='set'?'<button data-a="cap">Write caption</button>':''}<button data-a="done" aria-pressed="${!!p.done}">${p.done?'Posted':'Mark posted'}</button><button data-a="del" aria-label="Remove this post">Remove</button></div>
+    </div></div>`}).join('');
+}
+$('plan').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]'),row=e.target.closest('.post');if(!b||!row)return;
+  const p=S.posts.find(x=>x.id===row.dataset.id);if(!p)return;
+  try{
+    if(b.dataset.a==='done')await store.patch(p.id,{done:!p.done});
+    if(b.dataset.a==='del')await store.del(p.id);
+    if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(p.caption);b.textContent='Copied'}catch{b.textContent='Copy failed'}}
+    if(b.dataset.a==='cap'){if(setById(p.setKey)){S.set=p.setKey;show('cap')}else $('planMsg').textContent='Add that set\'s photos again to write its caption.'}
+  }catch(err){$('planMsg').textContent='Could not save that change. Try again.'}
+});
+$('mkPlan').addEventListener('click',async()=>{
+  const per=+$('perWeek').value,start=parseYmd($('startDate').value)||parseYmd(today());
+  const pat={2:[2,6],3:[1,3,5],4:[1,3,5,6],5:[1,2,3,5,6]}[per]||[1,3,5];
+  const slots=[];for(let i=0;i<28;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(pat.includes(d.getDay()))slots.push(ymd(d))}
+  const doneKeys=new Set(S.posts.filter(p=>p.done).map(p=>p.setKey));
+  const sets=S.sets.filter(s=>kept(s).length&&!doneKeys.has(s.id)).sort((a,b)=>avg(b)-avg(a));
+  $('mkPlan').disabled=true;$('planMsg').textContent='Saving your plan…';
+  try{
+    for(const p of S.posts.filter(p=>!p.done&&p.date>=ymd(start)))await store.del(p.id);
+    let si=0,ii=0;
+    for(let i=0;i<slots.length;i++){
+      const useSet=si<sets.length&&(i%3!==2||sets.length-si>=slots.length-i);
+      let p;
+      if(useSet){const s=sets[si++],ks=kept(s),c=S.caps[s.id];
+        p={id:rid(),date:slots[i],kind:'set',setKey:s.id,title:s.name,look:s.look||`${ks.length} photo carousel`,thumbs:ks.slice(0,4).map(x=>x.tiny),caption:c?(c.instagram?`${c.instagram.caption}\n\n${(c.instagram.hashtags||[]).map(t=>'#'+String(t).replace(/^#+/,'')).join(' ')}`:(c.tiktok?.caption||c.pinterest?.description||c.other?.caption||'')):'',done:false,made:Date.now()};
+      }else{const [t,l]=IDEAS[ii++%IDEAS.length];p={id:rid(),date:slots[i],kind:'idea',title:t,look:l,thumbs:[],caption:'',done:false,made:Date.now()}}
+      await store.put(p);
+    }
+    $('planMsg').textContent=`Planned ${slots.length} posts: ${si} sets and ${slots.length-si} easy posts.`;
+  }catch(e){$('planMsg').textContent='Could not save the plan. Try again.'}
+  finally{$('mkPlan').disabled=false}
+});
+const avg=s=>{const k=kept(s);return k.reduce((n,p)=>n+(p.score||0),0)/(k.length||1)+k.length*.05};
+
+/* ---------- trends ---------- */
+function renderTrends(){
+  const r=S.trends;if(!r)return;
+  $('trends').innerHTML=(r.trends||[]).map((t,i)=>`<div class="tr"><h3>${esc(t.name)}</h3><p>${esc(t.what)}</p><p><b>Post idea:</b> ${esc(t.post_idea)}</p><p class="hs">${esc((t.hashtags||[]).map(h=>'#'+String(h).replace(/^#+/,'')).join(' '))}</p><button data-i="${i}">Use in my captions</button></div>`).join('');
+  const src=(r.sources||[]).filter(s=>/^https:\/\//.test(s?.url||''));
+  $('sources').innerHTML=src.length?'Sources: '+src.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||new URL(s.url).hostname)}</a>`).join(''):'';
+  $('trMsg').textContent=`Checked ${nice(r.date)}`+(r.live?'':', from what Claude already knows, so it may be a little behind');
+}
+$('trends').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-i]');if(!b)return;const t=S.trends.trends[+b.dataset.i];
+  const n=$('notes');n.value=(n.value.trim()?n.value.trim()+'\n':'')+'Tie in the trend: '+t.name;n.dispatchEvent(new Event('input',{bubbles:true}));show('cap');
+});
+$('getTrends').addEventListener('click',async()=>{
+  if(!S.sample)return;$('getTrends').disabled=true;$('trMsg').textContent='Checking…';
+  try{
+    const lim=await S.sample.limits().catch(()=>({}));const live=!!lim.webSearch;const d=new Date();
+    const prompt=`Today is ${DAYS[d.getDay()]} ${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}. ${live?'Search the web for':'From what you know, list'} the nail art and nail-content trends that are popular right now for this month and season, on Instagram, TikTok and Pinterest. The trends can be looks (shapes, colors, techniques) or post formats.
+For each trend, give a post idea that a nail tech could make with their own work.
+Reply with JSON only: {"trends":[{"name":"short name","what":"one sentence on what it is","post_idea":"one concrete post or video idea","hashtags":["3 to 5 tags without #"]}],"sources":[{"title":"page title","url":"https://..."}]}. Give 6 trends.${live?' Put the pages you used in sources.':' Leave sources empty.'}`;
+    const r=await S.sample.json(prompt,{webSearch:live,modelTier:'default'});
+    const tr=(Array.isArray(r?.trends)?r.trends:[]).slice(0,8).map(t=>({name:String(t.name||'').slice(0,60),what:String(t.what||'').slice(0,240),post_idea:String(t.post_idea||'').slice(0,240),hashtags:(Array.isArray(t.hashtags)?t.hashtags:[]).slice(0,6).map(String)}));
+    if(!tr.length)throw new Error('empty');
+    S.trends={date:today(),live,trends:tr,sources:(Array.isArray(r.sources)?r.sources:[]).slice(0,8).map(s=>({title:String(s?.title||'').slice(0,100),url:String(s?.url||'')}))};
+    renderTrends();
+    try{if(S.db)await S.db.doc(S.tbase).set(S.trends);else localStorage.setItem('nss-trends',JSON.stringify(S.trends))}catch{}
+  }catch(e){$('trMsg').textContent=aiErr(e)}
+  finally{$('getTrends').disabled=!S.sample}
+});
+
+/* ---------- boot ---------- */
+$('startDate').value=$('startDate').value||today();
+const h0=location.hash.slice(1);
+loadSamples().then(()=>{if(['edit','cap','plan','trends'].includes(h0))show(h0)});
+updateAI();
+const use=n=>self.claude?.use?self.claude.use(n).catch(()=>null):Promise.resolve(null);
+use('sample').then(s=>{S.sample=s;updateAI()});
+use('downloads').then(d=>{S.dl=d});
+(async()=>{
+  const timer=setTimeout(()=>{if(!S.db)loadLocal()},10000);
+  const [db,user]=await Promise.all([use('db'),use('user')]);
+  if(!db||!user){clearTimeout(timer);loadLocal();try{S.trends=JSON.parse(localStorage.getItem('nss-trends')||'null');renderTrends()}catch{}return}
+  try{
+    const id=await user.id();S.base='data/users/'+id;S.tbase=S.base+'/lists/trends/latest';
+    db.collection(S.base).onSnapshot(snap=>{clearTimeout(timer);S.db=db;$('storeNote').textContent='Your plan is saved to your account, so it\'s still here next time.';S.posts=snap.docs.map(d=>({...d.data(),id:d.id}));renderPlan()},()=>{clearTimeout(timer);if(!S.db)loadLocal()});
+    const t=await db.doc(S.tbase).get();if(t.exists){S.trends=t.data();renderTrends()}
+  }catch{clearTimeout(timer);if(!S.db)loadLocal()}
+})();
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['photos','edit','cap','plan','trends'].includes(v))show(v)});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#notes,#tone,#perWeek,#startDate').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
