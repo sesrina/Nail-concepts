@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nail set studio</title>
-<meta name="claude:search" content="A phone-friendly studio for nail techs who post their own nail sets. Drop in a pile of camera-roll photos and it sorts them into sets, picks the sharpest, best-lit shots and the cover, applies natural-looking edits that make polish pop without changing skin tones, writes captions and hashtags for Instagram, TikTok and Pinterest, checks current nail trends, and builds a four-week posting plan. Like a photo editor, content planner and caption writer in one.">
+<meta name="claude:search" content="A phone-friendly studio for nail techs who post their own nail sets. Drop in a pile of camera-roll photos and videos. It sorts photos into sets, picks the sharpest, best-lit shots and the cover, cuts long videos into short Reel and TikTok clips, applies light edits that make polish pop without changing skin tones, writes captions and hashtags for Instagram, TikTok and Pinterest, checks current nail trends, and builds a four-week posting plan. Includes a posting playbook. Like a photo editor, video trimmer, content planner and caption writer in one.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
@@ -52,6 +52,18 @@ input[type=range]{width:100%;accent-color:var(--acc);padding:0;border:0;min-heig
 .badge{position:absolute;left:6px;top:6px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px}
 .tile.cover .badge{background:var(--acc);color:#fff}
 .flag{position:absolute;left:6px;bottom:6px;right:6px;background:rgba(20,5,10,.75);color:#fff;font-size:13px;padding:2px 8px;border-radius:8px;text-align:left}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.vwrap{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:18px;align-items:start;margin-top:12px}
+@media(max-width:640px){.vwrap{grid-template-columns:minmax(0,1fr)}}
+.vwrap video{width:100%;max-height:62vh;border-radius:14px;background:#000;display:block}
+.tl{position:relative;display:flex;height:60px;border-radius:10px;overflow:hidden;background:var(--card)}
+.tl img{flex:1 1 0;min-width:0;height:100%;object-fit:cover;display:block}
+.tl i{position:absolute;top:0;bottom:0;border:3px solid var(--acc);border-radius:8px;background:rgba(209,18,74,.15);pointer-events:none}
+.tl i b{position:absolute;left:3px;top:2px;background:var(--acc);color:#fff;font:700 13px/1.3 "DM Sans",sans-serif;padding:0 6px;border-radius:6px;font-style:normal}
+.clip{border-top:1.5px solid var(--line);padding:12px 0}
+.clip .sl{grid-template-columns:3.5em minmax(0,1fr) 4em}
+.clip select{min-height:40px}
+.pb ul{margin:4px 0 0;padding-left:20px}.pb li{margin:4px 0}
 .empty{background:var(--card);border-radius:20px;padding:28px;text-align:center}
 .edit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 @media(max-width:760px){.edit{grid-template-columns:minmax(0,1fr)}}
@@ -119,13 +131,14 @@ dialog img{width:100%;border-radius:12px;margin:8px 0;display:block}
 <header>
   <div class="wrap">
     <h1>Nail set studio</h1>
-    <p>Dump in your camera roll. It sorts your shots into sets and picks the best ones. Then it makes them pop without looking filtered, writes the captions and keeps you posting on a schedule.</p>
+    <p>Dump in your camera roll, photos and videos. It picks your best shots, cuts long videos into short clips, gives them a light touch-up that still looks real, writes the captions and keeps you posting on a schedule.</p>
     <nav role="tablist" aria-label="Steps">
-      <button role="tab" id="t-photos" aria-selected="true" data-v="photos">1 · Sort</button>
-      <button role="tab" id="t-edit" aria-selected="false" data-v="edit">2 · Edit</button>
-      <button role="tab" id="t-cap" aria-selected="false" data-v="cap">3 · Captions</button>
-      <button role="tab" id="t-plan" aria-selected="false" data-v="plan">4 · Plan</button>
-      <button role="tab" id="t-trends" aria-selected="false" data-v="trends">Trends</button>
+      <button role="tab" id="t-photos" aria-selected="true" data-v="photos">Photos</button>
+      <button role="tab" id="t-vid" aria-selected="false" data-v="vid">Videos</button>
+      <button role="tab" id="t-edit" aria-selected="false" data-v="edit">Edit</button>
+      <button role="tab" id="t-cap" aria-selected="false" data-v="cap">Captions</button>
+      <button role="tab" id="t-plan" aria-selected="false" data-v="plan">Plan</button>
+      <button role="tab" id="t-trends" aria-selected="false" data-v="trends">Trends &amp; tips</button>
     </nav>
   </div>
 </header>
@@ -134,14 +147,24 @@ dialog img{width:100%;border-radius:12px;margin:8px 0;display:block}
 
 <section class="view" id="v-photos">
   <div class="bar">
-    <label class="btn p" for="file">Add photos</label>
-    <input type="file" id="file" accept="image/*" multiple hidden>
+    <label class="btn p" for="file">Add photos &amp; videos</label>
+    <input type="file" id="file" class="vh" accept="image/*,video/*" multiple>
     <button id="aiSort" hidden>Sort &amp; pick with Claude</button>
     <span class="msg" id="sortMsg"></span>
   </div>
   <p class="note" id="sampleNote">These are example photos so you can try everything. Add your own and they'll replace them.</p>
   <p class="note">Tap a photo to keep or skip it. The numbers show the posting order, and the first kept photo is your cover.</p>
   <div id="sets"></div>
+</section>
+
+<section class="view" id="v-vid" hidden>
+  <div class="bar">
+    <label class="btn p" for="vfile">Add videos</label>
+    <input type="file" id="vfile" class="vh" accept="video/*" multiple>
+    <span class="msg" id="vidMsg"></span>
+  </div>
+  <p class="note">Each long video gets cut into short clips of its best moments: a reveal that grabs attention in the first second or two, and a close-up of the shine. Drag Start and End to adjust, tap Play to check, then save the clips you like. Keep this screen open while a clip saves, because it records in real time.</p>
+  <div id="vids"><div class="empty"><h2>No videos yet</h2><p>Add those one-minute videos sitting in your camera roll. You'll get 2 or 3 short clips out of each one.</p></div></div>
 </section>
 
 <section class="view" id="v-edit" hidden>
@@ -205,6 +228,8 @@ dialog img{width:100%;border-radius:12px;margin:8px 0;display:block}
         <option>Funny</option>
         <option>Chill, low-key</option>
       </select></label>
+      <label style="margin-top:12px">Your city or area <input id="city" placeholder="e.g. Brisbane northside"></label>
+      <p class="note">Local tags like this bring in clients who can actually book you.</p>
       <label style="margin-top:12px">Anything to mention <textarea id="notes" placeholder="e.g. gel-x, almond shape, January books are open, link in bio"></textarea></label>
       <div class="bar">
         <button class="p" id="write">Write captions</button>
@@ -240,6 +265,10 @@ dialog img{width:100%;border-radius:12px;margin:8px 0;display:block}
   <div class="bar"><button class="p" id="getTrends">Check what's trending</button><span class="msg" id="trMsg"></span></div>
   <div class="trends" id="trends"></div>
   <p class="src" id="sources"></p>
+  <h2 style="margin-top:36px">Posting playbook</h2>
+  <p class="note" style="margin-top:0">What nail techs and social media guides say works. These are rules of thumb from industry blogs, not platform data, so watch what your own posts do too.</p>
+  <div class="trends" id="playbook"></div>
+  <p class="src" id="pbSources"></p>
 </section>
 
 </div>
@@ -271,12 +300,12 @@ const ZERO=Object.fromEntries(KEYS.map(k=>[k[0],0]));
 const PRESETS=[
  {k:'auto',n:'Auto fix'},
  {k:'ai',n:"Claude's pick"},
- {k:'pop',n:'Natural pop',a:{exposure:.08,contrast:.12,highlights:.25,whites:.25,vibrance:.28,warmth:0,clarity:.3,sharpen:.3}},
- {k:'clean',n:'Clean & bright',a:{exposure:.22,contrast:.06,highlights:.4,whites:.55,vibrance:.15,warmth:-.12,clarity:.2,sharpen:.25}},
- {k:'gloss',n:'Glossy',a:{exposure:.05,contrast:.2,highlights:.15,whites:.2,vibrance:.2,warmth:0,clarity:.5,sharpen:.45}},
- {k:'warm',n:'Warm glow',a:{exposure:.1,contrast:.08,highlights:.2,whites:.1,vibrance:.18,warmth:.3,clarity:.15,sharpen:.2}},
- {k:'pastel',n:'Soft pastel',a:{exposure:.2,contrast:-.12,highlights:.35,whites:.3,vibrance:.1,warmth:.05,clarity:.05,sharpen:.15}},
- {k:'chrome',n:'Chrome & cool',a:{exposure:.04,contrast:.18,highlights:.2,whites:.3,vibrance:.15,warmth:-.28,clarity:.45,sharpen:.4}},
+ {k:'pop',n:'Natural pop',a:{exposure:.06,contrast:.08,highlights:.2,whites:.2,vibrance:.18,warmth:0,clarity:.2,sharpen:.22}},
+ {k:'clean',n:'Clean & bright',a:{exposure:.16,contrast:.04,highlights:.3,whites:.4,vibrance:.1,warmth:-.08,clarity:.12,sharpen:.18}},
+ {k:'gloss',n:'Glossy',a:{exposure:.03,contrast:.12,highlights:.12,whites:.15,vibrance:.12,warmth:0,clarity:.32,sharpen:.32}},
+ {k:'warm',n:'Warm glow',a:{exposure:.07,contrast:.05,highlights:.15,whites:.08,vibrance:.12,warmth:.2,clarity:.1,sharpen:.15}},
+ {k:'pastel',n:'Soft pastel',a:{exposure:.14,contrast:-.08,highlights:.25,whites:.22,vibrance:.06,warmth:.03,clarity:.03,sharpen:.1}},
+ {k:'chrome',n:'Chrome & cool',a:{exposure:.03,contrast:.12,highlights:.15,whites:.22,vibrance:.1,warmth:-.18,clarity:.3,sharpen:.3}},
  {k:'none',n:'Original'}
 ];
 const IDEAS=[
@@ -289,7 +318,7 @@ const IDEAS=[
  ['Polish shelf tour','Quick pan across your colors, or "current favorites" with a top 3.']
 ];
 
-const S={photos:new Map(),sets:[],set:null,photo:null,isSample:true,aspect:.8,src:null,srcId:null,orig:null,edited:null,sample:null,dl:null,db:null,base:null,posts:[],trends:null,caps:{}};
+const S={videos:[],photos:new Map(),sets:[],set:null,photo:null,isSample:true,aspect:.8,src:null,srcId:null,orig:null,edited:null,sample:null,dl:null,db:null,base:null,posts:[],trends:null,caps:{}};
 const srcCache=new Map();
 
 /* ---------- image loading ---------- */
@@ -330,7 +359,7 @@ function thumbOf(c,max,q){return scaled(c,max).toDataURL('image/jpeg',q)}
 
 async function addPhoto(src,name,t){
   const bmp=await decode(src),c=scaled(bmp,1080);bmp.close?.();
-  const p={id:rid(),src,name,t,keep:true,flag:'',m:analyze(c),thumb:thumbOf(c,360,.82),tiny:thumbOf(c,110,.6),look:{k:'auto',inten:100},adj:null,ai:null,crop:50};
+  const p={id:rid(),src,name,t,keep:true,flag:'',m:analyze(c),thumb:thumbOf(c,360,.82),tiny:thumbOf(c,110,.6),look:{k:'auto',inten:80},adj:null,ai:null,crop:50};
   srcCache.set(p.id+':1080',c);if(srcCache.size>4)srcCache.delete(srcCache.keys().next().value);
   S.photos.set(p.id,p);return p;
 }
@@ -398,18 +427,26 @@ async function loadSamples(){
 }
 
 /* ---------- adding real photos ---------- */
+const isVid=f=>(f.type||'').startsWith('video/')||/\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(f.name||'');
 $('file').addEventListener('change',async e=>{
-  const files=[...e.target.files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
-  e.target.value='';if(!files.length)return;
-  if(S.isSample){S.isSample=false;S.photos.clear();S.sets=[];srcCache.clear();S.set=null;S.photo=null;S.caps={};$('sampleNote').hidden=true}
-  const added=[];let bad=0;
+  const all=[...(e.target.files||[])];e.target.value='';
+  if(!all.length){$('sortMsg').textContent='No files came through. Try choosing them again.';return}
+  const vids=all.filter(isVid),files=all.filter(f=>!isVid(f));
+  if(vids.length)addVideos(vids);
+  const vnote=vids.length?` ${vids.length} video${vids.length>1?'s are':' is'} in the Videos tab.`:'';
+  if(!files.length){$('sortMsg').textContent=vnote.trim();return}
+  const oldSample=S.isSample?[...S.photos.keys()]:[];
+  const added=[],bad=[];
   for(let i=0;i<files.length;i++){
     $('sortMsg').textContent=`Reading photo ${i+1} of ${files.length}…`;
-    try{added.push(await addPhoto(files[i],files[i].name,files[i].lastModified||Date.now()))}catch(err){bad++}
+    try{added.push(await addPhoto(files[i],files[i].name,files[i].lastModified||Date.now()))}catch(err){bad.push(files[i].name||'a photo')}
   }
+  if(added.length&&S.isSample){S.isSample=false;oldSample.forEach(id=>S.photos.delete(id));S.sets=[];S.set=null;S.photo=null;S.caps={};$('sampleNote').hidden=true}
   const sets=groupByTime(added);sets.forEach(scoreSet);S.sets.push(...sets);
   if(!S.set&&S.sets[0])S.set=S.sets[0].id;
-  $('sortMsg').textContent=`Added ${added.length} photos in ${sets.length} group${sets.length==1?'':'s'} by when you took them.`+(bad?` ${bad} couldn't be opened.`:'')+(S.sample?' Tap "Sort & pick with Claude" to split them by design and choose the best shots.':'');
+  $('sortMsg').textContent=(added.length?`Added ${added.length} photo${added.length>1?'s':''} in ${sets.length} group${sets.length==1?'':'s'} by when you took them.`:'')
+    +(bad.length?` ${bad.length} couldn't be opened${bad.length<4?' ('+bad.join(', ')+')':''}. If they're HEIC photos, set your camera to "Most compatible" or share them as JPEG.`:'')
+    +(added.length&&S.sample?' Tap "Sort & pick with Claude" to split them by design and choose the best shots.':'')+vnote;
   renderAll();
 });
 
@@ -445,6 +482,7 @@ function show(v){
   if(v==='edit')renderEdit();
   if(v==='cap')renderCap();
   if(v==='plan')renderPlan();
+  if(v==='trends')renderPlaybook();
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
   window.scrollTo({top:0});
 }
@@ -458,7 +496,7 @@ function renderAll(){fillSelects();renderSets();if(!$('v-edit').hidden)renderEdi
 
 /* ---------- edit ---------- */
 function scaleA(a,k){const o={};for(const [key] of KEYS)o[key]=(a[key]||0)*k;return o}
-function autoAdj(p){const m=p.m;return {exposure:clamp((135-m.mean)/220,-.35,.55),contrast:.1,highlights:clamp(m.clip*4+.15,0,.5),whites:.3,vibrance:.25,warmth:0,clarity:.25,sharpen:(m.sharpRel??1)<.6?.45:.25}}
+function autoAdj(p){const m=p.m;return {exposure:clamp((132-m.mean)/240,-.3,.45),contrast:.06,highlights:clamp(m.clip*3+.12,0,.4),whites:.22,vibrance:.15,warmth:0,clarity:.18,sharpen:(m.sharpRel??1)<.6?.32:.18}}
 function adjOf(p){
   const k=p.look.k,f=p.look.inten/100;
   if(k==='custom')return p.adj||ZERO;
@@ -594,6 +632,7 @@ async function saveList(ps,s){
 }
 function showSaveDialog(blobs){
   const box=$('dlgImgs');box.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));
+  $('dlgTitle').textContent='Save your photos';$('dlgText').textContent='Press and hold each photo, then choose Save to Photos (or right-click and Save image).';
   box.innerHTML='';for(const b of blobs){const im=new Image();im.alt='Edited photo';im.src=URL.createObjectURL(b);box.append(im)}
   $('dlg').showModal();
 }
@@ -610,6 +649,7 @@ function aiErr(e){
 async function blobFor(p,max){const c=await getSrc(p,1080);const s=scaled(c,max);return new Promise(r=>s.toBlob(r,'image/jpeg',.8))}
 function updateAI(){
   $('aiSort').hidden=!S.sample;
+  document.querySelectorAll('#vids [data-a=ai]').forEach(b=>b.hidden=!S.sample);
   ['write','getTrends'].forEach(i=>{$(i).disabled=!S.sample});
   if(!S.sample){$('capMsg').textContent='Captions need Claude. Open this page in Claude to use them.';$('trMsg').textContent='Trends need Claude. Open this page in Claude to use them.'}
   else{if($('capMsg').textContent.startsWith('Captions need'))$('capMsg').textContent='';if($('trMsg').textContent.startsWith('Trends need'))$('trMsg').textContent=''}
@@ -632,14 +672,14 @@ $('aiSort').addEventListener('click',async()=>{
 
 1. Group them into nail sets: the same nail design is one set, a different design is another set.
 2. For each set, choose the photos worth posting and put them in the best carousel order. The first is the cover: sharp, good light, nails clearly visible, a flattering hand pose, and an interesting angle. Vary the angles after the cover. Skip near-duplicates, blurry or badly lit shots, and photos with no nails in them.
-3. For every photo, suggest gentle edits that make the polish color and shine pop while skin tones and whites stay natural. Small numbers look natural.
+3. For every photo, suggest a light touch-up that makes the polish color and shine pop a little. It must still look like an unfiltered phone photo: real skin texture, true polish color, no orange or plastic skin. When in doubt, use smaller numbers or 0.
 
 Measured by the app:
 ${stats}
 
 Reply with JSON only, in exactly this shape:
 {"sets":[{"name":"2 to 4 word name, like Cherry chrome almonds","look":"one line: shape, length, colors, technique","colors":["#hex up to 4 main polish colors"],"order":[photo numbers to post, best first],"skip":[photo numbers to leave out]}],"edits":[{"photo":1,"why":"under 9 words on what the edit fixes","exposure":0,"contrast":0,"highlights":0,"whites":0,"vibrance":0,"warmth":0,"clarity":0,"sharpen":0}]}
-Ranges: exposure -0.5 to 0.6, contrast -0.2 to 0.3, highlights 0 to 0.6, whites 0 to 0.6, vibrance -0.2 to 0.45, warmth -0.4 to 0.4, clarity 0 to 0.6, sharpen 0 to 0.6. Every photo number must appear in exactly one set's order or skip list.`;
+Ranges: exposure -0.3 to 0.4, contrast -0.15 to 0.2, highlights 0 to 0.45, whites 0 to 0.45, vibrance -0.15 to 0.3, warmth -0.25 to 0.25, clarity 0 to 0.4, sharpen 0 to 0.4. Every photo number must appear in exactly one set's order or skip list.`;
           const r=await S.sample.json(prompt,{images:imgs,modelTier:'default'});
           const used=new Set(),made=[];
           for(const rs of Array.isArray(r?.sets)?r.sets:[]){
@@ -653,7 +693,7 @@ Ranges: exposure -0.5 to 0.6, contrast -0.2 to 0.3, highlights 0 to 0.6, whites 
           const rest=ps.filter(p=>!used.has(p.id));made[made.length-1].photos.push(...rest.map(p=>p.id));
           for(const ed of Array.isArray(r?.edits)?r.edits:[]){
             const p=ps[(ed.photo|0)-1];if(!p)continue;
-            p.ai={why:String(ed.why||'').slice(0,80),adj:{exposure:clamp(ed.exposure,-.5,.6),contrast:clamp(ed.contrast,-.2,.3),highlights:clamp(ed.highlights,0,.6),whites:clamp(ed.whites,0,.6),vibrance:clamp(ed.vibrance,-.2,.45),warmth:clamp(ed.warmth,-.4,.4),clarity:clamp(ed.clarity,0,.6),sharpen:clamp(ed.sharpen,0,.6)}};
+            p.ai={why:String(ed.why||'').slice(0,80),adj:{exposure:clamp(ed.exposure,-.3,.4),contrast:clamp(ed.contrast,-.15,.2),highlights:clamp(ed.highlights,0,.45),whites:clamp(ed.whites,0,.45),vibrance:clamp(ed.vibrance,-.15,.3),warmth:clamp(ed.warmth,-.25,.25),clarity:clamp(ed.clarity,0,.4),sharpen:clamp(ed.sharpen,0,.4)}};
             p.look={k:'ai',inten:100};
           }
           made.forEach(m=>{const old=m.photos.map(id=>S.photos.get(id));old.forEach(p=>{if(p.keep)p.flag=''});scoreSet(m)});
@@ -710,12 +750,13 @@ $('write').addEventListener('click',async()=>{
 Set name: ${s.name}
 Look: ${s.look||'see photos'}
 Vibe: ${$('tone').value}
+City or area: ${$('city').value.trim()||'not given'}
 Things they want mentioned: ${$('notes').value.trim()||'nothing specific'}${tr}
 
-Rules: sound like a real person who loves nails, not an ad. Describe what's actually in the photos. Don't invent product brands, prices, services or booking details that aren't in the notes. At most 2 emoji per caption. Hashtags have no # sign and mix broad tags (nails), niche tags (almondnails) and tags specific to this look.
-Instagram: 1 to 3 short lines, with a call to action only if the notes mention booking or links. 10 to 15 hashtags.
-TikTok: a scroll-stopping on-screen hook, a 1-line caption and 3 to 5 hashtags. For sound, describe the vibe. Name a specific song only if you are sure it is popular right now.
-Pinterest: a searchable title of 60 characters or fewer, a 1 to 2 sentence keyword-rich description and 5 hashtags.
+Rules: write like a real nail tech texting a friend about a set they're proud of. Use casual, specific words, lowercase is fine, and short sentences. Never sound like an ad or like AI: no "elevate", "stunning masterpiece", "obsessed with this look", em dashes, or lists of adjectives. Name what it actually is (the shape, length, colors, technique, gel-x or acrylic if the notes say) so people searching can find it. Don't invent product brands, prices, services or booking details that aren't in the notes. At most 1 or 2 emoji per caption. Hashtags have no # sign: 1 or 2 broad ones (nails), 2 or 3 for this look (almondnails, chromenails), and 1 or 2 local ones built from the city if one is given (brisbanenails).
+Instagram: 1 to 3 short lines. Mention the area if given. Add a simple call to action only if the notes mention booking or links. 6 to 10 hashtags.
+TikTok: an on-screen hook that makes people stay past the first second (like "wait for the chrome" or "the shape is everything"), a 1-line caption and 3 to 5 hashtags. For sound, describe the vibe. Name a specific song only if you are sure it is popular right now.
+Pinterest: a searchable title of 60 characters or fewer, written the way people search (like "Cherry red chrome almond nails"), a 1 to 2 sentence natural description and 5 hashtags.
 Other: one versatile caption.
 
 Reply with JSON only, with exactly these keys: {${plats.map(k=>shape[k]).join(',')}}`;
@@ -753,7 +794,7 @@ function renderPlan(){
     const head=w!==wk?`<div class="wk">Week of ${MON[mon.getMonth()]} ${mon.getDate()}</div>`:'';wk=w;
     const late=!p.done&&p.date<t;
     return `${head}<div class="post${p.done?' done':''}${late?' late':''}" data-id="${esc(p.id)}"><div class="dt">${DAYS[d.getDay()]}<span>${d.getDate()}</span></div><div>
-      ${p.kind==='idea'?'<span class="idea">Easy post</span>':''}<b>${esc(p.title)}</b>${late?' · <span class="err">missed, post it whenever</span>':''}
+      ${p.kind==='idea'?'<span class="idea">Easy post</span>':p.kind==='clip'?'<span class="idea">Reel / TikTok</span>':''}<b>${esc(p.title)}</b>${late?' · <span class="err">missed, post it whenever</span>':''}
       ${(p.thumbs||[]).length?`<div class="th">${p.thumbs.filter(u=>/^data:image\/jpeg;base64,/.test(u)).map(u=>`<img src="${u}" alt="">`).join('')}</div>`:''}
       ${p.look?`<p class="note" style="margin:2px 0">${esc(p.look)}</p>`:''}
       <div class="bar">${p.caption?'<button data-a="copy">Copy caption</button>':p.kind==='set'?'<button data-a="cap">Write caption</button>':''}<button data-a="done" aria-pressed="${!!p.done}">${p.done?'Posted':'Mark posted'}</button><button data-a="del" aria-label="Remove this post">Remove</button></div>
@@ -775,19 +816,24 @@ $('mkPlan').addEventListener('click',async()=>{
   const slots=[];for(let i=0;i<28;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(pat.includes(d.getDay()))slots.push(ymd(d))}
   const doneKeys=new Set(S.posts.filter(p=>p.done).map(p=>p.setKey));
   const sets=S.sets.filter(s=>kept(s).length&&!doneKeys.has(s.id)).sort((a,b)=>avg(b)-avg(a));
+  const clips=S.videos.flatMap(v=>v.clips.map(c=>({v,c}))).filter(x=>!doneKeys.has(x.c.id));
+  const items=[];for(let a=0,b=0;a<sets.length||b<clips.length;){if(a<sets.length)items.push({set:sets[a++]});if(b<clips.length)items.push({clip:clips[b++]})}
   $('mkPlan').disabled=true;$('planMsg').textContent='Saving your plan…';
   try{
     for(const p of S.posts.filter(p=>!p.done&&p.date>=ymd(start)))await store.del(p.id);
     let si=0,ii=0;
     for(let i=0;i<slots.length;i++){
-      const useSet=si<sets.length&&(i%3!==2||sets.length-si>=slots.length-i);
+      const useSet=si<items.length&&(i%3!==2||items.length-si>=slots.length-i);
       let p;
-      if(useSet){const s=sets[si++],ks=kept(s),c=S.caps[s.id];
+      const it=useSet?items[si++]:null;
+      if(it?.clip){const {v,c}=it.clip,f=frameAt(v,c.start);
+        p={id:rid(),date:slots[i],kind:'clip',setKey:c.id,title:c.title,look:`${Math.round(c.end-c.start)} second clip for Reels or TikTok${c.why?'. '+c.why:''}`,thumbs:f?[f.tiny]:[],caption:'',done:false,made:Date.now()};
+      }else if(it){const s=it.set,ks=kept(s),c=S.caps[s.id];
         p={id:rid(),date:slots[i],kind:'set',setKey:s.id,title:s.name,look:s.look||`${ks.length} photo carousel`,thumbs:ks.slice(0,4).map(x=>x.tiny),caption:c?(c.instagram?`${c.instagram.caption}\n\n${(c.instagram.hashtags||[]).map(t=>'#'+String(t).replace(/^#+/,'')).join(' ')}`:(c.tiktok?.caption||c.pinterest?.description||c.other?.caption||'')):'',done:false,made:Date.now()};
       }else{const [t,l]=IDEAS[ii++%IDEAS.length];p={id:rid(),date:slots[i],kind:'idea',title:t,look:l,thumbs:[],caption:'',done:false,made:Date.now()}}
       await store.put(p);
     }
-    $('planMsg').textContent=`Planned ${slots.length} posts: ${si} sets and ${slots.length-si} easy posts.`;
+    $('planMsg').textContent=`Planned ${slots.length} posts: ${si} from your sets and clips, and ${slots.length-si} easy posts.`;
   }catch(e){$('planMsg').textContent='Could not save the plan. Try again.'}
   finally{$('mkPlan').disabled=false}
 });
@@ -822,10 +868,212 @@ Reply with JSON only: {"trends":[{"name":"short name","what":"one sentence on wh
   finally{$('getTrends').disabled=!S.sample}
 });
 
+/* ---------- videos ---------- */
+const fmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')};
+const once=(el,ev,ms=5000)=>new Promise((res,rej)=>{const f=()=>{clearTimeout(to);res()},to=setTimeout(()=>{el.removeEventListener(ev,f);rej(new Error('timeout'))},ms);el.addEventListener(ev,f,{once:true})});
+const VLOOKS={none:['Original',''],pop:['Natural pop','brightness(1.03) contrast(1.05) saturate(1.12)'],clean:['Clean & bright','brightness(1.08) contrast(1.03) saturate(1.05)'],warm:['Warm glow','brightness(1.04) contrast(1.04) saturate(1.08) sepia(0.06)']};
+const VASP={0:'Original shape',0.5625:'9:16 Reels / TikTok',0.8:'4:5 Instagram post',0.6667:'2:3 Pinterest',1:'1:1 Square'};
+const vById=id=>S.videos.find(v=>v.id===id);
+const frameAt=(v,t)=>v.frames.reduce((b,f)=>!b||Math.abs(f.t-t)<Math.abs(b.t-t)?f:b,null);
+let vq=Promise.resolve();
+function addVideos(files){
+  if($('vids').querySelector('.empty'))$('vids').innerHTML='';
+  for(const file of files){
+    const v={id:rid(),file,url:URL.createObjectURL(file),name:(file.name||'Video').replace(/\.[^.]+$/,''),dur:0,w:0,h:0,frames:[],clips:[]};
+    S.videos.push(v);mountVid(v);
+    vq=vq.then(async()=>{
+      try{await analyzeVideo(v);suggestLocal(v);vstat(v,`${fmt(v.dur)} long`)}
+      catch(e){vstat(v,"Couldn't read this video. Phone videos in .mp4 or .mov usually work, so try saving it again from your camera roll.",true)}
+      renderVid(v);
+    });
+  }
+  $('vidMsg').textContent=`${S.videos.length} video${S.videos.length>1?'s':''}`;
+}
+function mountVid(v){
+  const a=document.createElement('article');a.className='set';a.dataset.v=v.id;
+  a.innerHTML=`<div class="sethead"><div style="flex:1 1 240px"><h2>${esc(v.name)}</h2><p class="look" id="vs-${v.id}">Looking through it…</p></div>
+    <div class="bar" style="margin:0"><button data-a="ai" ${S.sample?'':'hidden'}>Find the best parts with Claude</button><button data-a="add">Add a clip</button><button data-a="rm">Remove</button></div></div>
+    <div class="vwrap"><video id="pv-${v.id}" playsinline muted preload="metadata"></video><div><div class="tl" id="tl-${v.id}"></div><div id="cl-${v.id}"></div></div></div>`;
+  $('vids').append(a);$('pv-'+v.id).src=v.url;
+}
+function vstat(v,t,err){const e=$('vs-'+v.id);if(e){e.textContent=t;e.className=err?'err':'look'}}
+async function analyzeVideo(v){
+  const el=document.createElement('video');el.muted=true;el.playsInline=true;el.setAttribute('playsinline','');el.preload='auto';el.src=v.url;
+  await once(el,'loadedmetadata',20000);
+  let dur=el.duration;
+  if(!isFinite(dur)){el.currentTime=1e7;await once(el,'seeked',8000).catch(()=>{});dur=el.duration}
+  if(!isFinite(dur)||!dur||!el.videoWidth)throw new Error('bad');
+  v.dur=dur;v.w=el.videoWidth;v.h=el.videoHeight;
+  try{await el.play();el.pause()}catch{}
+  const n=Math.max(6,Math.min(48,Math.round(dur*.8))),sw=160,sh=Math.max(1,Math.round(160*v.h/v.w));
+  const c=mk(sw,sh),x=c.getContext('2d',{willReadFrequently:true}),big=mk(360,360*v.h/v.w),bx=big.getContext('2d');
+  let prev=null;
+  for(let i=0;i<n;i++){
+    const t=Math.min(dur-.05,(i+.5)*dur/n);el.currentTime=t;
+    try{await once(el,'seeked',6000)}catch{continue}
+    x.drawImage(el,0,0,sw,sh);const d=x.getImageData(0,0,sw,sh).data,g=new Float32Array(sw*sh);
+    for(let j=0,k=0;j<d.length;j+=4,k++)g[k]=.299*d[j]+.587*d[j+1]+.114*d[j+2];
+    let ls=0,lq=0,m=0,mo=0;
+    for(let y=1;y<sh-1;y++)for(let xx=1;xx<sw-1;xx++){const k=y*sw+xx,L=4*g[k]-g[k-1]-g[k+1]-g[k-sw]-g[k+sw];ls+=L;lq+=L*L;m++}
+    if(prev)for(let k=0;k<g.length;k++)mo+=Math.abs(g[k]-prev[k]);
+    prev=g;
+    bx.drawImage(el,0,0,big.width,big.height);
+    const blob=await new Promise(r=>big.toBlob(r,'image/jpeg',.75));
+    v.frames.push({t,sharp:m?lq/m-(ls/m)**2:0,motion:mo/g.length,blob,url:URL.createObjectURL(blob),tiny:c.toDataURL('image/jpeg',.6)});
+    vstat(v,`Looking through it… ${i+1} of ${n}`);
+  }
+  el.removeAttribute('src');el.load();
+  if(v.frames.length<2)throw new Error('frames');
+}
+function suggestLocal(v){
+  const F=v.frames,ms=Math.max(...F.map(f=>f.sharp),1),mm=Math.max(...F.map(f=>f.motion),1);
+  F.forEach(f=>f.score=f.sharp/ms-.5*f.motion/mm);
+  const L=clamp(v.dur/4,3,9),picks=[];
+  const want=v.dur>=14?2:1,names=['Reveal','Close-up'];
+  for(let k=0;k<want;k++){
+    let best=null;
+    for(const f0 of F){
+      const s=Math.max(0,f0.t-.5),e=Math.min(v.dur,s+L);
+      if(picks.some(p=>s<p.end+.5&&e>p.start-.5))continue;
+      const in_=F.filter(f=>f.t>=s&&f.t<=e);if(!in_.length)continue;
+      const sc=in_.reduce((n,f)=>n+f.score,0)/in_.length;
+      if(!best||sc>best.sc)best={start:s,end:e,sc};
+    }
+    if(best)picks.push(best);
+  }
+  v.clips=picks.sort((a,b)=>a.start-b.start).map((p,i)=>({id:rid(),start:+p.start.toFixed(1),end:+p.end.toFixed(1),title:`${v.name.slice(0,24)} ${names[i]||'clip'}`,why:'',look:'pop',aspect:0}));
+}
+function tlHTML(v){
+  const step=Math.max(1,Math.ceil(v.frames.length/12));
+  return v.frames.filter((f,i)=>i%step===0).map(f=>`<img src="${f.url}" alt="">`).join('')+v.clips.map((c,i)=>`<i style="left:${c.start/v.dur*100}%;width:${Math.max(1,(c.end-c.start)/v.dur*100)}%"><b>${i+1}</b></i>`).join('');
+}
+function renderVid(v){
+  if(!$('tl-'+v.id))return;
+  $('tl-'+v.id).innerHTML=v.dur?tlHTML(v):'';
+  $('cl-'+v.id).innerHTML=v.clips.map((c,i)=>`<div class="clip" data-c="${c.id}">
+    <div><b>${i+1}. </b><input class="sname" style="font-size:18px;width:min(100%,320px)" data-f="title" value="${esc(c.title)}" aria-label="Clip name"> <span class="msg" data-o="len">${fmt(c.start)} to ${fmt(c.end)} · ${(c.end-c.start).toFixed(1)}s</span></div>
+    ${c.why?`<p class="note">Claude: ${esc(c.why)}</p>`:''}
+    <label class="sl"><span>Start</span><input type="range" data-f="start" min="0" max="${v.dur.toFixed(1)}" step="0.1" value="${c.start}"><output>${fmt(c.start)}</output></label>
+    <label class="sl"><span>End</span><input type="range" data-f="end" min="0" max="${v.dur.toFixed(1)}" step="0.1" value="${c.end}"><output>${fmt(c.end)}</output></label>
+    <div class="two"><label>Look <select data-f="look">${Object.entries(VLOOKS).map(([k,[n]])=>`<option value="${k}"${k===c.look?' selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Size <select data-f="aspect">${Object.entries(VASP).map(([k,n])=>`<option value="${k}"${+k===c.aspect?' selected':''}>${n}</option>`).join('')}</select></label></div>
+    <div class="bar"><button data-a="play">Play</button><button class="p" data-a="save">Save clip</button><button data-a="del">Remove</button><span class="msg" data-o="st"></span></div>
+  </div>`).join('')||(v.dur?'<p class="note">No clips yet. Tap Add a clip.</p>':'');
+}
+let playing=null;
+function playClip(v,c){
+  const pv=$('pv-'+v.id);if(!pv)return;
+  pv.style.filter=VLOOKS[c.look]?.[1]||'';pv.currentTime=c.start;playing={pv,end:c.end};
+  pv.play().catch(()=>{});
+}
+document.addEventListener('timeupdate',e=>{if(playing&&e.target===playing.pv&&playing.pv.currentTime>=playing.end){playing.pv.pause();playing=null}},true);
+$('vids').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]'),art=e.target.closest('article[data-v]');if(!b||!art)return;
+  const v=vById(art.dataset.v);if(!v)return;
+  const row=e.target.closest('.clip'),c=row&&v.clips.find(x=>x.id===row.dataset.c);
+  const a=b.dataset.a;
+  if(a==='rm'){URL.revokeObjectURL(v.url);v.frames.forEach(f=>URL.revokeObjectURL(f.url));S.videos=S.videos.filter(x=>x!==v);art.remove();if(!S.videos.length)$('vids').innerHTML='<div class="empty"><h2>No videos yet</h2><p>Add those one-minute videos sitting in your camera roll.</p></div>';return}
+  if(!v.dur)return;
+  if(a==='add'){const s=Math.min(v.dur-1,(v.clips.at(-1)?.end||0)+.5);v.clips.push({id:rid(),start:+s.toFixed(1),end:+Math.min(v.dur,s+6).toFixed(1),title:`${v.name.slice(0,24)} clip ${v.clips.length+1}`,why:'',look:'pop',aspect:0});renderVid(v)}
+  if(a==='ai')aiClips(v,b);
+  if(!c)return;
+  if(a==='play')playClip(v,c);
+  if(a==='del'){v.clips=v.clips.filter(x=>x!==c);renderVid(v)}
+  if(a==='save')saveClip(v,c,row,b);
+});
+$('vids').addEventListener('input',e=>{
+  const f=e.target.dataset.f,row=e.target.closest('.clip'),art=e.target.closest('article[data-v]');if(!f||!row)return;
+  const v=vById(art.dataset.v),c=v.clips.find(x=>x.id===row.dataset.c);
+  if(f==='title'){c.title=e.target.value;return}
+  if(f==='start'||f==='end'){
+    let val=+e.target.value;
+    if(f==='start')val=Math.min(val,c.end-1);else val=Math.max(val,c.start+1);
+    val=clamp(val,0,v.dur);c[f]=+val.toFixed(1);e.target.value=c[f];e.target.nextElementSibling.value=fmt(c[f]);
+    row.querySelector('[data-o=len]').textContent=`${fmt(c.start)} to ${fmt(c.end)} · ${(c.end-c.start).toFixed(1)}s`;
+    const i=v.clips.indexOf(c),hl=$('tl-'+v.id).querySelectorAll('i')[i];if(hl){hl.style.left=c.start/v.dur*100+'%';hl.style.width=(c.end-c.start)/v.dur*100+'%'}
+    const pv=$('pv-'+v.id);pv.pause();pv.currentTime=c[f];pv.style.filter=VLOOKS[c.look]?.[1]||'';
+  }
+});
+$('vids').addEventListener('change',e=>{
+  const f=e.target.dataset.f,row=e.target.closest('.clip'),art=e.target.closest('article[data-v]');if(!row||(f!=='look'&&f!=='aspect'))return;
+  const v=vById(art.dataset.v),c=v.clips.find(x=>x.id===row.dataset.c);c[f]=f==='aspect'?+e.target.value:e.target.value;
+  if(f==='look')$('pv-'+v.id).style.filter=VLOOKS[c.look][1];
+});
+async function aiClips(v,btn){
+  if(!S.sample)return;btn.disabled=true;vstat(v,'Claude is watching…');
+  try{
+    const lim=await S.sample.limits().catch(()=>({}));if(!lim.images)throw {code:'noimg'};
+    const step=Math.max(1,Math.ceil(v.frames.length/14)),F=v.frames.filter((f,i)=>i%step===0);
+    const prompt=`These ${F.length} frames come from one ${v.dur.toFixed(1)}-second phone video of a nail set, filmed by the nail tech. Frame times in seconds: ${F.map((f,i)=>`frame ${i+1} = ${f.t.toFixed(1)}s`).join(', ')}.
+Pick ${v.dur>=40?'2 or 3':v.dur>=14?'2':'1'} separate short clips to post as Instagram Reels or TikToks. What works for nail content: a reveal that shows the full set within the first second and lasts 7 to 15 seconds; a close-up of the shine, chrome or detail as the hand turns, lasting 5 to 10 seconds; or a short process moment. Avoid fumbling, setting up, blur, or moments where the nails are out of frame or covered. Clips must not overlap.
+Reply with JSON only: {"clips":[{"start":0.0,"end":0.0,"title":"2 to 4 words, like Chrome reveal","why":"under 10 words"}]}`;
+    const r=await S.sample.json(prompt,{images:F.map(f=>f.blob),modelTier:'default'});
+    const cl=(Array.isArray(r?.clips)?r.clips:[]).slice(0,3).map(x=>{const s=clamp(x.start,0,v.dur-1.5),e=clamp(x.end,s+1.5,Math.min(v.dur,s+30));return {id:rid(),start:+s.toFixed(1),end:+e.toFixed(1),title:String(x.title||'Clip').slice(0,40),why:String(x.why||'').slice(0,80),look:'pop',aspect:0}});
+    if(!cl.length)throw new Error('empty');
+    v.clips=cl.sort((a,b)=>a.start-b.start);renderVid(v);vstat(v,`${fmt(v.dur)} long · clips picked by Claude`);
+  }catch(e){vstat(v,e?.code==='noimg'?"Claude can't look at frames here, so these clips were picked by sharpness and steadiness.":aiErr(e),true)}
+  finally{btn.disabled=false}
+}
+function pickMime(){for(const m of['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder?.isTypeSupported?.(m))return m;return ''}
+async function saveClip(v,c,row,btn){
+  const st=row.querySelector('[data-o=st]');
+  const mime=pickMime();if(!mime){st.textContent="This browser can't make video files. Try Chrome or Safari on a recent phone or computer.";return}
+  btn.disabled=true;$('pv-'+v.id).pause();
+  const el=document.createElement('video');el.playsInline=true;el.setAttribute('playsinline','');el.preload='auto';el.src=v.url;
+  let ac=null;
+  try{
+    await once(el,'loadeddata',20000);
+    const W=v.w,H=v.h,A=c.aspect;let cx=0,cy=0,cw=W,ch=H;
+    if(A){if(W/H>A){cw=H*A;cx=(W-cw)/2}else{ch=W/A;cy=(H-ch)/2}}
+    const k=Math.min(1,1920/Math.max(cw,ch)),cv2=mk(cw*k,ch*k);cv2.width-=cv2.width%2;cv2.height-=cv2.height%2;
+    const x=cv2.getContext('2d');x.filter=VLOOKS[c.look][1]||'none';const filt=x.filter!=='none'&&x.filter!=='';
+    const stream=cv2.captureStream(30);
+    try{ac=new AudioContext();const sn=ac.createMediaElementSource(el),dst=ac.createMediaStreamDestination();sn.connect(dst);dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}catch{el.muted=true}
+    const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}),chunks=[];
+    rec.ondataavailable=ev=>ev.data.size&&chunks.push(ev.data);
+    const stopped=new Promise(r=>rec.onstop=r);
+    el.currentTime=c.start;await once(el,'seeked',8000);
+    const frame=()=>x.drawImage(el,cx,cy,cw,ch,0,0,cv2.width,cv2.height);frame();
+    try{await el.play()}catch{el.muted=true;await el.play()}
+    rec.start(250);
+    await new Promise(res=>{
+      const tick=()=>{frame();st.textContent=`Recording… ${Math.max(0,c.end-el.currentTime).toFixed(0)}s left. Keep this screen open.`;
+        if(el.currentTime>=c.end||el.ended){res();return}
+        el.requestVideoFrameCallback?el.requestVideoFrameCallback(tick):requestAnimationFrame(tick)};
+      tick();
+    });
+    el.pause();rec.stop();await stopped;
+    const ext=mime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mime.split(';')[0]}),name=`${slug(c.title)}.${ext}`;
+    if(!blob.size)throw new Error('empty');
+    if(S.dl){try{await S.dl.save({filename:name,data:blob});st.textContent='Saved.'+(filt||c.look==='none'?'':' The look only shows in the preview here, because this browser saves clips unedited.');return}
+      catch(err){if(err?.code==='declined'){st.textContent='Not saved.';return}}}
+    const box=$('dlgImgs');box.innerHTML='';const vv=document.createElement('video');vv.controls=true;vv.playsInline=true;vv.src=URL.createObjectURL(blob);vv.style.width='100%';box.append(vv);
+    $('dlgTitle').textContent='Your clip';$('dlgText').textContent="Use the video's menu to download it. If you don't see one, open this page on a computer to save it.";$('dlg').showModal();st.textContent='';
+  }catch(err){st.textContent="Couldn't make that clip. Try again, or try a shorter one."}
+  finally{btn.disabled=false;ac?.close?.();el.pause();el.removeAttribute('src');el.load()}
+}
+$('vfile').addEventListener('change',e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length)addVideos(fs);else $('vidMsg').textContent='No videos came through. Try choosing them again.'});
+
+/* ---------- playbook ---------- */
+const PB=[
+ ['Shooting the photos',['Soft daylight near a window, with overhead lights off. Warm bulbs throw off polish colors.','Turn the hand so the nails face the lens, not the ceiling.','Stagger the fingers at slightly different depths so the hand doesn\'t look like a comb.','Use the 1x lens or a slight zoom. Ultra-wide warps fingers.','Tap to focus on the nails, and drag the exposure down a touch if the shine blows out.']],
+ ['Editing so it still looks real',['Keep edits small and use the same look across a set so your grid feels consistent.','Lift the shine and color, but leave the skin alone. If the skin looks orange or smooth, turn the strength down.','Press and hold to compare. If people would notice the edit, it\'s too much.']],
+ ['Videos that get watched',['Show the finished set in the first second or two, because that\'s when people decide to keep watching.','Reveals do well at about 10 to 20 seconds, and before-and-afters under 15.','Process clips (chrome rub-in, extensions going on, the gel cure reveal) tend to beat finished-photo posts.','People watching to the end matters more than raw views, so keep clips tight.']],
+ ['Captions and hashtags',['Say what it is and where you are, like "gel-x almond set, north Brisbane", so locals searching can find you.','About 5 to 10 hashtags: a couple of broad ones, a few for the look, and 1 or 2 local ones. Not 30.','Add "DM to book" or "link in bio" when you have openings.']],
+ ['Staying consistent',['3 to 5 posts a week is plenty: mostly Reels for reach, plus a carousel a week for saves.','Posting steadily for months beats posting every day for a week and then going quiet.','On slow weeks, use the easy posts in your plan. They don\'t need a new set.']],
+ ['Pinterest',['Tall 2:3 pins with a close-up of the nails, and a title written the way people search, like "cherry red chrome almond nails".']]
+];
+const PBSRC=[['Semilac: phone setup for nail photos','https://semilac.co.uk/blogs/news/how-to-photograph-your-nail-work-phone-setup'],['Professional Beauty: better nail photos','https://professionalbeauty.co.uk/site/newsdetails/top-tips-to-take-better-nail-pictures'],['Nail photo hand poses','https://nailtech-img.app/blog/how-to-pose-hands-for-nail-photos'],['Video length by platform','https://beatsync.ai/blog/optimal-video-length-by-platform'],['Nail tech growth guide 2026','https://roxohub.com/blog/how-to-grow-nail-tech-business-social-media/'],['Vagaro: nail salon post ideas','https://www.vagaro.com/learn/nail-salon-social-media-post-ideas'],['Deelo: salon Instagram and TikTok 2026','https://www.deelo.ai/blog/salon-instagram-tiktok-marketing-2026'],['Pinterest Predicts 2026 for beauty','https://professionalbeauty.co.uk/pinterest-predicts-2026-beauty-wellness-trends']];
+function renderPlaybook(){
+  if($('playbook').childElementCount)return;
+  $('playbook').innerHTML=PB.map(([h,l])=>`<div class="tr pb"><h3>${esc(h)}</h3><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+  $('pbSources').innerHTML='Sources: '+PBSRC.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+}
+
 /* ---------- boot ---------- */
 $('startDate').value=$('startDate').value||today();
 const h0=location.hash.slice(1);
-loadSamples().then(()=>{if(['edit','cap','plan','trends'].includes(h0))show(h0)});
+loadSamples().then(()=>{if(['vid','edit','cap','plan','trends'].includes(h0))show(h0)});
 updateAI();
 const use=n=>self.claude?.use?self.claude.use(n).catch(()=>null):Promise.resolve(null);
 use('sample').then(s=>{S.sample=s;updateAI()});
@@ -840,9 +1088,9 @@ use('downloads').then(d=>{S.dl=d});
     const t=await db.doc(S.tbase).get();if(t.exists){S.trends=t.data();renderTrends()}
   }catch{clearTimeout(timer);if(!S.db)loadLocal()}
 })();
-window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['photos','edit','cap','plan','trends'].includes(v))show(v)});
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['photos','vid','edit','cap','plan','trends'].includes(v))show(v)});
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#notes,#tone,#perWeek,#startDate').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#notes,#tone,#city,#perWeek,#startDate').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
